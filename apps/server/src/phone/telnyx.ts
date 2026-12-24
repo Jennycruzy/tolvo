@@ -177,9 +177,10 @@ export class TelnyxLine implements PhoneCompany {
     });
     const text = await answer.text();
     if (!answer.ok) {
-      // Error text can repeat the number we dialled, so only the code and title are kept.
-      const { errors } = JSON.parse(text || '{}') as { errors?: { code: string; title: string }[] };
-      throw new Error(`${answer.status} ${errors?.map((e) => `${e.code} ${e.title}`).join('; ') ?? ''}`);
+      const { errors } = JSON.parse(text || '{}') as { errors?: { code: string; detail?: string }[] };
+      // Error text can repeat the number we dialled, so long runs of digits are hidden.
+      const why = errors?.map((e) => `${e.code} ${e.detail ?? ''}`).join('; ') ?? '';
+      throw new Error(`${answer.status} ${why.replace(/\d{6,}/g, '[number]')}`);
     }
     return answer.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text;
   }
