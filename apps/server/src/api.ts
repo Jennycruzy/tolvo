@@ -1,0 +1,222 @@
+import { createHmac } from 'node:crypto';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Contract, Keypair, Address, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { hostCall, type Chain, ChainError } from './chain.ts';
+import { Refusal } from './codes.ts';
+import type { Config } from './config.ts';
+import { centsToXlm, type Desk } from './desk.ts';
+import { NotSponsored, readSponsored } from './fees.ts';
+import { LINES } from './lines.ts';
+import type { TelnyxLine } from './phone/telnyx.ts';
+import type { Prices } from './prices.ts';
+import type { CallRow, Store } from './store.ts';
+
+interface Parts {
+  config: Config;
+  chain: Chain;
+  store: Store;
+  desk: Desk;
+  prices: Prices;
+  telnyx: TelnyxLine | null;
+}
+
+/** Counts requests per visitor and minute. */
+class Pace {
+  readonly #counts = new Map<string, number>();
+  #minute = 0;
+  check(who: string, what: string, most: number): void {
+    const minute = Math.floor(Date.now() / 60_000);
+    if (minute !== this.#minute) {
+      this.#counts.clear();
+      this.#minute = minute;
+    }
+    const key = `${what}:${who}`;
+    const count = (this.#counts.get(key) ?? 0) + 1;
+    this.#counts.set(key, count);
+    if (count > most) throw new Refusal('TOO_MANY');
+  }
+}
+
+/** What anyone may see about a finished call. The dialled number is never stored, so it cannot be here. */
+function receipt(row: CallRow, chain: Chain) {
+  return {
+    id: row.id, line: row.line, country: row.country, real: row.real === 1, state: row.state, code: row.code,
+    deposit: row.deposit, startedAt: row.answered_at, endedAt: row.ended_at, seconds: row.seconds,
+    ratePerSecond: row.rate, settledBefore: row.settled_before, total: row.total, charge: row.charge,
+    signature: row.signature, settleHash: row.settle_hash, price: { value: row.price_value, at: row.price_at },
+    carrier: row.carrier_seconds === null ? null
+      : { seconds: row.carrier_seconds, billedSeconds: row.carrier_billed, cost: row.carrier_cost },
+    network: chain.network.name,
+  };
+}
+
+export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts): Hono {
+  const app = new Hono();
+  const pace = new Pace();
+  const { network } = config;
+
+  /** A daily one-way mark for a visitor, so limits work without keeping addresses. */
+  const visitor = (c: Context) => {
+    const address = c.req.header('x-real-ip') ?? 'local';
+    const day = Math.floor(Date.now() / 86_400_000);
+    return createHmac('sha256', config.numberHashKey).update(`${day}:${address}`).digest('hex').slice(0, 24);
+  };
+
+  app.onError((error, c) => {
+    if (error instanceof Refusal) return c.json({ error: error.code, message: error.message }, error.code === 'TOO_MANY' ? 429 : 400);
+    if (error instanceof NotSponsored) return c.json({ success: false, error: error.message, errorCode: 'UNAUTHORIZED' }, 400);
+    if (error instanceof ChainError) return c.json({ success: false, error: error.message, errorCode: 'ONCHAIN_FAILED' }, 502);
+    console.error(error);
+    return c.json({ error: 'FAILED', message: 'Something broke on our side.' }, 500);
+  });
+  app.use('/api/*', bodyLimit({ maxSize: 64 * 1024 }));
+
+  const read = async <T>(c: Context): Promise<T> => {
+    try {
+      return (await c.req.json()) as T;
+    } catch {
+      throw new Refusal('BAD_REQUEST');
+    }
+  };
+
+  app.get('/api/config', async (c) => {
+    const price = await prices.xlm().catch(() => null);
+    return c.json({
+      network: network.name,
+      passphrase: network.passphrase,
+      rpcUrl: network.rpcUrl,
+      explorer: network.explorer,
+      accountCode: network.accountCode,
+      fingerprintVerifier: network.fingerprintVerifier,
+      depositCode: network.depositCode,
+      refundWait: network.refundWait,
+      xlm: network.tokens.XLM,
+      recipient: config.collectKey.publicKey(),
+      feePayer: config.feeKey.publicKey(),
+      price: price && { value: price.value.toString(), at: price.at },
+      realCalls: telnyx !== null && !config.realCallsOff,
+      lines: LINES.filter((line) => !line.hidden).map((line) => ({
+        id: line.id, name: line.name, about: line.about, country: line.country, real: line.number !== null,
+        dollarsPerMinute: line.pricePerMinute.toString(), maxSeconds: line.maxSeconds,
+      })),
+    });
+  });
+
+  // The account kit posts here. We pay the fee only for the requests listed in fees.ts.
+  app.post('/api/fees', async (c) => {
+    pace.check(visitor(c), 'fees', 12);
+    const body = await read<{ func?: string; auth?: string[] }>(c);
+    let func: xdr.HostFunction;
+    let auth: xdr.SorobanAuthorizationEntry[];
+    try {
+      func = xdr.HostFunction.fromXdr(body.func!, 'base64');
+      auth = body.auth!.map((entry) => xdr.SorobanAuthorizationEntry.fromXdr(entry, 'base64'));
+    } catch {
+      throw new Refusal('BAD_REQUEST');
+    }
+    const price = await prices.xlm();
+    const wanted = readSponsored(func, {
+      network,
+      recipient: config.collectKey.publicKey(),
+      maxDeposit: (token) => (token === network.tokens.XLM ? centsToXlm(config.maxDepositCents, price) : null),
+      knownDeposit: (address) => store.deposit(address) !== undefined,
+    });
+    if (wanted.kind === 'use_deposit' && store.deposit(wanted.deposit)?.service_gone) throw new Refusal('SERVICE_GONE');
+    const sent = await chain.send(hostCall(func, auth), config.feeKey);
+    if (wanted.kind === 'open_deposit' && typeof sent.returned === 'string') await desk.acceptDeposit(sent.returned);
+    return c.json({ success: true, hash: sent.hash, status: 'confirmed', returned: typeof sent.returned === 'string' ? sent.returned : null });
+  });
+
+  app.post('/api/test-money', async (c) => {
+    const who = visitor(c);
+    const { account } = await read<{ account?: string }>(c);
+    if (!account || !/^C[A-Z2-7]{55}$/.test(account)) throw new Refusal('BAD_REQUEST');
+    if (store.testMoneyBy(who, Date.now() - 86_400_000) >= 20) throw new Refusal('TOO_MANY');
+    if (!store.giveTestMoney(account, who, Date.now())) return c.json({ hash: null, already: true });
+    try {
+      const gift = new Contract(network.tokens.XLM).call(
+        'transfer',
+        new Address(config.feeKey.publicKey()).toScVal(),
+        new Address(account).toScVal(),
+        nativeToScVal(config.testMoney, { type: 'i128' }),
+      );
+      const { hash } = await chain.send(gift, config.feeKey);
+      return c.json({ hash, already: false });
+    } catch (error) {
+      store.takeBackTestMoney(account);
+      throw error;
+    }
+  });
+
+  app.get('/api/deposits/:address', async (c) => {
+    const address = c.req.param('address');
+    pace.check(visitor(c), 'read', 120);
+    const known = store.deposit(address);
+    const deposit = known ? await chain.readDeposit(address) : await desk.acceptDeposit(address);
+    if (!deposit) throw new Refusal('DEPOSIT_UNKNOWN');
+    return c.json({
+      address,
+      caller: deposit.caller,
+      payerKey: deposit.payerKey,
+      balance: deposit.balance.toString(),
+      settled: deposit.settled.toString(),
+      closesAt: deposit.closesAt,
+      serviceGone: known?.service_gone === 1,
+      calls: store.callsFor(address).map((row) => receipt(row, chain)),
+    });
+  });
+
+  app.post('/api/deposits/:address/close', async (c) => {
+    pace.check(visitor(c), 'close', 6);
+    const { signature } = await read<{ signature?: string }>(c);
+    if (!signature || !/^[0-9a-f]{128}$/.test(signature)) throw new Refusal('BAD_REQUEST');
+    return c.json(await desk.close(c.req.param('address'), Buffer.from(signature, 'hex')));
+  });
+
+  // Only the holder of the deposit's signing key can switch us off for it.
+  app.post('/api/deposits/:address/vanish', async (c) => {
+    const address = c.req.param('address');
+    const known = store.deposit(address);
+    if (!known) throw new Refusal('DEPOSIT_UNKNOWN');
+    const { signature } = await read<{ signature?: string }>(c);
+    const message = Buffer.from(`tolvo: stop serving ${address}`);
+    if (!signature || !Keypair.fromPublicKey(known.payer_key).verify(message, Buffer.from(signature, 'hex'))) {
+      throw new Refusal('BAD_REQUEST');
+    }
+    desk.vanish(address);
+    return c.json({ gone: true });
+  });
+
+  app.post('/api/quotes', async (c) => {
+    const who = visitor(c);
+    pace.check(who, 'quotes', 20);
+    const ask = await read<{ deposit?: string; line?: string; number?: string }>(c);
+    if (typeof ask.deposit !== 'string' || (ask.line === undefined && typeof ask.number !== 'string')) {
+      throw new Refusal('BAD_REQUEST');
+    }
+    return c.json(await desk.quote({ deposit: ask.deposit, line: ask.line, number: ask.number }, who));
+  });
+
+  app.get('/api/calls/:id', (c) => {
+    const row = store.call(c.req.param('id'));
+    if (!row || row.state === 'quoted') return c.json({ error: 'NOT_FOUND', message: 'No such call.' }, 404);
+    return c.json(receipt(row, chain));
+  });
+
+  app.post('/api/telnyx', async (c) => {
+    const body = await c.req.text();
+    const signature = c.req.header('telnyx-signature-ed25519') ?? '';
+    const timestamp = c.req.header('telnyx-timestamp') ?? '';
+    if (!telnyx?.accepts(body, signature, timestamp)) return c.text('no', 403);
+    // Answer at once; Telnyx resends if we are slow.
+    void telnyx.handle(body).catch((error: Error) => console.error('telnyx message:', error.message));
+    return c.text('ok');
+  });
+
+  app.use('/*', serveStatic({ root: config.webRoot }));
+  app.get('/app/*', serveStatic({ root: config.webRoot, path: 'index.html' }));
+  app.get('/app', serveStatic({ root: config.webRoot, path: 'index.html' }));
+  return app;
+}

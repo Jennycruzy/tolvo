@@ -1,0 +1,402 @@
+import { randomBytes } from 'node:crypto';
+import type { Keypair } from '@stellar/stellar-sdk';
+import { Meter, UNITS_PER_TOKEN, divideUp, perSecond, secondsAffordable, totalAt } from '@tolvo/meter';
+import { ChainError, type Chain, type Deposit } from './chain.ts';
+import { Refusal, SENTENCES, type Code } from './codes.ts';
+import { ECHO, findLine } from './lines.ts';
+import { readNumber } from './numbers.ts';
+import type { PhoneCompany, PhoneEvents } from './phone/phone.ts';
+import { dialName } from './phone/telnyx.ts';
+import { microDollarsToXlm, type Price } from './prices.ts';
+import type { CallRow, Store } from './store.ts';
+
+/** Drop the line slightly early, so talking never runs past what was paid for. */
+const HANG_UP_LEAD_MS = 300;
+const QUOTE_LIVES_MS = 60_000;
+const SECONDS_BEFORE_DIALLING = 5;
+const SHORTEST_CALL = 60;
+const TYPED_CALL_SECONDS = 90;
+const TYPED_CALLS_PER_DAY = 3;
+const DAY_MS = 86_400_000;
+/** What a minute costs us, in micro-dollars. Used only for the daily budget. */
+const OUR_COST_PER_MINUTE = 9_000;
+
+export interface DeskSettings {
+  collectKey: Keypair;
+  dailyBudgetCents: number;
+  realCallsOff: boolean;
+  realLines: number;
+}
+
+export type ToBrowser =
+  | { type: 'dial'; loginToken: string | null; dial: string }
+  | { type: 'answered'; talkedMs: number }
+  | { type: 'ended'; code: Code; sentence: string; seconds: number; charge: string }
+  | { type: 'settled'; hash: string | null };
+
+export interface Quote {
+  id: string;
+  deposit: string;
+  line: string;
+  country: string;
+  real: boolean;
+  ratePerSecond: string;
+  /** Micro-dollars per minute, before converting to the deposit's currency. */
+  dollarsPerMinute: string;
+  settledBefore: string;
+  deposited: string;
+  maxSeconds: number;
+  price: { value: string; at: number };
+  expiresAt: number;
+}
+
+interface Live {
+  id: string;
+  meter: Meter;
+  number: string | null;
+  phone: PhoneCompany;
+  tell: (message: ToBrowser) => void;
+  timer: NodeJS.Timeout | null;
+  watch: NodeJS.Timeout | null;
+  dialled: boolean;
+  over: boolean;
+}
+
+export class Desk implements PhoneEvents {
+  readonly #chain: Chain;
+  readonly #store: Store;
+  readonly #price: () => Promise<Price>;
+  readonly #settings: DeskSettings;
+  #phones!: { echo: PhoneCompany; real: PhoneCompany | null };
+  readonly #live = new Map<string, Live>();
+  /** Typed numbers wait here between the quote and the call, and are never written down. */
+  readonly #numbers = new Map<string, string>();
+  readonly #settling = new Map<string, Promise<void>>();
+
+  constructor(chain: Chain, store: Store, price: () => Promise<Price>, settings: DeskSettings) {
+    this.#chain = chain;
+    this.#store = store;
+    this.#price = price;
+    this.#settings = settings;
+  }
+
+  usePhones(phones: { echo: PhoneCompany; real: PhoneCompany | null }): void {
+    this.#phones = phones;
+  }
+
+  get realCallsLive(): number {
+    return [...this.#live.values()].filter((call) => call.phone.real).length;
+  }
+
+  /** Reads the deposit from the ledger and takes it only if every setting is one we expect. */
+  async acceptDeposit(address: string): Promise<Deposit> {
+    const deposit = await this.#chain.readDeposit(address);
+    if (!deposit) throw new Refusal('DEPOSIT_UNKNOWN');
+    const { network } = this.#chain;
+    if (
+      deposit.codeHash !== network.depositCode ||
+      deposit.recipient !== this.#settings.collectKey.publicKey() ||
+      deposit.token !== network.tokens.XLM ||
+      deposit.refundWait !== network.refundWait
+    ) {
+      throw new Refusal('DEPOSIT_REFUSED');
+    }
+    this.#store.addDeposit({
+      address, caller: deposit.caller, token: deposit.token, payer_key: deposit.payerKey, opened_at: Date.now(),
+    });
+    return deposit;
+  }
+
+  async quote(ask: { deposit: string; line?: string; number?: string }, visitor: string): Promise<Quote> {
+    const known = this.#store.deposit(ask.deposit);
+    if (!known) throw new Refusal('DEPOSIT_UNKNOWN');
+    if (known.service_gone) throw new Refusal('SERVICE_GONE');
+    if (this.#callOn(ask.deposit)) throw new Refusal('DEPOSIT_IN_CALL');
+
+    const line = ask.line === undefined ? null : findLine(ask.line);
+    if (ask.line !== undefined && !line) throw new Refusal('BAD_REQUEST');
+    const target = line ?? { ...readNumber(ask.number ?? ''), id: 'typed', maxSeconds: TYPED_CALL_SECONDS };
+    const real = target.number !== null;
+    if (real) this.#allowReal(visitor, target.id);
+
+    // The last call has to be collected first, or this one would start from the wrong total.
+    await this.#settling.get(ask.deposit);
+    if (this.#store.callsFor(ask.deposit).some((call) => call.state === 'ended')) throw new Refusal('DEPOSIT_IN_CALL');
+
+    const [deposit, price] = await Promise.all([this.#chain.readDeposit(ask.deposit), this.#price()]);
+    if (!deposit) throw new Refusal('DEPOSIT_UNKNOWN');
+    if (deposit.closesAt !== null) throw new Refusal('DEPOSIT_CLOSING');
+    const rate = perSecond(microDollarsToXlm(target.pricePerMinute, price));
+    const deposited = deposit.balance + deposit.settled;
+    if (secondsAffordable(deposited, deposit.settled, rate) < SHORTEST_CALL) throw new Refusal('DEPOSIT_LOW');
+
+    const now = Date.now();
+    const row = {
+      id: randomBytes(12).toString('hex'),
+      deposit: ask.deposit,
+      line: target.id,
+      country: target.country,
+      real: real ? 1 : 0,
+      rate: rate.toString(),
+      settled_before: deposit.settled.toString(),
+      deposited: deposited.toString(),
+      max_seconds: target.maxSeconds,
+      price_value: price.value.toString(),
+      price_at: price.at,
+      quoted_at: now,
+      visitor,
+      state: 'quoted' as const,
+    };
+    this.#store.addCall(row);
+    if (target.number) {
+      this.#numbers.set(row.id, target.number);
+      setTimeout(() => this.#numbers.delete(row.id), QUOTE_LIVES_MS).unref();
+    }
+    return {
+      id: row.id,
+      deposit: row.deposit,
+      line: row.line,
+      country: row.country,
+      real,
+      ratePerSecond: row.rate,
+      dollarsPerMinute: target.pricePerMinute.toString(),
+      settledBefore: row.settled_before,
+      deposited: row.deposited,
+      maxSeconds: row.max_seconds,
+      price: { value: row.price_value, at: price.at },
+      expiresAt: now + QUOTE_LIVES_MS,
+    };
+  }
+
+  /** Opens the meter for a quoted call. Nothing rings until the first seconds are paid for. */
+  begin(callId: string, tell: Live['tell']): void {
+    const row = this.#store.call(callId);
+    if (!row || row.state !== 'quoted' || Date.now() > row.quoted_at + QUOTE_LIVES_MS) throw new Refusal('QUOTE_GONE');
+    const deposit = this.#store.deposit(row.deposit)!;
+    if (deposit.service_gone) throw new Refusal('SERVICE_GONE');
+    if (this.#callOn(row.deposit)) throw new Refusal('DEPOSIT_IN_CALL');
+    const phone = row.real ? this.#phones.real : this.#phones.echo;
+    const number = this.#numbers.get(callId) ?? null;
+    if (!phone || (row.real && !number)) throw new Refusal('PHONE_COMPANY_DOWN');
+    if (row.real) this.#allowReal(row.visitor, row.line);
+    this.#numbers.delete(callId);
+
+    const live: Live = {
+      id: callId, number, phone, tell, timer: null, watch: null, dialled: false, over: false,
+      meter: new Meter({
+        networkPassphrase: this.#chain.network.passphrase,
+        deposit: row.deposit,
+        payerKey: deposit.payer_key,
+        settledBefore: BigInt(row.settled_before),
+        deposited: BigInt(row.deposited),
+        ratePerSecond: BigInt(row.rate),
+        maxSeconds: row.max_seconds,
+      }),
+    };
+    this.#live.set(callId, live);
+    this.#store.updateCall(callId, { state: 'ringing' });
+    // A caller who never pays, or a phone company that never replies, must not hold a line.
+    live.timer = setTimeout(() => this.#end(live, live.dialled ? 'NO_ANSWER' : 'PAYMENT_STOPPED', Date.now()), 60_000);
+  }
+
+  /** Takes signed seconds from the browser. */
+  async paid(callId: string, seconds: { second: number; signature: string }[]): Promise<void> {
+    const live = this.#live.get(callId);
+    if (!live || live.over) return;
+    const { settledBefore, ratePerSecond } = live.meter.terms;
+    for (const { second, signature } of seconds) {
+      if (!Number.isSafeInteger(second) || second < 1) throw new Refusal('BAD_REQUEST');
+      const before = live.meter.paidThrough;
+      const refused = live.meter.accept(second, totalAt(settledBefore, ratePerSecond, second), Buffer.from(signature, 'hex'));
+      if (refused) break;
+      if (live.meter.paidThrough > before) this.#store.keepSecond(callId, second, signature);
+    }
+    if (live.meter.answeredAt !== null) this.#schedule(live);
+    else if (!live.dialled && live.meter.paidThrough >= SECONDS_BEFORE_DIALLING) await this.#dial(live);
+  }
+
+  hangUp(callId: string): void {
+    const live = this.#live.get(callId);
+    if (live) this.#end(live, 'YOU_HUNG_UP', Date.now());
+  }
+
+  answered(callId: string, at: number): void {
+    const live = this.#live.get(callId);
+    if (!live || live.over) return;
+    // Phone company clocks can differ from ours a little; never trust a time from the future or long ago.
+    const now = Date.now();
+    const answeredAt = at <= now && now - at < 5_000 ? at : now;
+    live.meter.answered(answeredAt);
+    this.#store.updateCall(callId, { state: 'talking', answered_at: answeredAt });
+    live.tell({ type: 'answered', talkedMs: now - answeredAt });
+    this.#schedule(live);
+    live.watch = setInterval(() => void this.#checkDeposit(live), 10_000);
+  }
+
+  ended(callId: string, at: number, why: 'hung_up' | 'no_answer' | 'failed'): void {
+    const live = this.#live.get(callId);
+    if (!live) return;
+    this.#end(live, why === 'hung_up' ? 'THEY_HUNG_UP' : why === 'no_answer' ? 'NO_ANSWER' : 'CALL_FAILED', Math.min(at, Date.now()));
+  }
+
+  /** The caller asked to see what happens when we disappear. We stop answering for this deposit, for good. */
+  vanish(deposit: string): void {
+    this.#store.setServiceGone(deposit);
+    const live = this.#callOn(deposit);
+    if (live) this.#end(live, 'SERVICE_GONE', Date.now());
+  }
+
+  /** Sends the rest of the deposit back now. The caller signs the total already collected. */
+  async close(address: string, signature: Uint8Array): Promise<{ hash: string }> {
+    const known = this.#store.deposit(address);
+    if (!known) throw new Refusal('DEPOSIT_UNKNOWN');
+    if (known.service_gone) throw new Refusal('SERVICE_GONE');
+    if (this.#callOn(address)) throw new Refusal('DEPOSIT_IN_CALL');
+    await this.#settling.get(address);
+    const deposit = await this.#chain.readDeposit(address);
+    if (!deposit) throw new Refusal('DEPOSIT_UNKNOWN');
+    const { hash } = await this.#chain.close(address, deposit.settled, signature, this.#settings.collectKey);
+    return { hash };
+  }
+
+  /** After a restart: hang up whatever was live and bill only what is certain, in the caller's favour. */
+  async recover(): Promise<void> {
+    for (const row of this.#store.callsIn('ringing', 'talking')) {
+      const talked = row.answered_at === null ? 0 : Math.max(0, row.paid_through - SECONDS_BEFORE_DIALLING);
+      const total = totalAt(BigInt(row.settled_before), BigInt(row.rate), talked);
+      this.#store.updateCall(row.id, {
+        state: 'ended',
+        code: 'SERVICE_RESTARTED',
+        ended_at: Date.now(),
+        seconds: talked,
+        total: total.toString(),
+        charge: (BigInt(row.rate) * BigInt(talked)).toString(),
+        signature: talked === 0 ? null : this.#store.keptSecond(row.id, talked),
+      });
+    }
+    await this.settleWaiting();
+  }
+
+  /** Tries again for every finished call whose bill is not on the ledger yet. */
+  async settleWaiting(): Promise<void> {
+    for (const row of this.#store.callsIn('ended')) await this.#settle(row.id);
+  }
+
+  async stop(): Promise<void> {
+    for (const live of this.#live.values()) this.#end(live, 'SERVICE_RESTARTED', Date.now());
+    await Promise.allSettled(this.#settling.values());
+  }
+
+  #allowReal(visitor: string, line: string): void {
+    if (this.#settings.realCallsOff) throw new Refusal('REAL_CALLS_OFF');
+    if (!this.#phones.real) throw new Refusal('PHONE_COMPANY_DOWN');
+    if (this.realCallsLive >= this.#settings.realLines) throw new Refusal('LINES_BUSY');
+    const today = Date.now() - DAY_MS;
+    const spentCents = (this.#store.realSecondsSince(today) * OUR_COST_PER_MINUTE) / 60 / 10_000;
+    if (spentCents >= this.#settings.dailyBudgetCents) throw new Refusal('TEST_LIMIT');
+    if (line === 'typed' && this.#store.realCallsBy(visitor, today) >= TYPED_CALLS_PER_DAY) throw new Refusal('TEST_LIMIT');
+  }
+
+  #callOn(deposit: string): Live | undefined {
+    return [...this.#live.values()].find((live) => live.meter.terms.deposit === deposit && !live.over);
+  }
+
+  async #dial(live: Live): Promise<void> {
+    live.dialled = true;
+    try {
+      const { loginToken } = await live.phone.prepare({ id: live.id, number: live.number, maxSeconds: live.meter.limit });
+      if (live.over) return void live.phone.hangUp(live.id);
+      live.tell({ type: 'dial', loginToken, dial: live.number ? dialName(live.id) : ECHO.id });
+    } catch (error) {
+      console.error('phone company:', (error as Error).message);
+      this.#end(live, 'PHONE_COMPANY_DOWN', Date.now());
+    }
+  }
+
+  #schedule(live: Live): void {
+    if (live.timer) clearTimeout(live.timer);
+    const cutOffAt = live.meter.cutOffAt()!;
+    live.timer = setTimeout(() => {
+      const { paidThrough, limit, terms } = live.meter;
+      const code = paidThrough < limit ? 'PAYMENT_STOPPED' : limit === terms.maxSeconds ? 'TIME_LIMIT' : 'DEPOSIT_EMPTY';
+      this.#end(live, code, Math.min(Date.now(), cutOffAt));
+    }, Math.max(0, cutOffAt - HANG_UP_LEAD_MS - Date.now()));
+  }
+
+  /** The caller can start taking the money back at any moment, even mid-call. */
+  async #checkDeposit(live: Live): Promise<void> {
+    const deposit = await this.#chain.readDeposit(live.meter.terms.deposit).catch(() => null);
+    if (deposit && deposit.closesAt !== null) this.#end(live, 'DEPOSIT_CLOSING', Date.now());
+  }
+
+  #end(live: Live, code: Code, at: number): void {
+    if (live.over) return;
+    live.over = true;
+    if (live.timer) clearTimeout(live.timer);
+    if (live.watch) clearInterval(live.watch);
+    const bill = live.meter.finish(at);
+    this.#store.updateCall(live.id, {
+      state: 'ended',
+      code,
+      ended_at: at,
+      seconds: bill.seconds,
+      total: bill.total.toString(),
+      charge: bill.charge.toString(),
+      signature: bill.signature ? Buffer.from(bill.signature).toString('hex') : null,
+    });
+    void live.phone.hangUp(live.id).catch((error: Error) => console.error('hang up:', error.message));
+    this.#live.delete(live.id);
+    live.tell({ type: 'ended', code, sentence: SENTENCES[code], seconds: bill.seconds, charge: bill.charge.toString() });
+    void this.#settle(live.id).then(() => {
+      const row = this.#store.call(live.id);
+      if (row?.state === 'settled') live.tell({ type: 'settled', hash: row.settle_hash });
+    });
+  }
+
+  #settle(callId: string): Promise<void> {
+    const row = this.#store.call(callId);
+    if (!row || row.state !== 'ended') return Promise.resolve();
+    const running = this.#settling.get(row.deposit);
+    if (running) return running;
+    const work = this.#collect(row).finally(() => this.#settling.delete(row.deposit));
+    this.#settling.set(row.deposit, work);
+    return work;
+  }
+
+  async #collect(row: CallRow): Promise<void> {
+    const total = BigInt(row.total ?? '0');
+    if (!row.signature || BigInt(row.charge ?? '0') === 0n) {
+      this.#store.updateCall(row.id, { state: 'settled' });
+      this.#store.dropSeconds(row.id);
+      return;
+    }
+    for (let tries = 0; tries < 3; tries++) {
+      try {
+        const sent = await this.#chain.settle(row.deposit, total, Buffer.from(row.signature, 'hex'), this.#settings.collectKey);
+        this.#store.updateCall(row.id, { state: 'settled', settle_hash: sent.hash, settle_ledger: sent.ledger });
+        this.#store.dropSeconds(row.id);
+        return;
+      } catch (error) {
+        console.error(`settling call ${row.id}:`, (error as Error).message);
+        const hash = error instanceof ChainError ? error.hash : null;
+        const now = await this.#chain.readDeposit(row.deposit).catch(() => null);
+        if (now && now.settled >= total) {
+          this.#store.updateCall(row.id, { state: 'settled', settle_hash: hash });
+          this.#store.dropSeconds(row.id);
+          return;
+        }
+        await new Promise((done) => setTimeout(done, 2_000 * (tries + 1)));
+      }
+    }
+  }
+}
+
+/** Largest deposit we take, in units of XLM at today's price. */
+export function centsToXlm(cents: number, price: Price): bigint {
+  return microDollarsToXlm(BigInt(cents) * 10_000n, price);
+}
+
+/** Whole-cent dollar value of an XLM amount, for display. */
+export function xlmToMicroDollars(units: bigint, price: Price): bigint {
+  return divideUp(units * price.value, UNITS_PER_TOKEN * 100_000_000n);
+}

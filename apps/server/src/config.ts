@@ -1,0 +1,41 @@
+import { randomBytes } from 'node:crypto';
+import { Keypair } from '@stellar/stellar-sdk';
+import { parseAmount } from '@tolvo/meter';
+import { TESTNET } from './network.ts';
+
+const env = process.env;
+
+function key(name: string): Keypair {
+  const secret = env[name];
+  // A clone without settings still runs: it makes throwaway test accounts and funds them itself.
+  return secret ? Keypair.fromSecret(secret) : Keypair.random();
+}
+
+export const config = {
+  network: TESTNET,
+  port: Number(env.PORT ?? 8890),
+  host: env.HOST ?? '127.0.0.1',
+  databasePath: env.DATABASE_PATH ?? 'data/tolvo.sqlite',
+  webRoot: env.WEB_ROOT ?? 'apps/web/dist',
+  /** Collects what callers sign. Holds little; it cannot take more than a signed total. */
+  collectKey: key('COLLECT_KEY'),
+  /** Pays network fees and hands out test money. */
+  feeKey: key('FEE_KEY'),
+  numberHashKey: env.NUMBER_HASH_KEY ?? randomBytes(32).toString('hex'),
+  telnyx: env.TELNYX_API_KEY && env.TELNYX_CONNECTION_ID
+    ? {
+        apiKey: env.TELNYX_API_KEY,
+        connectionId: env.TELNYX_CONNECTION_ID,
+        publicKey: env.TELNYX_PUBLIC_KEY ?? '',
+        callerNumber: env.CALLER_NUMBER ?? '',
+      }
+    : null,
+  /** Real calls stop for the day once they have cost us this much. */
+  dailyBudgetCents: Number(env.DAILY_BUDGET_CENTS ?? 100),
+  /** New real calls can be switched off without stopping anything else. */
+  realCallsOff: env.REAL_CALLS === 'off',
+  testMoney: parseAmount('60'),
+  maxDepositCents: 500,
+} as const;
+
+export type Config = typeof config;
