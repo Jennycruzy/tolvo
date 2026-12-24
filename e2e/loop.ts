@@ -1,0 +1,79 @@
+/**
+ * The whole visit in real Chrome: account, deposit, call, stop paying, check the bill, take the money back
+ * with our service switched off.  node e2e/loop.ts https://site [folder for screenshots]
+ */
+import assert from 'node:assert/strict';
+import { openSite } from './browser.ts';
+
+const shots = process.argv[3];
+const width = Number(process.env.WIDTH ?? 1280);
+const { page, done } = await openSite('/', width);
+const shot = async (name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true }); };
+const step = (what: string) => console.log(`${((Date.now() - begun) / 1000).toFixed(1).padStart(6)} s  ${what}`);
+const begun = Date.now();
+const fits = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `page is wider than ${width}px`);
+
+try {
+  await page.waitForTimeout(1500);
+  await shot('1-landing');
+  await fits();
+  await page.getByRole('link', { name: 'Make a call' }).first().click();
+  await page.getByRole('button', { name: 'Start with $2' }).waitFor();
+  await page.waitForTimeout(500);
+  await shot('2-start');
+  await fits();
+  await page.getByRole('button', { name: 'Start with $2' }).click();
+  const ring = page.getByRole('button', { name: 'Call the echo line' });
+  await ring.waitFor({ timeout: 90_000 });
+  await page.waitForTimeout(2500);
+  step('account made and deposit opened');
+  await shot('3-phone');
+  await fits();
+
+  await ring.click();
+  await page.getByText('Talking', { exact: true }).waitFor({ timeout: 30_000 });
+  step('answered');
+  await page.waitForTimeout(9_000);
+  await shot('4-talking');
+  await fits();
+  await page.getByRole('button', { name: 'Stop paying' }).click();
+  const stopped = Date.now();
+  await page.waitForTimeout(700);
+  await shot('5-stopped');
+  await page.getByRole('heading', { name: /You paid for \d+ seconds/ }).waitFor({ timeout: 15_000 });
+  const drop = (Date.now() - stopped) / 1000;
+  step(`line dropped ${drop.toFixed(1)} s after the payments stopped`);
+  assert.ok(drop < 7, 'the line stayed up too long');
+  await shot('6-over');
+
+  await page.getByRole('link', { name: 'Open the bill and check it' }).click();
+  const check = page.getByRole('button', { name: 'Check this bill' });
+  await check.click({ timeout: 60_000 });
+  await page.locator('.findings li').nth(4).waitFor({ timeout: 30_000 });
+  const marks = await page.locator('.findings strong').allTextContents();
+  step(`bill checked in the browser: ${marks.join(', ')}`);
+  assert.deepEqual(marks, ['Yes', 'Yes', 'Yes', 'Yes', 'Yes', 'Yes'].slice(0, marks.length));
+  await shot('7-bill');
+  await fits();
+} finally {
+  if (process.exitCode) await shot('failed');
+}
+
+try {
+  await page.getByRole('link', { name: 'Your money' }).click();
+  await page.getByRole('button', { name: 'Make the service vanish' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });
+  await page.getByText(/Ready in about/).waitFor({ timeout: 60_000 });
+  step('service switched off; asked Stellar for the rest');
+  await shot('8-leaving');
+  await page.getByRole('button', { name: 'Take my money' }).click({ timeout: 180_000 });
+  await page.getByText('This deposit is empty.', { exact: false }).waitFor({ timeout: 60_000 });
+  step('the rest is back with the caller');
+  await shot('9-returned');
+  await fits();
+} catch (error) {
+  await shot('failed');
+  throw error;
+} finally {
+  await done();
+}

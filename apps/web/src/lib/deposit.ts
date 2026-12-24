@@ -1,4 +1,5 @@
-import { Address, Contract, Keypair, Operation, nativeToScVal, rpc, xdr } from '@stellar/stellar-sdk';
+import { Address, Contract, Keypair, Operation, nativeToScVal, rpc } from '@stellar/stellar-sdk';
+import { readDeposit, type Deposit } from '@tolvo/ledger';
 import { signTotal } from '@tolvo/meter';
 import type { CallerAccount } from './account.ts';
 import { api, type DepositView, type SiteConfig } from './api.ts';
@@ -71,23 +72,18 @@ export function makeServiceVanish(deposit: OpenDeposit): Promise<{ gone: boolean
   return api(`/deposits/${deposit.address}/vanish`, { signature: bytesToHex(signature) });
 }
 
-/** What the ledger itself says is in a deposit, without asking our service. */
-export async function heldInDeposit(config: SiteConfig, deposit: string): Promise<{ closesAt: number | null; ledger: number }> {
+/** What the ledger itself says about a deposit. Never asks our service. */
+export async function depositOnLedger(config: SiteConfig, address: string): Promise<{ deposit: Deposit | null; ledger: number }> {
   const server = new rpc.Server(config.rpcUrl);
-  const [entry, latest] = await Promise.all([
-    server.getContractData(deposit, xdr.ScVal.scvLedgerKeyContractInstance()),
-    server.getLatestLedger(),
-  ]);
-  let closesAt: number | null = null;
-  if (entry.val.type === 'contractData' && entry.val.contractData.val.type === 'scvContractInstance') {
-    for (const { key, val } of entry.val.contractData.val.instance.storage ?? []) {
-      if (key.type !== 'scvVec' || val.type !== 'scvU32') continue;
-      const name = key.vec?.[0];
-      if (name?.type === 'scvSymbol' && String(name.sym) === 'CloseEffectiveAtLedger') closesAt = val.u32;
-    }
-  }
-  return { closesAt, ledger: latest.sequence };
+  const [deposit, latest] = await Promise.all([readDeposit(server, config.passphrase, address), server.getLatestLedger()]);
+  return { deposit, ledger: latest.sequence };
 }
+
+/** The two steps that return the money with nobody's help. */
+export const startLeaving = (account: CallerAccount, deposit: string) =>
+  account.sendAlone(new Contract(deposit).call('close_start'));
+export const takeRest = (account: CallerAccount, deposit: string) =>
+  account.sendAlone(new Contract(deposit).call('refund'));
 
 export function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');

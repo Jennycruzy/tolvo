@@ -1,0 +1,127 @@
+import type { Deposit } from '@tolvo/ledger';
+import { UNITS_PER_TOKEN } from '@tolvo/meter';
+import { useCallback, useEffect, useState } from 'react';
+import { addToDeposit, closeNow, depositOnLedger, makeServiceVanish, startLeaving, takeRest } from '../lib/deposit.ts';
+import { dollars, short, xlm } from '../lib/format.ts';
+import { Link } from '../lib/router.tsx';
+import { useSession } from '../lib/session.tsx';
+import { friendly } from './Phone.tsx';
+
+const LEDGER_SECONDS = 5;
+
+export function Money() {
+  const { config, account, address, deposit, held, refresh, letGo, signIn } = useSession();
+  const [onLedger, setOnLedger] = useState<{ deposit: Deposit | null; ledger: number } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<{ text: string; hash: string }[]>([]);
+
+  // Read from Stellar directly, so this page keeps working when our service does not.
+  const look = useCallback(async () => {
+    if (config && deposit) setOnLedger(await depositOnLedger(config, deposit.address));
+  }, [config, deposit]);
+  useEffect(() => {
+    void look().catch(() => undefined);
+    const timer = window.setInterval(() => void look().catch(() => undefined), 5_000);
+    return () => window.clearInterval(timer);
+  }, [look]);
+
+  if (!deposit) {
+    return <div className="sheet"><h1>No deposit yet</h1><p>Put one in from the phone. You can take it back at any time.</p><Link className="button" href="/app">Go to the phone</Link></div>;
+  }
+  const now = onLedger?.deposit ?? null;
+  const gone = held?.serviceGone ?? false;
+  const wait = now?.closesAt != null && onLedger ? Math.max(0, now.closesAt - onLedger.ledger) : null;
+  const empty = now !== null && now.balance === 0n;
+
+  const run = (name: string, text: string, what: () => Promise<{ hash: string }>) => async () => {
+    setBusy(name);
+    setProblem(null);
+    try {
+      if (!address) await signIn();
+      const { hash } = await what();
+      setDone((before) => [...before, { text, hash }]);
+      await Promise.allSettled([look(), refresh()]);
+    } catch (error) {
+      setProblem(friendly(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const vanish = async () => {
+    setBusy('vanish');
+    setProblem(null);
+    try {
+      await makeServiceVanish(deposit);
+      await refresh();
+    } catch (error) {
+      setProblem(friendly(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="desk">
+      <section className="panel">
+        <h1>Your deposit</h1>
+        <p className="amount">{now ? xlm(now.balance) : '…'} <small>{now && config ? dollars(now.balance, config.price) : ''}</small></p>
+        <p>
+          Held by a contract on Stellar, <a href={`${config?.explorer}/contract/${deposit.address}`} target="_blank" rel="noreferrer">{short(deposit.address)}</a>.
+          {now ? ` We have collected ${xlm(now.settled)} from it for calls.` : ''}
+        </p>
+        {!gone && now?.closesAt == null && !empty && (
+          <div className="pair">
+            <button type="button" className="plain" disabled={busy !== null} onClick={() => void run('add', 'Added to your deposit', () => addToDeposit(account!, deposit.address, 5n * UNITS_PER_TOKEN))()}>
+              {busy === 'add' ? 'Adding' : 'Add 5 XLM'}
+            </button>
+            <button type="button" className="plain" disabled={busy !== null} onClick={() => void run('close', 'Closed. The rest is in your account', () => closeNow(deposit, config!))()}>
+              {busy === 'close' ? 'Sending it back' : 'Send it all back now'}
+            </button>
+          </div>
+        )}
+        {empty && <button type="button" className="big" onClick={letGo}>Put in a new deposit</button>}
+        <p className="status" role="status">{problem ?? ''}</p>
+        {done.length > 0 && (
+          <ul className="done">
+            {done.map(({ text, hash }) => <li key={hash}>{text}. <a href={`${config?.explorer}/tx/${hash}`} target="_blank" rel="noreferrer">See it on Stellar</a></li>)}
+          </ul>
+        )}
+      </section>
+      <aside className="side">
+        <h2>What if we disappear?</h2>
+        {empty ? <p>This deposit is empty. Everything we did not collect for calls went back to your account.</p> : !gone ? (
+          <>
+            <p>Try it. This button makes our service refuse everything about this deposit, for good. Then you take your money back using only Stellar and your fingerprint.</p>
+            <button type="button" className="stop" disabled={busy !== null || !now} onClick={() => void vanish()}>
+              {busy === 'vanish' ? 'Switching off' : 'Make the service vanish'}
+            </button>
+          </>
+        ) : (
+          <ol className="exit">
+            <li className="exit-done"><strong>We're gone.</strong> Our service now refuses this deposit.</li>
+            <li className={now?.closesAt != null ? 'exit-done' : ''}>
+              <strong>Ask for the rest.</strong> Your browser goes straight to Stellar. A free test account pays the network fee.
+              {now?.closesAt == null && (
+                <button type="button" className="button" disabled={busy !== null || !now} onClick={() => void run('ask', 'Asked for the rest', () => startLeaving(account!, deposit.address))()}>
+                  {busy === 'ask' ? 'Asking' : 'Ask for my money'}
+                </button>
+              )}
+            </li>
+            <li>
+              <strong>Take it.</strong>{' '}
+              {wait === null ? 'There is a wait of about a minute, so we could still collect a call you really made.'
+                : wait > 0 ? `Ready in about ${wait * LEDGER_SECONDS} seconds.` : 'The wait is over.'}
+              {wait === 0 && (
+                <button type="button" className="button" disabled={busy !== null} onClick={() => void run('take', 'The rest is in your account', () => takeRest(account!, deposit.address))()}>
+                  {busy === 'take' ? 'Taking it' : 'Take my money'}
+                </button>
+              )}
+            </li>
+          </ol>
+        )}
+      </aside>
+    </div>
+  );
+}

@@ -1,0 +1,107 @@
+import { UNITS_PER_TOKEN } from '@tolvo/meter';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CallerAccount } from './account.ts';
+import { api, ApiError, type DepositView, type Quote, type SiteConfig } from './api.ts';
+import { Call, type CallView } from './call.ts';
+import { forgetDeposit, openDeposit, rememberedDeposit, type OpenDeposit } from './deposit.ts';
+
+export interface Session {
+  config: SiteConfig | null;
+  offline: boolean;
+  account: CallerAccount | null;
+  address: string | null;
+  deposit: OpenDeposit | null;
+  held: DepositView | null;
+  call: Call | null;
+  callView: CallView | null;
+  /** Makes an account if there is none, then opens a deposit. `step` reports progress in plain words. */
+  begin(cents: number, step: (text: string) => void): Promise<void>;
+  signIn(): Promise<void>;
+  refresh(): Promise<void>;
+  ring(ask: { line?: string; number?: string }): Promise<void>;
+  putDown(): void;
+  letGo(): void;
+}
+
+const Context = createContext<Session | null>(null);
+export const useSession = () => use(Context)!;
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [config, setConfig] = useState<SiteConfig | null>(null);
+  const [offline, setOffline] = useState(false);
+  const [account, setAccount] = useState<CallerAccount | null>(null);
+  const [address, setAddress] = useState<string | null>(null);
+  const [deposit, setDeposit] = useState<OpenDeposit | null>(rememberedDeposit);
+  const [held, setHeld] = useState<DepositView | null>(null);
+  const [call, setCall] = useState<Call | null>(null);
+  const [callView, setCallView] = useState<CallView | null>(null);
+  const sound = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    let gone = false;
+    api<SiteConfig>('/config').then(
+      async (loaded) => {
+        if (gone) return;
+        const mine = new CallerAccount(loaded);
+        setConfig(loaded);
+        setAccount(mine);
+        const restored = await mine.restore().catch(() => null);
+        if (!gone) setAddress(restored);
+      },
+      () => setOffline(true),
+    );
+    return () => { gone = true; };
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (deposit) setHeld(await api<DepositView>(`/deposits/${deposit.address}`));
+  }, [deposit]);
+
+  useEffect(() => { void refresh().catch(() => undefined); }, [refresh]);
+  useEffect(() => { if (callView?.phase === 'settled') void refresh().catch(() => undefined); }, [callView?.phase, refresh]);
+
+  const value = useMemo<Session>(() => ({
+    config, offline, account, address, deposit, held, call, callView, refresh,
+    async begin(cents, step) {
+      if (!config || !account) throw new ApiError('OFFLINE', "We can't reach our service. Try again in a minute.");
+      if (!config.price) throw new ApiError('PRICE_TOO_OLD', "We couldn't get a fresh price. Try again in a minute.");
+      let mine = address;
+      if (!mine) {
+        step('Making your account. Your device will ask for your fingerprint, face or PIN.');
+        mine = await account.create();
+        setAddress(mine);
+      }
+      step('Putting free test money in your account.');
+      await api('/test-money', { account: mine });
+      step('Moving your deposit. Approve it once more on your device.');
+      const units = (BigInt(cents) * 10n ** 12n * UNITS_PER_TOKEN) / BigInt(config.price.value);
+      const opened = await openDeposit(account, config, units);
+      setDeposit(opened);
+    },
+    async signIn() {
+      if (!account) return;
+      setAddress(await account.signIn());
+    },
+    async ring(ask) {
+      if (!config || !deposit) return;
+      const quote = await api<Quote>('/quotes', { deposit: deposit.address, ...ask });
+      setCall(new Call(config, deposit, quote, sound.current!, setCallView));
+    },
+    putDown() {
+      setCall(null);
+      setCallView(null);
+    },
+    letGo() {
+      forgetDeposit();
+      setDeposit(null);
+      setHeld(null);
+    },
+  }), [config, offline, account, address, deposit, held, call, callView, refresh]);
+
+  return (
+    <Context value={value}>
+      {children}
+      <audio ref={sound} autoPlay />
+    </Context>
+  );
+}

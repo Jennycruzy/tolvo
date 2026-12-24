@@ -1,22 +1,8 @@
 import {
-  Address, Contract, Keypair, Operation, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr,
+  Contract, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
+import { readDeposit, view, type Deposit } from '@tolvo/ledger';
 import type { Network } from './network.ts';
-
-/** Everything the deposit contract stores, read straight from the ledger. */
-export interface Deposit {
-  address: string;
-  codeHash: string;
-  token: string;
-  caller: string;
-  payerKey: string;
-  recipient: string;
-  refundWait: number;
-  settled: bigint;
-  balance: bigint;
-  /** Ledger from which the caller can take the rest alone, or null while open. */
-  closesAt: number | null;
-}
 
 export interface Sent {
   hash: string;
@@ -52,43 +38,12 @@ export class Chain {
     return (await this.rpc.getLatestLedger()).sequence;
   }
 
-  async readDeposit(address: string): Promise<Deposit | null> {
-    if (!StrKey.isValidContract(address)) return null;
-    let entry: rpc.Api.LedgerEntryResult;
-    try {
-      entry = await this.rpc.getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance());
-    } catch (error) {
-      if ((error as { code?: number }).code === 404) return null;
-      throw error;
-    }
-    const data = entry.val;
-    if (data.type !== 'contractData' || data.contractData.val.type !== 'scvContractInstance') return null;
-    const { executable, storage } = data.contractData.val.instance;
-    if (executable.type !== 'contractExecutableWasm') return null;
-    const fields = new Map<string, unknown>();
-    for (const { key, val } of storage ?? []) {
-      const name = scValToNative(key) as unknown;
-      fields.set(String(Array.isArray(name) ? name[0] : name), scValToNative(val));
-    }
-    const token = fields.get('Token');
-    const signer = fields.get('CommitmentKey');
-    if (typeof token !== 'string' || !(signer instanceof Uint8Array)) return null;
-    return {
-      address,
-      codeHash: Buffer.from(executable.wasmHash.value).toString('hex'),
-      token,
-      caller: String(fields.get('From')),
-      payerKey: StrKey.encodeEd25519PublicKey(Buffer.from(signer)),
-      recipient: String(fields.get('To')),
-      refundWait: Number(fields.get('RefundWaitingPeriod')),
-      settled: BigInt((fields.get('WithdrawnAmount') as bigint | undefined) ?? 0),
-      balance: await this.balance(token, address),
-      closesAt: fields.has('CloseEffectiveAtLedger') ? Number(fields.get('CloseEffectiveAtLedger')) : null,
-    };
+  readDeposit(address: string): Promise<Deposit | null> {
+    return readDeposit(this.rpc, this.network.passphrase, address);
   }
 
-  async balance(token: string, holder: string): Promise<bigint> {
-    return BigInt((await this.view(new Contract(token).call('balance', new Address(holder).toScVal()))) as bigint);
+  view(operation: xdr.Operation): Promise<unknown> {
+    return view(this.rpc, this.network.passphrase, operation);
   }
 
   /** Collects a signed total and leaves the deposit open. */
@@ -150,21 +105,7 @@ export class Chain {
     }
     throw new ChainError('unconfirmed', `Transaction ${sent.hash} is not confirmed yet`, sent.hash);
   }
-
-  async view(operation: xdr.Operation): Promise<unknown> {
-    // Reading needs no real account; the sequence number is never used.
-    const source = { accountId: () => READER, sequenceNumber: () => '0', incrementSequenceNumber: () => undefined };
-    const draft = new TransactionBuilder(source as never, { fee: '100', networkPassphrase: this.network.passphrase })
-      .addOperation(operation)
-      .setTimeout(30)
-      .build();
-    const trial = await this.rpc.simulateTransaction(draft);
-    if (rpc.Api.isSimulationError(trial) || !trial.result) throw new ChainError('refused', 'Could not read the ledger');
-    return scValToNative(trial.result.retval);
-  }
 }
-
-const READER = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 
 export function hostCall(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]): xdr.Operation {
   return Operation.invokeHostFunction({ func, auth });

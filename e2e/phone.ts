@@ -1,15 +1,16 @@
+/** Rings one private line on a running site: node e2e/phone.ts https://site line-id [seconds to talk] */
 import { openSite } from './browser.ts';
-/** Rings one private line on a running site: node e2e/phone.ts https://site line-id [seconds] */
-const [, , , line, seconds = '15'] = process.argv;
-const { page, done } = await openSite(`/?line=${line}`);
-await page.click('#start');
-await page.waitForFunction(() => /^(Deposit ready|Failed)/.test(document.querySelector('#note')?.textContent ?? ''), null, { timeout: 90_000 });
-console.log(await page.textContent('#note'));
-await page.click('#phone');
-for (let i = 0; i < Number(seconds); i++) {
-  await page.waitForTimeout(1000);
-  const view = JSON.parse((await page.textContent('#view')) || '{}') as { phase?: string; talkedMs?: number; paidThrough?: number; sentence?: string };
-  console.log(i + 1, view.phase, Math.round((view.talkedMs ?? 0) / 100) / 10, view.paidThrough, view.sentence ?? '');
-  if (view.phase === 'settled' || view.phase === 'refused') break;
+
+const [, , , line, talk = '10'] = process.argv;
+const { page, done } = await openSite(`/app?line=${line}`);
+await page.getByRole('button', { name: 'Start with $2' }).click();
+await page.getByRole('button', { name: 'Call the private line' }).click({ timeout: 90_000 });
+const answered = await page.getByText('Talking', { exact: true }).waitFor({ timeout: 60_000 }).then(() => true, () => false);
+if (answered) {
+  console.log('answered');
+  await page.waitForTimeout(Number(talk) * 1000);
+  await page.getByRole('button', { name: 'Stop paying' }).click();
 }
+await page.getByRole('button', { name: 'Back to the phone' }).waitFor({ timeout: 60_000 });
+console.log(await page.locator('.side h1').textContent(), '|', await page.locator('.payphone .status').textContent());
 await done();

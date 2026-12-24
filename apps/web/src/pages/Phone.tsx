@@ -1,0 +1,222 @@
+import { useEffect, useState } from 'react';
+import { Link } from '../lib/router.tsx';
+import { useSession } from '../lib/session.tsx';
+import { countryName, dollars, perMinute, xlm } from '../lib/format.ts';
+import { Drums, Keypad, PayLine, Payphone, Window } from '../parts/Payphone.tsx';
+import { SAID } from '../parts/Bill.tsx';
+
+export function Phone() {
+  const { deposit, call, held } = useSession();
+  if (call) return <LiveCall />;
+  if (!deposit) return <FirstVisit />;
+  return (
+    <div className="desk">
+      <Dial />
+      <aside className="side">
+        <h2>Your calls</h2>
+        {held?.calls.length ? (
+          <ul className="calls">
+            {held.calls.slice(0, 8).map((bill) => (
+              <li key={bill.id}>
+                <Link href={`/app/calls/${bill.id}`}>
+                  <span>{bill.real ? countryName(bill.country) : 'Echo line'}</span>
+                  <span>{bill.seconds ?? 0} s</span>
+                  <span>{xlm(BigInt(bill.charge ?? '0'))}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p>Your bills will be listed here after your first call.</p>}
+      </aside>
+    </div>
+  );
+}
+
+function FirstVisit() {
+  const { begin, config, offline, address, signIn } = useSession();
+  const [cents, setCents] = useState(200);
+  const [step, setStep] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const start = async () => {
+    setProblem(null);
+    try {
+      await begin(cents, setStep);
+    } catch (error) {
+      setProblem(friendly(error));
+    } finally {
+      setStep(null);
+    }
+  };
+
+  return (
+    <div className="desk">
+      <Payphone label="Start">
+        <Window top={<span>Put in a deposit to start</span>} main={<Drums seconds={0} />} bottom={<span>Nothing paid yet</span>} />
+        <fieldset className="coins" disabled={step !== null}>
+          <legend>Deposit</legend>
+          {[100, 200, 500].map((value) => (
+            <label key={value} className="coin">
+              <input type="radio" name="coins" checked={cents === value} onChange={() => setCents(value)} />
+              <span>${value / 100}</span>
+            </label>
+          ))}
+        </fieldset>
+        <button type="button" className="big" disabled={!config || step !== null} onClick={() => void start()}>
+          {step ? 'One moment' : `Start with $${cents / 100}`}
+        </button>
+        <p className="status" role="status">{step ?? problem ?? (offline ? "We can't reach our service right now. Try again in a minute." : '')}</p>
+      </Payphone>
+      <aside className="side">
+        <h1>Start your phone</h1>
+        <p>Your fingerprint, face or device PIN makes your account. We pay the network fees, so there is nothing to set up.</p>
+        <p>This is Stellar's test network. The deposit is free test money, and the call price is worked out as if it were real.</p>
+        <p>The key that pays for each second stays in this browser. If you clear your browser data, that deposit can't pay for more calls, but your fingerprint can still take the money back.</p>
+        {!address && config && (
+          <button type="button" className="quiet" onClick={() => void signIn().catch((error: unknown) => setProblem(friendly(error)))}>
+            I already have an account
+          </button>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+function Dial() {
+  const { config, held, ring } = useSession();
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const balance = BigInt(held?.balance ?? '0');
+  const lines = config?.lines ?? [];
+  const main = lines.find((line) => line.real) ?? lines[0];
+  const secret = new URLSearchParams(location.search).get('line');
+
+  const place = async (ask: { line?: string; number?: string }) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await ring(ask);
+    } catch (error) {
+      setProblem(friendly(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Payphone label="Phone">
+      <Window
+        top={<><span>Ready</span><Link href="/app/money">Your deposit</Link></>}
+        main={
+          <input
+            className="number" type="tel" inputMode="tel" autoComplete="off" value={typed} placeholder="+1"
+            aria-label="Phone number with country code" onChange={(event) => setTyped(event.target.value)}
+          />
+        }
+        bottom={<><span>{held ? xlm(balance) : ''}</span><span>{held && config ? dollars(balance, config.price) : ''}</span></>}
+      />
+      <Keypad onKey={(key) => setTyped((now) => now + key)} disabled={busy} />
+      {typed.replace(/\D/g, '').length > 3 ? (
+        <button type="button" className="big" disabled={busy} onClick={() => void place({ number: typed })}>
+          {busy ? 'Getting the price' : 'Call this number'}
+        </button>
+      ) : main && (
+        <button type="button" className="big" disabled={busy} onClick={() => void place({ line: secret ?? main.id })}>
+          {busy ? 'Getting the price' : secret ? 'Call the private line' : main.real ? 'Call a public line' : 'Call the echo line'}
+        </button>
+      )}
+      <p className="status" role="status">
+        {problem ?? (typed ? 'US and Canada, $0.02 a minute. Test calls last up to 90 seconds.' : main ? `${main.about} ${perMinute(main.dollarsPerMinute)}.` : '')}
+      </p>
+    </Payphone>
+  );
+}
+
+const PHASE = { paying: 'Paying the first 5 seconds', ringing: 'Ringing. This part is free.', talking: 'Talking', ended: 'Call over', settled: 'Call over', refused: 'Not connected' };
+
+function LiveCall() {
+  const { call, callView, putDown, config } = useSession();
+  const view = callView ?? call!.view;
+  const { quote } = call!;
+  const live = view.phase === 'talking';
+  const over = view.phase === 'ended' || view.phase === 'settled' || view.phase === 'refused';
+  const seconds = over ? (view.seconds ?? 0) : view.talkedMs / 1000;
+  const spent = over ? BigInt(view.charge ?? '0') : BigInt(quote.ratePerSecond) * BigInt(Math.ceil(seconds));
+
+  useEffect(() => {
+    if (!live) return;
+    const press = (event: KeyboardEvent) => { if (/^[0-9*#]$/.test(event.key)) call!.press(event.key); };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, [live, call]);
+
+  return (
+    <div className="desk">
+      <Payphone label="Call">
+        <Window
+          dark={over}
+          top={<>
+            <span>{view.stopped && live ? 'You stopped paying' : PHASE[view.phase]}</span>
+            <span>{live ? `Paid until ${Math.floor(view.paidThrough / 60)}:${String(view.paidThrough % 60).padStart(2, '0')}` : quote.real ? countryName(quote.country) : 'Simulated'}</span>
+          </>}
+          main={<><Drums seconds={seconds} dark={over} /><PayLine alive={live && !view.stopped} /></>}
+          bottom={<><span>{xlm(spent)}</span><span>{dollars(spent, quote.price, 4)}</span></>}
+        />
+        {over ? (
+          <button type="button" className="big" onClick={putDown}>Back to the phone</button>
+        ) : (
+          <>
+            <Keypad onKey={(key) => call!.press(key)} disabled={!live} />
+            <div className="pair">
+              <button type="button" className="plain" disabled={!live} aria-pressed={view.muted} onClick={() => call!.mute(!view.muted)}>
+                {view.muted ? 'Unmute' : 'Mute'}
+              </button>
+              <button type="button" className="plain" onClick={() => call!.hangUp()}>Hang up</button>
+            </div>
+            <button type="button" className="stop" disabled={!live || view.stopped} onClick={() => call!.stopPaying()}>
+              {view.stopped ? 'No more payments' : 'Stop paying'}
+            </button>
+          </>
+        )}
+        <p className="status" role="status">
+          {over ? view.sentence : view.stopped ? 'The line dies when the seconds you already paid for run out.' : ''}
+        </p>
+      </Payphone>
+      <aside className="side">
+        {over ? (
+          <>
+            <h1>{view.phase === 'refused' ? 'That call did not start' : seconds === 0 ? 'You paid nothing' : `You paid for ${view.seconds} seconds`}</h1>
+            {view.phase !== 'refused' && seconds > 0 && (
+              <p>{view.settleHash
+                ? <>Collected in one Stellar transaction: <a href={`${config?.explorer}/tx/${view.settleHash}`} target="_blank" rel="noreferrer">see it</a>. The rest is still in your deposit.</>
+                : 'Your bill is being recorded on Stellar. This takes a few seconds.'}</p>
+            )}
+            {view.phase !== 'refused' && <Link className="button" href={`/app/calls/${quote.id}`} onClickCapture={putDown}>Open the bill and check it</Link>}
+          </>
+        ) : (
+          <>
+            <h1>{quote.real ? 'A real phone line' : 'Echo line'}</h1>
+            {!quote.real && <p>This line is simulated: you hear your own voice back. The payments are real test network payments.</p>}
+            <p>Your browser signs one more second of payment every second, and keeps five seconds ahead. If it stops, the line stops.</p>
+            <dl className="facts">
+              <div><dt>Price per second</dt><dd>{xlm(BigInt(quote.ratePerSecond), 7)}</dd></div>
+              <div><dt>Seconds signed</dt><dd>{view.paidThrough}</dd></div>
+              <div><dt>Transactions during this call</dt><dd>0</dd></div>
+              <div><dt>Longest this call can last</dt><dd>{quote.maxSeconds} s</dd></div>
+            </dl>
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+export function friendly(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  if (/NotAllowedError|not allowed|timed out or was not allowed|cancel/i.test(`${(error as Error)?.name} ${text}`)) {
+    return 'Your device did not approve it, so nothing happened. You can try again.';
+  }
+  return text;
+}
+export { SAID };

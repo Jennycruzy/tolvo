@@ -1,4 +1,4 @@
-import { TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
+import { Keypair, Operation, TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
 import { IndexedDBStorage, SmartAccountKit } from 'smart-account-kit';
 import type { SiteConfig } from './api.ts';
 
@@ -54,8 +54,31 @@ export class CallerAccount {
     return { hash: data.hash!, returned: data.returned ?? null };
   }
 
-  async #sign(operation: xdr.Operation): Promise<{ func: xdr.HostFunction; auth: xdr.SorobanAuthorizationEntry[] }> {
-    const source = await this.#rpc.getAccount(this.#config.feePayer);
+  /**
+   * Sends a request without our service. A fingerprint account cannot pay a network fee itself, so a
+   * throwaway account pays: free test money here, any funded account on the main network.
+   */
+  async sendAlone(operation: xdr.Operation): Promise<{ hash: string }> {
+    const payer = Keypair.random();
+    const funded = await fetch(`https://friendbot.stellar.org/?addr=${payer.publicKey()}`);
+    if (!funded.ok) throw new Error('The test network did not give us an account to pay the fee. Try again in a minute.');
+    const { func, auth } = await this.#sign(operation, payer.publicKey());
+    const source = await this.#rpc.getAccount(payer.publicKey());
+    const draft = new TransactionBuilder(source, { fee: '1000000', networkPassphrase: this.#config.passphrase })
+      .addOperation(Operation.invokeHostFunction({ func, auth }))
+      .setTimeout(60)
+      .build();
+    const ready = await this.#rpc.prepareTransaction(draft);
+    ready.sign(payer);
+    const sent = await this.#rpc.sendTransaction(ready);
+    if (sent.status === 'ERROR') throw new Error('The network refused that request.');
+    const result = await this.#rpc.pollTransaction(sent.hash, { attempts: 40 });
+    if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error('The network refused that request.');
+    return { hash: sent.hash };
+  }
+
+  async #sign(operation: xdr.Operation, sender = this.#config.feePayer): Promise<{ func: xdr.HostFunction; auth: xdr.SorobanAuthorizationEntry[] }> {
+    const source = await this.#rpc.getAccount(sender);
     const draft = new TransactionBuilder(source, { fee: '10000', networkPassphrase: this.#config.passphrase })
       .addOperation(operation)
       .setTimeout(60)

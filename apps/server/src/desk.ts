@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { Keypair } from '@stellar/stellar-sdk';
 import { Meter, UNITS_PER_TOKEN, divideUp, perSecond, secondsAffordable, totalAt } from '@tolvo/meter';
-import { ChainError, type Chain, type Deposit } from './chain.ts';
+import type { Deposit } from '@tolvo/ledger';
+import { ChainError, type Chain } from './chain.ts';
 import { Refusal, SENTENCES, type Code } from './codes.ts';
 import { ECHO, findLine } from './lines.ts';
 import { readNumber } from './numbers.ts';
