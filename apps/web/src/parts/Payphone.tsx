@@ -37,11 +37,13 @@ export function Window({ top, main, bottom, dark = false }: { top: ReactNode; ma
   );
 }
 
+const BEAT = `M-50 12${'h34l5-9 6 18 5-9'.repeat(10)}`;
+
 /** The payment line: a pulse for every second paid, flat once payments stop. */
 export function PayLine({ alive }: { alive: boolean }) {
   return (
     <svg className={`payline${alive ? ' alive' : ''}`} viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true">
-      <path className="beat" d="M0 12h30l5-9 6 18 5-9h34l5-9 6 18 5-9h34l5-9 6 18 5-9h34l5-9 6 18 5-9h34l5-9 6 18 5-9h34l5-9 6 18 5-9h34l5-9 6 18 5-9h34l5-9 6 18 5-9h20" />
+      <path className="beat" d={BEAT} />
       <path className="flat" d="M0 12h400" />
     </svg>
   );
