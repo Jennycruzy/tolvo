@@ -1,0 +1,17 @@
+{
+  "name": "tolvo",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Call real phones from your browser and pay by the second.",
+  "engines": { "node": ">=22.18" },
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test 'packages/*/test/*.test.ts' 'apps/server/test/*.test.ts'",
+    "build": "npm run build -w @tolvo/web",
+    "server": "node apps/server/src/main.ts",
+    "start": "npm run build && npm run server"
+  },
+  "devDependencies": { "@types/node": "^22.0.0", "typescript": "^5.9.0" }
+}
