@@ -21,7 +21,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "playwright-core": "^1.57.0"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0",

@@ -1,0 +1,201 @@
+import { Payer, SECONDS_AHEAD } from '@tolvo/meter';
+import type { Quote, SiteConfig } from './api.ts';
+import { bytesToHex, type OpenDeposit } from './deposit.ts';
+
+export interface CallView {
+  phase: 'paying' | 'ringing' | 'talking' | 'ended' | 'settled' | 'refused';
+  talkedMs: number;
+  paidThrough: number;
+  stopped: boolean;
+  muted: boolean;
+  sentence: string | null;
+  seconds: number | null;
+  charge: string | null;
+  settleHash: string | null;
+}
+
+interface Phone {
+  mute(on: boolean): void;
+  press(key: string): void;
+  hangUp(): void;
+}
+
+type FromServer =
+  | { type: 'dial'; loginToken: string | null; dial: string }
+  | { type: 'answered'; talkedMs: number }
+  | { type: 'ended'; sentence: string; seconds: number; charge: string }
+  | { type: 'settled'; hash: string | null }
+  | { type: 'refused'; code: string; message: string };
+
+/**
+ * One call. Signs a running total for every second and sends it to the meter. Nothing here talks to the
+ * Stellar network: a signature is enough until the call is over.
+ */
+export class Call {
+  readonly quote: Quote;
+  readonly #payer: Payer;
+  readonly #socket: WebSocket;
+  readonly #sound: HTMLAudioElement;
+  readonly #changed: (view: CallView) => void;
+  #phone: Phone | null = null;
+  #answeredAt = 0;
+  #ticking = 0;
+  view: CallView = {
+    phase: 'paying', talkedMs: 0, paidThrough: 0, stopped: false, muted: false,
+    sentence: null, seconds: null, charge: null, settleHash: null,
+  };
+
+  constructor(config: SiteConfig, deposit: OpenDeposit, quote: Quote, sound: HTMLAudioElement, changed: (view: CallView) => void) {
+    this.quote = quote;
+    this.#sound = sound;
+    this.#changed = changed;
+    this.#payer = new Payer({
+      networkPassphrase: config.passphrase,
+      deposit: deposit.address,
+      settledBefore: BigInt(quote.settledBefore),
+      deposited: BigInt(quote.deposited),
+      ratePerSecond: BigInt(quote.ratePerSecond),
+      maxSeconds: quote.maxSeconds,
+    }, deposit.key);
+    this.#socket = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/meter?call=${quote.id}`);
+    this.#socket.onopen = () => this.#pay(0);
+    this.#socket.onmessage = (event) => void this.#hear(JSON.parse(String(event.data)) as FromServer);
+    this.#socket.onclose = () => {
+      if (this.view.phase !== 'settled' && this.view.phase !== 'refused' && this.view.phase !== 'ended') {
+        this.#finish({ phase: 'ended', sentence: 'We lost the connection to our service. You only pay for the seconds you talked.' });
+      }
+    };
+  }
+
+  /** Stops signing. The line has about five paid seconds left, then it dies. */
+  stopPaying(): void {
+    this.#payer.stop();
+    this.#show({ stopped: true });
+  }
+
+  hangUp(): void {
+    this.#payer.stop();
+    if (this.#socket.readyState === WebSocket.OPEN) this.#socket.send(JSON.stringify({ type: 'hang_up' }));
+  }
+
+  mute(on: boolean): void {
+    this.#phone?.mute(on);
+    this.#show({ muted: on });
+  }
+
+  press(key: string): void {
+    this.#phone?.press(key);
+  }
+
+  async #hear(message: FromServer): Promise<void> {
+    switch (message.type) {
+      case 'dial':
+        this.#show({ phase: 'ringing' });
+        try {
+          this.#phone = message.loginToken
+            ? await dialPhone(message.loginToken, message.dial, this.#sound)
+            : await dialEcho(this.#sound);
+        } catch (error) {
+          this.hangUp();
+          this.#show({ sentence: (error as Error).message });
+        }
+        break;
+      case 'answered':
+        this.#answeredAt = performance.now() - message.talkedMs;
+        this.#show({ phase: 'talking' });
+        this.#ticking = window.setInterval(() => this.#tick(), 200);
+        this.#tick();
+        break;
+      case 'ended':
+        this.#finish({ phase: 'ended', sentence: this.view.sentence ?? message.sentence, seconds: message.seconds, charge: message.charge });
+        break;
+      case 'settled':
+        this.#show({ phase: 'settled', settleHash: message.hash });
+        this.#socket.close();
+        break;
+      case 'refused':
+        this.#finish({ phase: 'refused', sentence: message.message });
+        break;
+    }
+  }
+
+  #tick(): void {
+    const talkedMs = performance.now() - this.#answeredAt;
+    this.#pay(talkedMs / 1000);
+    this.#show({ talkedMs });
+  }
+
+  #pay(talkedSeconds: number): void {
+    const seconds = this.#payer.signUpTo(talkedSeconds, SECONDS_AHEAD);
+    if (seconds.length && this.#socket.readyState === WebSocket.OPEN) {
+      this.#socket.send(JSON.stringify({
+        type: 'paid',
+        seconds: seconds.map(({ second, signature }) => ({ second, signature: bytesToHex(signature) })),
+      }));
+    }
+    this.view.paidThrough = this.#payer.paidThrough;
+  }
+
+  #finish(change: Partial<CallView>): void {
+    window.clearInterval(this.#ticking);
+    this.#payer.stop();
+    this.#phone?.hangUp();
+    this.#phone = null;
+    this.#show(change);
+  }
+
+  #show(change: Partial<CallView>): void {
+    this.view = { ...this.view, ...change };
+    this.#changed(this.view);
+  }
+}
+
+const NO_MICROPHONE = 'Your browser blocked the microphone, so the call was not made. Allow it for this site and try again.';
+
+async function dialPhone(loginToken: string, dial: string, sound: HTMLAudioElement): Promise<Phone> {
+  const { TelnyxRTC } = await import('@telnyx/webrtc');
+  const client = new TelnyxRTC({ login_token: loginToken });
+  client.remoteElement = sound;
+  await new Promise<void>((ready, fail) => {
+    const late = window.setTimeout(() => fail(new Error("The phone network isn't answering us. You paid nothing.")), 15_000);
+    client.on('telnyx.ready', () => { window.clearTimeout(late); ready(); });
+    client.on('telnyx.error', () => { window.clearTimeout(late); fail(new Error("The phone network isn't answering us. You paid nothing.")); });
+    void client.connect();
+  });
+  await navigator.mediaDevices.getUserMedia({ audio: true }).then(
+    (stream) => stream.getTracks().forEach((track) => track.stop()),
+    () => { throw new Error(NO_MICROPHONE); },
+  );
+  const call = client.newCall({ destinationNumber: dial, audio: true, video: false, remoteElement: sound });
+  return {
+    mute: (on) => (on ? call.muteAudio() : call.unmuteAudio()),
+    press: (key) => call.dtmf(key),
+    hangUp: () => {
+      try { void call.hangup(); } catch { /* already over */ }
+      window.setTimeout(() => void client.disconnect(), 1_000);
+    },
+  };
+}
+
+/** Plays the caller's own voice back after half a second. No phone network is involved. */
+async function dialEcho(sound: HTMLAudioElement): Promise<Phone> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } }).catch(() => {
+    throw new Error(NO_MICROPHONE);
+  });
+  const audio = new AudioContext();
+  const delay = audio.createDelay(1);
+  delay.delayTime.value = 0.5;
+  const out = audio.createMediaStreamDestination();
+  audio.createMediaStreamSource(stream).connect(delay).connect(out);
+  sound.srcObject = out.stream;
+  await sound.play().catch(() => undefined);
+  return {
+    mute: (on) => stream.getAudioTracks().forEach((track) => { track.enabled = !on; }),
+    press: () => undefined,
+    hangUp: () => {
+      stream.getTracks().forEach((track) => track.stop());
+      sound.srcObject = null;
+      void audio.close();
+    },
+  };
+}

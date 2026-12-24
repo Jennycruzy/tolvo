@@ -1,0 +1,54 @@
+export interface Line {
+  id: string; name: string; about: string; country: string; real: boolean; dollarsPerMinute: string; maxSeconds: number;
+}
+
+export interface SiteConfig {
+  network: string; passphrase: string; rpcUrl: string; explorer: string;
+  accountCode: string; fingerprintVerifier: string; depositCode: string; refundWait: number;
+  xlm: string; recipient: string; feePayer: string;
+  price: { value: string; at: number } | null;
+  realCalls: boolean;
+  lines: Line[];
+}
+
+export interface Receipt {
+  id: string; line: string; country: string; real: boolean; state: string; code: string | null; deposit: string;
+  startedAt: number | null; endedAt: number | null; seconds: number | null; ratePerSecond: string;
+  settledBefore: string; total: string | null; charge: string | null; signature: string | null;
+  settleHash: string | null; price: { value: string; at: number };
+  carrier: { seconds: number; billedSeconds: number; cost: string } | null;
+  network: string;
+}
+
+export interface DepositView {
+  address: string; caller: string; payerKey: string; balance: string; settled: string; closesAt: number | null;
+  serviceGone: boolean; calls: Receipt[];
+}
+
+export interface Quote {
+  id: string; deposit: string; line: string; country: string; real: boolean; ratePerSecond: string;
+  dollarsPerMinute: string; settledBefore: string; deposited: string; maxSeconds: number;
+  price: { value: string; at: number }; expiresAt: number;
+}
+
+export class ApiError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export async function api<T>(path: string, body?: object): Promise<T> {
+  let answer: Response;
+  try {
+    answer = await fetch(`/api${path}`, body && {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('OFFLINE', "We can't reach our service. Your money is still in your deposit.");
+  }
+  const data = (await answer.json().catch(() => ({}))) as T & { error?: string; message?: string };
+  if (!answer.ok) throw new ApiError(data.error ?? 'FAILED', data.message ?? data.error ?? 'Something broke on our side.');
+  return data;
+}

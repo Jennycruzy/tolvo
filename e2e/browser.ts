@@ -1,0 +1,27 @@
+import { chromium, type Page } from 'playwright-core';
+
+export const SITE = (process.argv[2] ?? 'http://127.0.0.1:8890').replace(/\/$/, '');
+
+/** Chrome with a virtual fingerprint reader and a fake microphone. */
+export async function openSite(path = '/', width = 1280): Promise<{ page: Page; done: () => Promise<void> }> {
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+  });
+  const context = await browser.newContext({ viewport: { width, height: 860 }, permissions: ['microphone'] });
+  const page = await context.newPage();
+  page.on('console', (message) => {
+    if (message.type() === 'error') console.log('  browser:', message.text().slice(0, 300));
+  });
+  page.on('pageerror', (error) => console.log('  page error:', String(error).slice(0, 300)));
+  const devtools = await context.newCDPSession(page);
+  await devtools.send('WebAuthn.enable');
+  await devtools.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true,
+      isUserVerified: true, automaticPresenceSimulation: true,
+    },
+  });
+  await page.goto(SITE + path);
+  return { page, done: () => browser.close() };
+}
