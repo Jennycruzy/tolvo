@@ -4,16 +4,17 @@
  *
  *   npm run demo                      starts its own server
  *   npm run demo -- https://site      uses a running one
+ *   npm run demo -- --dollars         pays in test dollars (USDC), bought on the test network's market
  *   npm run demo -- https://site --record    also writes the run to evidence/testnet.json
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { Address, Contract, Keypair, Operation, nativeToScVal } from '@stellar/stellar-sdk';
+import { Address, Asset, Contract, Keypair, Operation, nativeToScVal } from '@stellar/stellar-sdk';
 import type { Bill } from '@tolvo/ledger';
 import { Payer, formatAmount } from '@tolvo/meter';
 import { WebSocket } from 'ws';
 import { Chain, ChainError } from '../apps/server/src/chain.ts';
-import { TESTNET } from '../apps/server/src/network.ts';
+import { TESTNET, TEST_DOLLARS } from '../apps/server/src/network.ts';
 import { record, type Run } from './evidence.ts';
 
 const PAY_FOR = 10;
@@ -53,20 +54,33 @@ async function startOwn(): Promise<void> {
 async function run(): Promise<void> {
   if (!site) await startOwn();
   const chain = new Chain(TESTNET);
-  const { recipient, price } = await ask<{ recipient: string; price: { value: string } | null }>('/api/config');
-  if (!price) throw new Error('No price feed right now');
+  const { recipient, currencies } = await ask<{ recipient: string; currencies: { code: string; token: string; price: object | null }[] }>('/api/config');
+  const paidIn = args.includes('--dollars') ? 'USDC' : 'XLM';
+  const currency = currencies.find((one) => one.code === paidIn);
+  if (!currency) throw new Error('This service is not taking deposits in dollars right now. Run it without --dollars.');
+  if (!currency.price) throw new Error('No price feed right now');
 
   const caller = Keypair.random();
   const payerKey = Keypair.random();
   await fetch(`${TESTNET.friendbotUrl}?addr=${caller.publicKey()}`);
-  const amount = 200_000_000n;
+  if (paidIn === 'USDC') {
+    // An ordinary account opens a balance for the token first, then buys some with its test XLM.
+    const bought = await chain.sendPlain([
+      Operation.changeTrust({ asset: TEST_DOLLARS }),
+      Operation.pathPaymentStrictReceive({
+        sendAsset: Asset.native(), sendMax: '200', destination: caller.publicKey(), destAsset: TEST_DOLLARS, destAmount: '5',
+      }),
+    ], caller);
+    say('Bought 5 test dollars on the test market', link(bought.hash));
+  }
+  const amount = paidIn === 'USDC' ? 20_000_000n : 200_000_000n;
   const opened = await chain.send(
     Operation.createCustomContract({
       address: new Address(caller.publicKey()),
       wasmHash: Buffer.from(TESTNET.depositCode, 'hex'),
       salt: randomBytes(32),
       constructorArgs: [
-        new Address(TESTNET.tokens.XLM).toScVal(),
+        new Address(currency.token).toScVal(),
         new Address(caller.publicKey()).toScVal(),
         nativeToScVal(payerKey.rawPublicKey(), { type: 'bytes' }),
         new Address(recipient).toScVal(),
@@ -78,13 +92,13 @@ async function run(): Promise<void> {
   );
   const deposit = String(opened.returned);
   proof.transactions.opened = opened.hash;
-  say(`Deposit opened: ${formatAmount(amount)} XLM`, link(opened.hash));
+  say(`Deposit opened: ${formatAmount(amount)} ${paidIn}`, link(opened.hash));
   await ask(`/api/deposits/${deposit}`);
 
   const quote = await ask<{ id: string; ratePerSecond: string; settledBefore: string; deposited: string; maxSeconds: number }>(
     '/api/quotes', { deposit, line: 'echo' },
   );
-  say('Price', `${formatAmount(BigInt(quote.ratePerSecond))} XLM a second`);
+  say('Price', `${formatAmount(BigInt(quote.ratePerSecond))} ${paidIn} a second`);
 
   const payer = new Payer({
     networkPassphrase: TESTNET.passphrase, deposit,
@@ -121,7 +135,7 @@ async function run(): Promise<void> {
         clearInterval(ticking);
         proof.measured.dropAfterStopSeconds = Math.round((Date.now() - stoppedAt) / 100) / 10;
         say('Line dropped', `${proof.measured.dropAfterStopSeconds.toFixed(1)} s later. ${message.sentence}`);
-        say(`Bill for ${message.seconds} seconds`, `${formatAmount(BigInt(message.charge!))} XLM`);
+        say(`Bill for ${message.seconds} seconds`, `${formatAmount(BigInt(message.charge!))} ${paidIn}`);
       }
       if (message.type === 'settled') {
         proof.transactions.collected = String(message.hash);
@@ -155,7 +169,7 @@ async function run(): Promise<void> {
     }
   }
   const after = await chain.readDeposit(deposit);
-  say('Left in the deposit', `${formatAmount(after!.balance)} XLM. Collected in total: ${formatAmount(after!.settled)} XLM`);
+  say('Left in the deposit', `${formatAmount(after!.balance)} ${paidIn}. Collected in total: ${formatAmount(after!.settled)} ${paidIn}`);
   if (keep) record({ kind: 'demo', at: new Date().toISOString(), site: recordedSite, deposit, bill, ...proof });
 }
 
