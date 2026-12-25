@@ -23,7 +23,7 @@ paid for ran out. Nobody at Tolvo decides that. It is the one rule the whole pro
 | `npm run verify` | 10 seconds | Every transaction in the table below is looked up again in Stellar's public history, and all four bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | 15 seconds | 96 tests of the money rules, the call rules and the bill check. |
+| `npm test` | 15 seconds | 102 tests of the money rules, the call rules and the bill check. |
 
 ## Check it yourself
 
@@ -210,7 +210,7 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 96 tests
+npm test                                  # 102 tests
 node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
 node e2e/money.ts http://localhost:8890   # add to a deposit, send it all back, start again in the other currency
 ```

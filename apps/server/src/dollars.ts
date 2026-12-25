@@ -1,6 +1,5 @@
-import { Asset, Operation, xdr, type Keypair } from '@stellar/stellar-sdk';
+import { Address, Asset, Contract, Operation, xdr, type Keypair } from '@stellar/stellar-sdk';
 import { formatAmount, parseAmount } from '@tolvo/meter';
-import { readBalance } from '@tolvo/ledger';
 import type { Chain } from './chain.ts';
 import { TEST_DOLLARS } from './network.ts';
 
@@ -53,9 +52,10 @@ export class TestDollars {
     return this.#ready;
   }
 
-  held(): Promise<bigint> {
-    const { rpc, network } = this.#chain;
-    return readBalance(rpc, network.passphrase, network.tokens.USDC, this.#keys.gifts.publicKey());
+  /** Test dollars the service has left to hand out. */
+  async held(): Promise<bigint> {
+    const token = new Contract(this.#chain.network.tokens.USDC);
+    return BigInt((await this.#chain.view(token.call('balance', new Address(this.#keys.gifts.publicKey()).toScVal()))) as bigint);
   }
 
   /** An ordinary account has to open a balance for a token before it can hold any. */
