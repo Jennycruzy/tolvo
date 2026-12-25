@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { SITE, openSite } from './browser.ts';
+import { record, type Run } from '../scripts/evidence.ts';
 
 const shots = process.argv[3];
 const width = Number(process.env.WIDTH ?? 1280);
@@ -11,6 +12,14 @@ const { page, done } = await openSite('/', width);
 const shot = async (name: string) => { if (shots) await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true }); };
 const step = (what: string) => console.log(`${((Date.now() - begun) / 1000).toFixed(1).padStart(6)} s  ${what}`);
 const begun = Date.now();
+/** With RECORD=1 the visit is written to evidence/testnet.json for `npm run verify`. */
+const proof: Pick<Run, 'transactions' | 'measured'> & { bill?: Run['bill']; feePayer?: string } = { transactions: {}, measured: {} };
+// Our service answers each request it pays the fee for with the transaction's hash: first the account, then the deposit.
+const sponsored: string[] = [];
+page.on('response', (answer) => {
+  if (answer.url().endsWith('/api/fees') && answer.ok()) void answer.json().then((body: { hash?: string }) => body.hash && sponsored.push(body.hash), () => undefined);
+});
+const hashIn = async (text: string) => (await page.locator('.done li', { hasText: text }).locator('a').getAttribute('href'))?.split('/').pop();
 const fits = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `page is wider than ${width}px`);
 
 try {
@@ -27,6 +36,7 @@ try {
   await ring.waitFor({ timeout: 90_000 });
   await page.waitForTimeout(2500);
   step('account made and deposit opened');
+  [proof.transactions.accountMade, proof.transactions.opened] = sponsored;
   await shot('3-phone');
   await fits();
 
@@ -43,12 +53,17 @@ try {
   await page.getByRole('heading', { name: /You paid for \d+ seconds/ }).waitFor({ timeout: 15_000 });
   const drop = (Date.now() - stopped) / 1000;
   step(`line dropped ${drop.toFixed(1)} s after the payments stopped`);
+  proof.measured.dropAfterStopSeconds = Math.round(drop * 10) / 10;
   assert.ok(drop < 7, 'the line stayed up too long');
   await shot('6-over');
 
   await page.getByRole('link', { name: 'Open the bill and check it' }).click();
   const check = page.getByRole('button', { name: 'Check this bill' });
   await check.click({ timeout: 60_000 });
+  const billId = new URL(page.url()).pathname.split('/').pop();
+  proof.bill = await page.evaluate(async (id) => (await fetch(`/api/calls/${id}`)).json(), billId) as Run['bill'];
+  proof.feePayer = await page.evaluate(async () => ((await (await fetch('/api/config')).json()) as { feePayer: string }).feePayer);
+  proof.transactions.collected = proof.bill.settleHash ?? undefined;
   await page.locator('.findings li').nth(4).waitFor({ timeout: 30_000 });
   const marks = await page.locator('.findings strong').allTextContents();
   step(`bill checked in the browser: ${marks.join(', ')}`);
@@ -99,11 +114,18 @@ try {
   await page.getByRole('button', { name: 'Make the service vanish' }).click({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });
   await page.getByText(/Ready in about/).waitFor({ timeout: 60_000 });
+  const asked = Date.now();
+  proof.transactions.askedBack = await hashIn('Asked for the rest');
   step('service switched off; asked Stellar for the rest');
   await shot('8-leaving');
   await page.getByRole('button', { name: 'Take my money' }).click({ timeout: 180_000 });
   await page.getByText('This deposit is empty.', { exact: false }).waitFor({ timeout: 60_000 });
   step('the rest is back with the caller');
+  proof.transactions.returned = await hashIn('The rest is in your account');
+  proof.measured.refundWaitSeconds = Math.round((Date.now() - asked) / 1000);
+  if (process.env.RECORD && proof.bill) {
+    record({ kind: 'browser', at: new Date().toISOString(), site: SITE, deposit: proof.bill.deposit, bill: proof.bill, feePayer: proof.feePayer, transactions: proof.transactions, measured: proof.measured });
+  }
   await shot('9-returned');
   await fits();
 } catch (error) {

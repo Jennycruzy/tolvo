@@ -4,17 +4,23 @@
  *
  *   npm run demo                      starts its own server
  *   npm run demo -- https://site      uses a running one
+ *   npm run demo -- https://site --record    also writes the run to evidence/testnet.json
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { Address, Contract, Keypair, Operation, nativeToScVal } from '@stellar/stellar-sdk';
+import type { Bill } from '@tolvo/ledger';
 import { Payer, formatAmount } from '@tolvo/meter';
 import { WebSocket } from 'ws';
 import { Chain, ChainError } from '../apps/server/src/chain.ts';
 import { TESTNET } from '../apps/server/src/network.ts';
+import { record, type Run } from './evidence.ts';
 
 const PAY_FOR = 10;
-let site = process.argv[2]?.replace(/\/$/, '');
+const args = process.argv.slice(2);
+const keep = args.includes('--record');
+let site = args.find((arg) => !arg.startsWith('--'))?.replace(/\/$/, '');
+const proof: Pick<Run, 'transactions' | 'measured'> = { transactions: {}, measured: {} };
 const own: { server?: ChildProcess } = {};
 
 const say = (what: string, detail = '') => console.log(`${what.padEnd(34)} ${detail}`);
@@ -71,6 +77,7 @@ async function run(): Promise<void> {
     caller,
   );
   const deposit = String(opened.returned);
+  proof.transactions.opened = opened.hash;
   say(`Deposit opened: ${formatAmount(amount)} XLM`, link(opened.hash));
   await ask(`/api/deposits/${deposit}`);
 
@@ -112,10 +119,12 @@ async function run(): Promise<void> {
       }
       if (message.type === 'ended') {
         clearInterval(ticking);
-        say('Line dropped', `${((Date.now() - stoppedAt) / 1000).toFixed(1)} s later. ${message.sentence}`);
+        proof.measured.dropAfterStopSeconds = Math.round((Date.now() - stoppedAt) / 100) / 10;
+        say('Line dropped', `${proof.measured.dropAfterStopSeconds.toFixed(1)} s later. ${message.sentence}`);
         say(`Bill for ${message.seconds} seconds`, `${formatAmount(BigInt(message.charge!))} XLM`);
       }
       if (message.type === 'settled') {
+        proof.transactions.collected = String(message.hash);
         say('Bill collected in one transaction', link(String(message.hash)));
         ws.close();
         done();
@@ -124,16 +133,22 @@ async function run(): Promise<void> {
     });
   });
 
+  const bill = await ask<Bill>(`/api/calls/${quote.id}`);
+  const recordedSite = own.server ? 'a local copy started by this script' : site!;
+
   // From here on the service is not involved at all.
   own.server?.kill();
   const started = await chain.send(new Contract(deposit).call('close_start'), caller);
+  proof.transactions.askedBack = started.hash;
   say('Asked for the rest back, alone', link(started.hash));
   const since = Date.now();
   for (;;) {
     await sleep(5_000);
     try {
       const refund = await chain.send(new Contract(deposit).call('refund'), caller);
-      say(`Rest returned after ${Math.round((Date.now() - since) / 1000)} s`, link(refund.hash));
+      proof.transactions.returned = refund.hash;
+      proof.measured.refundWaitSeconds = Math.round((Date.now() - since) / 1000);
+      say(`Rest returned after ${proof.measured.refundWaitSeconds} s`, link(refund.hash));
       break;
     } catch (error) {
       if (!(error instanceof ChainError && error.reason === 'refused') || Date.now() - since > 240_000) throw error;
@@ -141,6 +156,7 @@ async function run(): Promise<void> {
   }
   const after = await chain.readDeposit(deposit);
   say('Left in the deposit', `${formatAmount(after!.balance)} XLM. Collected in total: ${formatAmount(after!.settled)} XLM`);
+  if (keep) record({ kind: 'demo', at: new Date().toISOString(), site: recordedSite, deposit, bill, ...proof });
 }
 
 try {
