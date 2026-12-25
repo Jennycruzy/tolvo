@@ -1,0 +1,169 @@
+# How Tolvo works
+
+This page uses the technical names. The site and the README say the same things in plain words.
+
+| Plain word | Technical name |
+|---|---|
+| Deposit | A one-way payment channel contract on Soroban |
+| Running total | A commitment: an ed25519 signature over the amount the channel may pay in total |
+| Collect | The channel's `settle` call |
+| Take the rest back | `close_start`, then `refund` after the waiting period |
+| Fingerprint account | A smart account contract whose signer is a passkey (WebAuthn) |
+| We pay the fee | Our account is the transaction source; the caller only signs authorization entries |
+
+## The parts
+
+```
+packages/meter     Payer (signs), Meter (checks, decides the cut-off, writes the bill)
+packages/ledger    readDeposit, checkBill
+apps/server        Desk (call rules), Chain (transactions), fees, prices, phone/
+apps/web           the pages; lib/account.ts, lib/deposit.ts, lib/call.ts
+```
+
+## The deposit
+
+The deposit is an instance of `stellar-experimental/one-way-channel`, code hash
+`aec4018844380c755946487a0b8d25b9665d17373f75a2e5731f1e0d8f7a3565`, deployed unchanged. The caller's account deploys
+it, because the constructor pulls the deposit from the caller. Its constructor takes six values:
+
+| Value | What we pass |
+|---|---|
+| token | XLM's contract address |
+| from | the caller's account |
+| commitment key | a fresh ed25519 key made in the browser for this deposit |
+| to | our collecting address |
+| amount | the deposit |
+| refund waiting period | 12 ledgers on the test network |
+
+The contract then allows four things:
+
+- `settle(amount, signature)`: pays `to` the difference between `amount` and what was paid before, if `signature` is
+  the commitment key's signature over that amount. Needs `to`.
+- `close(amount, signature)`: the same, and sends the rest back to `from` at once. Needs `to`.
+- `close_start()`: starts the waiting period. Needs only `from`.
+- `refund()`: after the waiting period, sends everything left to `from`. Needs only `from`.
+
+The commitment key cannot be changed after the deposit is opened, and the recipient is fixed. So the most we can ever
+take is the highest total the caller's browser signed, and the caller can always leave without us.
+
+Before a call is priced, the server reads the deposit from the ledger and accepts it only if the code hash is the one
+above, the recipient is ours, the token is XLM, the waiting period is ours, it is not closing, and it holds enough for
+the first minute. [`packages/ledger/src/deposit.ts`](../packages/ledger/src/deposit.ts) does the reading.
+
+## The signed total
+
+[`packages/meter/src/totals.ts`](../packages/meter/src/totals.ts) builds the exact bytes the contract checks: the
+XDR of a map with four entries.
+
+```
+amount    i128     the running total, in the token's smallest unit
+channel   address  the deposit contract
+domain    symbol   "chancmmt"
+network   bytes    SHA-256 of the network passphrase
+```
+
+It is 192 bytes. The contract offers the same bytes through `prepare_commitment`; building them in the browser means
+nothing is asked of the network while a call is going. A signature is good for one amount, one deposit and one network,
+which the tests check one by one.
+
+## The meter
+
+Amounts are whole integers in XLM's seven-decimal unit. Nothing near money is a floating-point number.
+
+- Rate per second = price per minute ÷ 60, rounded up.
+- Total for second `n` = amount collected before this call + rate × `n`.
+
+The browser side ([`Payer`](../packages/meter/src/payer.ts)) signs one total per second and stays five seconds ahead
+of the seconds talked. The server side ([`Meter`](../packages/meter/src/meter.ts)) accepts a total only if it is the
+next second, the right amount, inside the deposit, inside the call's time limit, and signed by the deposit's key.
+
+Two rules hold at every moment, and a test runs random sequences of signed totals, delays, repeats and drops against
+them:
+
+1. **Seconds talked never pass seconds paid.** `cutOffAt` gives the moment the line must drop if no further total
+   arrives. The server hangs up both sides at that moment.
+2. **The charge is always rate × seconds talked.** Seconds talked run from the far phone answering to the call
+   ending, rounded up to a whole second. The server collects the total signed for exactly that second, and throws the
+   later ones away.
+
+A second call on the same deposit starts from the amount already collected, so one deposit pays for many calls.
+
+## One call, step by step
+
+1. The browser asks for a price. The server reads the number with a phone-number library, applies the limits, reads
+   the XLM price from Reflector's feed on Stellar, and answers with a quote: rate per second, longest call, and the
+   amount already collected. A quote lasts 60 seconds and works once.
+2. The browser opens the meter connection and sends signed totals for seconds 1 to 5.
+3. The server gives the browser a short-lived phone login. The browser starts the call. The phone company holds it and
+   tells our server with a signed message.
+4. The server checks that the held call belongs to a paid quote. If it does, it tells the phone company to connect it
+   to the number, with a hard time limit. If it does not, it hangs up.
+5. When the far phone answers, the clock starts. Each second the browser signs one more total.
+6. The call ends when someone hangs up, the paid seconds run out, the deposit runs out, the time limit is reached, or
+   the deposit starts closing.
+7. The server sends one `settle` transaction for the exact second and writes the bill.
+
+For the echo line, steps 3 and 4 happen inside the browser and no phone network is used. Everything else is the same
+code.
+
+## Accounts and fees
+
+[`apps/web/src/lib/account.ts`](../apps/web/src/lib/account.ts) uses Smart Account Kit to make a smart account whose
+signer is a passkey. The account code hash is `c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1`.
+A passkey is tied to the site's name, so an account made on one address exists only there.
+
+The caller signs authorization entries. Our server wraps them in a transaction it pays for.
+[`apps/server/src/fees.ts`](../apps/server/src/fees.ts) reads each request and pays only for:
+
+- making an account from the known account code,
+- opening a deposit from the known deposit code, paying our address, with our waiting period, within the deposit cap,
+- `top_up`, `close_start` and `refund` on a deposit the server has already accepted.
+
+Each request is simulated first and has a fee ceiling.
+
+## Leaving without us
+
+A smart account is a contract, so it cannot be the source of a transaction or pay a fee. To leave with our server
+gone, the page makes a throwaway account, asks the test network's faucet to fund it, and uses it as the source of
+`close_start` and later `refund`, each authorized by the caller's passkey. On the main network any funded account can
+play that part. The **Make the service vanish** button first makes our server refuse that deposit for good, so what
+follows is the real thing, and the recorded run shows that our fee account is in neither transaction.
+
+If a caller starts leaving during a call, the server sees the deposit closing, ends the call and collects the seconds
+used inside the waiting period.
+
+## Checking a bill
+
+[`packages/ledger/src/check.ts`](../packages/ledger/src/check.ts) runs the same in a browser and in Node. `checkBill`
+gathers facts from a Soroban RPC node and from Horizon; `judgeBill` is a pure function over those facts, which is what
+the tests exercise.
+
+RPC nodes keep about a week of transactions. So the check does not depend on the node remembering: the deposit's own
+state shows the amount collected, and Horizon's operation record for the transaction shows the transfer from the
+deposit to the recipient and its amount. If neither source can be reached, the check answers "unknown" for that line
+instead of "yes".
+
+## The phone company
+
+[`apps/server/src/phone/phone.ts`](../apps/server/src/phone/phone.ts) is a small interface with two versions: the
+echo line and Telnyx. For Telnyx, browser calls arrive on a connection that parks every call. Parked calls go nowhere
+until our server transfers them, so a stolen phone login cannot ring anyone. Webhooks are accepted only with a valid
+ed25519 signature and a timestamp inside five minutes. The phone company's own record of seconds, billed seconds and
+cost is stored beside ours and printed on the bill.
+
+## Limits that protect other people
+
+Numbers are never stored. A keyed HMAC of the number, called a mark, is kept instead and is enough to enforce:
+
+- at most four calls a day to one number, from everyone together,
+- two minutes between calls to one number,
+- a never-call list anyone can add their own number to,
+- three typed-number calls a day per visitor, and a share of the daily budget that typed numbers cannot exceed.
+
+Lines in the directory are published company lines and are not held to the per-number limits. They cannot be put on
+the never-call list by a stranger.
+
+## Codes
+
+Every refusal and every ending has a code and one plain sentence, in
+[`apps/server/src/codes.ts`](../apps/server/src/codes.ts). The bill shows the sentence.
