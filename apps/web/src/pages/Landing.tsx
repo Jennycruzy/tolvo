@@ -52,7 +52,7 @@ export function Landing() {
         <section className="band ink" id="how">
           <h2>The payment is what keeps the line alive</h2>
           <div className="steps">
-            <p><strong>Put in a dollar or two.</strong> It sits in a contract on Stellar that can only pay us for seconds you approve.</p>
+            <p><strong>Put in a dollar or two, in USDC or XLM.</strong> It sits in a contract on Stellar that can only pay us for seconds you approve.</p>
             <p><strong>Talk.</strong> Your browser signs a new total each second. Nothing goes to the network while you speak.</p>
             <p><strong>Stop paying and the line dies.</strong> You are never more than five seconds ahead.</p>
             <p><strong>Hang up.</strong> One transaction collects the seconds you used. The rest waits for your next call, or goes back to you.</p>
@@ -63,7 +63,8 @@ export function Landing() {
           <h2>For the call a chat app can't make</h2>
           <div>
             <p>Say you're a designer in another country and you're paid in digital dollars. Your payment account gets locked, and the only way to fix it is a US phone line that won't pick up from abroad.</p>
-            <p>You open a page, dial, wait on hold and get it sorted. You pay for the minutes you were on the line, not for a pack of calling credit you'll never finish.</p>
+            <p>You open a page, dial, wait on hold and get it sorted. You pay from the dollars you already hold, for the minutes you were on the line, not for a pack of calling credit you'll never finish.</p>
+            <p><Link href="/app/directory">The directory</Link> lists 57 bank, tax, airline and exam lines people abroad have to ring, each with the official page its number came from. Forty minutes on hold costs $0.80.</p>
           </div>
         </section>
 
