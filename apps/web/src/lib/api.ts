@@ -20,6 +20,14 @@ export interface Receipt {
   network: string;
 }
 
+export interface ListedLine {
+  name: string; group: 'banks' | 'payments' | 'government' | 'airlines' | 'study' | 'other'; lineFor: string;
+  number: string; country: string; tollFree: boolean; abroad: boolean; hours: string | null; source: string;
+  dollarsPerMinute: string;
+}
+
+export interface Directory { checkedOn: string; lines: ListedLine[] }
+
 export interface Status {
   at: number; network: string; ledger: number | null; priceAt: number | null;
   phoneCompany: 'up' | 'down' | 'none'; credit: string | null; realCalls: boolean;

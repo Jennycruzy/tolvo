@@ -78,9 +78,24 @@ try {
   step('never-call form refuses nonsense and accepts a number');
   await shot('7c-never-call');
   await fits();
-  await page.goto(`${SITE}/app`);
+  await page.getByRole('link', { name: 'Directory' }).click();
+  await page.locator('.entry').nth(40).waitFor({ timeout: 20_000 });
+  const listed = await page.locator('.entry').count();
+  await shot('7d-directory');
+  await fits();
+  await page.getByLabel('Find a line').fill('passport');
+  await page.waitForTimeout(300);
+  const narrowed = await page.locator('.entry').count();
+  assert.ok(narrowed > 0 && narrowed < 6, `search for passport left ${narrowed} lines`);
+  await page.locator('.entry button').first().click();
+  const dialled = await page.getByLabel('Phone number with country code').inputValue();
+  assert.match(dialled, /^\+1\d{10}$/);
+  await page.getByRole('button', { name: 'Call this number' }).waitFor({ timeout: 10_000 });
+  step(`directory: ${listed} lines, search narrows to ${narrowed}, Dial puts the number on the phone`);
+  await shot('7e-dialled');
+  await fits();
 
-  await page.getByRole('link', { name: 'Your money' }).click();
+  await page.getByRole('link', { name: 'Money', exact: true }).click();
   await page.getByRole('button', { name: 'Make the service vanish' }).click({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });
   await page.getByText(/Ready in about/).waitFor({ timeout: 60_000 });

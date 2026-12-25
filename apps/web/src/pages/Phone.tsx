@@ -87,7 +87,8 @@ const AGREED = 'tolvo:rules';
 
 function Dial() {
   const { config, held, ring } = useSession();
-  const [typed, setTyped] = useState('');
+  // The directory sends people here with a number already chosen.
+  const [typed, setTyped] = useState(() => new URLSearchParams(location.search).get('dial') ?? '');
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

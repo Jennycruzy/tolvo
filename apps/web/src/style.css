@@ -114,6 +114,20 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
 .exit-done strong::before { content: '✓ '; }
 .side .stop { max-width: 420px; }
 
+/* Directory */
+.book { display: grid; gap: 22px; max-width: 1180px; margin: 0 auto; padding: clamp(24px, 4vw, 52px) 20px 80px; }
+.book-head { display: grid; gap: 14px; max-width: 700px; }
+.book-head .field { max-width: 440px; margin-top: 6px; }
+.book-pages { columns: 2 440px; column-gap: clamp(36px, 5vw, 76px); }
+.book-group h2 { font-size: 23px; padding: 26px 0 10px; border-bottom: 2px solid var(--ink); break-after: avoid; }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 14px 0; border-bottom: 1px solid var(--ink); break-inside: avoid; }
+.entry p { grid-column: 1; font-size: 15.5px; }
+.entry .entry-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 17px; }
+.dots { flex: 1 1 24px; min-width: 24px; border-bottom: 2px dotted var(--ink); transform: translateY(-4px); }
+.entry-number { font-weight: 760; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.entry .entry-notes { font-size: 14.5px; }
+.entry .plain { grid-column: 2; grid-row: 1 / span 3; align-self: center; min-width: 76px; min-height: 46px; }
+
 /* Printed bill */
 .bill { background: var(--paper); color: var(--blue); font-family: 'Martian Mono Variable', ui-monospace, monospace; font-size: 13px; line-height: 1.5; padding: 30px 26px 46px; --t: 10px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--t)), 95% 100%, 90% calc(100% - var(--t)), 85% 100%, 80% calc(100% - var(--t)), 75% 100%, 70% calc(100% - var(--t)), 65% 100%, 60% calc(100% - var(--t)), 55% 100%, 50% calc(100% - var(--t)), 45% 100%, 40% calc(100% - var(--t)), 35% 100%, 30% calc(100% - var(--t)), 25% 100%, 20% calc(100% - var(--t)), 15% 100%, 10% calc(100% - var(--t)), 5% 100%, 0 calc(100% - var(--t))); animation: print 700ms var(--ease); }
 @keyframes print { from { transform: translateY(-24px); opacity: 0; } }
@@ -162,7 +176,9 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
   .side { padding-top: 0; }
 }
 @media (max-width: 420px) {
-  .bar nav { gap: 14px; font-size: 16px; }
+  .bar { gap: 12px; padding-inline: 16px; }
+  .bar nav { gap: 12px; font-size: 15px; }
+  .logo { font-size: 21px; }
   .landing .bar nav a[href^='#'] { display: none; }
   .bill { padding: 24px 16px 40px; font-size: 12px; }
 }
