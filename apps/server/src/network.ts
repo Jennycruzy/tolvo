@@ -6,6 +6,8 @@ export const TESTNET = {
   passphrase: Networks.TESTNET,
   rpcUrl: 'https://soroban-testnet.stellar.org',
   friendbotUrl: 'https://friendbot.stellar.org',
+  /** Keeps every past transaction; a node keeps about a week. */
+  historyUrl: 'https://horizon-testnet.stellar.org',
   explorer: 'https://stellar.expert/explorer/testnet',
   /** Account contract controlled by a fingerprint (OpenZeppelin stellar-accounts v0.8.0). */
   accountCode: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',

@@ -87,6 +87,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
       network: network.name,
       passphrase: network.passphrase,
       rpcUrl: network.rpcUrl,
+      historyUrl: network.historyUrl,
       explorer: network.explorer,
       accountCode: network.accountCode,
       fingerprintVerifier: network.fingerprintVerifier,

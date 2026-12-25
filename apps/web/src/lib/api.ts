@@ -3,7 +3,7 @@ export interface Line {
 }
 
 export interface SiteConfig {
-  network: string; passphrase: string; rpcUrl: string; explorer: string;
+  network: string; passphrase: string; rpcUrl: string; historyUrl: string; explorer: string;
   accountCode: string; fingerprintVerifier: string; depositCode: string; refundWait: number;
   xlm: string; recipient: string; feePayer: string;
   price: { value: string; at: number } | null;

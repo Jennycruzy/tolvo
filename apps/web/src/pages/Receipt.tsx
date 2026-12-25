@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type Receipt as BillData } from '../lib/api.ts';
-import { checkBill, type Finding } from '../lib/check.ts';
+import { checkBill, type Finding } from '@tolvo/ledger';
 import { useSession } from '../lib/session.tsx';
 import { Bill } from '../parts/Bill.tsx';
 import { friendly } from './Phone.tsx';
@@ -32,7 +32,7 @@ export function ReceiptPage({ id }: { id: string }) {
     setBusy(true);
     setProblem(null);
     try {
-      setFound(await checkBill(bill, config, node || config.rpcUrl));
+      setFound(await checkBill(bill, { passphrase: config.passphrase, depositCode: config.depositCode, node: node || config.rpcUrl, history: config.historyUrl }));
     } catch {
       setFound([{ what: 'The node answered', result: 'no', detail: "That Stellar node didn't reply. Try another address." }]);
     } finally {
@@ -45,7 +45,7 @@ export function ReceiptPage({ id }: { id: string }) {
       <Bill bill={bill} config={config} />
       <aside className="side">
         <h1>Check this bill yourself</h1>
-        <p>This runs in your browser and asks a public Stellar node, not us. Use a different node if you like.</p>
+        <p>This runs in your browser. It asks a public Stellar node and Stellar's public history service, never us. Use a different node if you like.</p>
         <label className="field">
           <span>Stellar node</span>
           <input type="url" value={node} placeholder={config.rpcUrl} onChange={(event) => setNode(event.target.value)} />
