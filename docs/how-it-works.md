@@ -105,8 +105,8 @@ A second call on the same deposit starts from the amount already collected, so o
    the deposit starts closing.
 7. The server sends one `settle` transaction for the exact second and writes the bill.
 
-For the echo line, steps 3 and 4 happen inside the browser and no phone network is used. Everything else is the same
-code.
+For the echo line, steps 3 and 4 happen inside the browser and no phone network is used: the page plays a pip each
+second and the caller's own voice back after half a second. Everything else is the same code.
 
 ## Dollars
 

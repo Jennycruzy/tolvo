@@ -18,7 +18,7 @@ paid for ran out. Nobody at Tolvo decides that. It is the one rule the whole pro
 
 | Path | Time | What you will see |
 |---|---|---|
-| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Call, press **Stop paying**, hear the line drop, then **Open the bill and check it**. |
+| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Call, press **Stop paying**, hear the pips stop as the line drops, then **Open the bill and check it**. No microphone is needed. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
 | `npm run verify` | 10 seconds | Every transaction in the table below is looked up again in Stellar's public history, and all four bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
@@ -223,7 +223,7 @@ creates the phone connection with calls held by default and prints the two value
 | | |
 |---|---|
 | Accounts, deposits, signed totals, collection, refunds | Real, on Stellar's test network. Every one has a transaction you can look up. |
-| The echo line | Simulated, and labelled so on every screen. Your own voice comes back inside the browser and no phone network is used. The payments for it are real test network payments. |
+| The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
 | The phone network | Real calls go through Telnyx. The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how much of today's budget is left and when the last call was. |
 | The phone company's record on a bill | Our copy of what the phone company told us. It is not signed by them, and the bill says so. |
 
