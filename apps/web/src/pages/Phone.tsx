@@ -82,10 +82,14 @@ function FirstVisit() {
   );
 }
 
+/** Set once the visitor has read the rules for calling a number they typed. */
+const AGREED = 'tolvo:rules';
+
 function Dial() {
   const { config, held, ring } = useSession();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const balance = BigInt(held?.balance ?? '0');
   const lines = config?.lines ?? [];
@@ -116,9 +120,26 @@ function Dial() {
         }
         bottom={<><span>{held ? xlm(balance) : ''}</span><span>{held && config ? dollars(balance, config.price) : ''}</span></>}
       />
-      <Keypad onKey={(key) => setTyped((now) => now + key)} disabled={busy} />
-      {typed.replace(/\D/g, '').length > 3 ? (
-        <button type="button" className="big" disabled={busy} onClick={() => void place({ number: typed })}>
+      <Keypad onKey={(key) => setTyped((now) => now + key)} disabled={busy || asking} />
+      {asking ? (
+        <div className="rules">
+          <p><strong>Before your first call.</strong> Tolvo can't reach emergency services. Don't use it to harass, sell to or mislead anyone. Anyone can ask us <Link href="/app/never-call">never to call their number</Link>.</p>
+          <div className="pair">
+            <button type="button" className="plain" onClick={() => setAsking(false)}>Cancel</button>
+            <button
+              type="button" className="plain"
+              onClick={() => {
+                localStorage.setItem(AGREED, '1');
+                setAsking(false);
+                void place({ number: typed });
+              }}
+            >
+              I agree, call
+            </button>
+          </div>
+        </div>
+      ) : typed.replace(/\D/g, '').length > 3 ? (
+        <button type="button" className="big" disabled={busy} onClick={() => (localStorage.getItem(AGREED) ? void place({ number: typed }) : setAsking(true))}>
           {busy ? 'Getting the price' : 'Call this number'}
         </button>
       ) : main && (

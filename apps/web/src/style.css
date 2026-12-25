@@ -79,6 +79,8 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
 .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .key { background: var(--key); min-height: 50px; font-size: 21px; box-shadow: 0 3px 0 var(--ink); }
 .status { min-height: 1.5em; font-size: 15.5px; }
+.rules { display: grid; gap: 12px; padding: 14px; background: var(--key); border: 2px solid var(--ink); border-radius: 8px; font-size: 15.5px; }
+.sheet-form { display: grid; gap: 16px; justify-items: start; width: 100%; max-width: 440px; }
 .panel .status:empty { display: none; }
 .coins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border: 0; }
 .coins legend { font-weight: 700; padding-bottom: 8px; }
