@@ -18,16 +18,30 @@ paid for ran out. Nobody at Tolvo decides that. It is the one rule the whole pro
 
 | Path | Time | What you will see |
 |---|---|---|
-| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Call, press **Stop paying**, hear the pips stop as the line drops, then **Open the bill and check it**. No microphone is needed. |
+| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Press **Call the US time line** and a real phone rings in Colorado: the US government's clock, ticking. Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | 10 seconds | Every transaction in the table below is looked up again in Stellar's public history, and all four bills are re-checked. Our server is never asked. |
+| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all five bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | 15 seconds | 102 tests of the money rules, the call rules and the bill check. |
+| `npm test` | 15 seconds | 105 tests of the money rules, the call rules and the bill check. |
 
 ## Check it yourself
 
-Four whole runs are recorded in [`evidence/testnet.json`](evidence/testnet.json): two made by real Chrome visits to the
+### A real phone call, paid by the second
+
+A Chrome visit to the live site rang the US government's time line in Colorado. The browser stopped paying and the real
+phone line dropped 4.7 seconds later. We billed 14 seconds, the phone company recorded 14, and one Stellar
+transaction collected 0.0046676 USDC. Then the visitor took the rest back with our service switched off.
+
+| Account made | Deposit opened | Call collected | Asked for the rest | Rest returned |
+|---|---|---|---|---|
+| [`58264e0a…283eab`](https://stellar.expert/explorer/testnet/tx/58264e0a432dc0c28868aafc8c610d5cd87d67959d5a317aa6feed3865283eab) | [`45b19d5a…b76a2d`](https://stellar.expert/explorer/testnet/tx/45b19d5a3d7e104a668a8259c43537a3b23b876cbef2762f6d9c8ff39ab76a2d) | [`98c7aa98…29715e`](https://stellar.expert/explorer/testnet/tx/98c7aa984c6da9dc4fbbb99c94f4a9b75c891dc9c07bc12c773f9a197229715e) | [`e6cc08af…db893f`](https://stellar.expert/explorer/testnet/tx/e6cc08af78f22ba63bdc10bff440bb5c3248205f813ae33c94f4df7d60db893f) | [`65bc5d00…44f2fe`](https://stellar.expert/explorer/testnet/tx/65bc5d009ea1c0d91fb43810353b9df8644bfe8397716f9249f370ff6944f2fe) |
+
+![The bill for a call to a real phone line, with seven checks, each answered Yes](docs/img/real-call-bill.png)
+
+### The whole loop, in dollars and in XLM
+
+Four more runs, on the echo line, are recorded in [`evidence/testnet.json`](evidence/testnet.json): two made by real Chrome visits to the
 live site with a fingerprint account, and two made by the headless demo. One of each paid in dollars and one in XLM.
 Every line is on Stellar's test network.
 
@@ -44,6 +58,11 @@ Every line is on Stellar's test network.
 Full values, so the verify script can find them:
 
 ```
+58264e0a432dc0c28868aafc8c610d5cd87d67959d5a317aa6feed3865283eab   fingerprint account made (real call)
+45b19d5a3d7e104a668a8259c43537a3b23b876cbef2762f6d9c8ff39ab76a2d   deposit opened (real call)
+98c7aa984c6da9dc4fbbb99c94f4a9b75c891dc9c07bc12c773f9a197229715e   bill collected (real call)
+e6cc08af78f22ba63bdc10bff440bb5c3248205f813ae33c94f4df7d60db893f   asked for the rest (real call)
+65bc5d009ea1c0d91fb43810353b9df8644bfe8397716f9249f370ff6944f2fe   rest returned (real call)
 bee1d31b9d0e6a7d30b37c1d8caa429f078cee3c772cfe09dc93284d62452d55   fingerprint account made (Chrome, dollars)
 47ed34efcb7b6d3064b93d5eddf029e9aa06d9bb9dcffb249e997fea7c9ae026   deposit opened (Chrome, dollars)
 5e55ed0ca6f7bcdfb3905e921bb7dc479c289ff6710bd59e980bcd05572c893b   bill collected (Chrome, dollars)
@@ -62,6 +81,7 @@ faea559f208d99d6afe44e70ceca5410f1d75549ffb5bf9d7dcbd254326aba07   rest returned
 9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5   bill collected (demo, XLM)
 9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755   asked for the rest (demo, XLM)
 2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a   rest returned (demo, XLM)
+CAQA75KEB33HTD63QIJW2BXNFKNN3NF52XU5MHE6FSGUVDLP7IYVDE6V           deposit (real call)
 CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7           deposit (Chrome, dollars)
 CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF           deposit (Chrome, XLM)
 CANKTE42FGTXRG62KJDABKVZIFMOHX726XTBUPMXVOWCUZSDT37GVXNV           deposit (demo, dollars)
@@ -82,7 +102,7 @@ dropped old transactions. If the test network is reset, it says so instead of fa
 ![A phone bill with six checks, each answered Yes](docs/img/bill-check.png)
 
 Each call ends with a bill. **Check this bill** runs in your own browser against a Stellar node you can change. It
-never asks our server. It answers six questions:
+never asks our server. It answers six questions, and for a real call a seventh: whether our seconds match the phone company's record.
 
 1. Does the deposit run the public deposit code?
 2. Is the total the price per second times the seconds?
@@ -169,7 +189,7 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | Someone uses the browser phone without paying | Every browser call is held by the phone company until our server, having seen payment, connects it. | `hangs up a browser call that nobody paid for` |
 | Our fee account is drained | Fees are paid only for making an account, opening a deposit set up our way, and the caller's own three requests on it. | `refuses any deposit setting we did not choose` |
 | Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
-| Our service disappears | You ask the contract for the rest and take it after the wait. Recorded twice above, with our service's account taking no part. | `npm run verify` |
+| Our service disappears | You ask the contract for the rest and take it after the wait. Recorded three times above, with our service's account taking no part. | `npm run verify` |
 | The service is used to pester someone | One number is rung at most four times a day by everyone together, never twice within two minutes, and anyone can put their own number on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
 | Your dialled numbers leak | They are never stored. Limits use a keyed one-way mark. No number appears on a bill, in a log or in this repository. | `real lines are limited, and the dialled number is stored nowhere` |
 
@@ -210,13 +230,14 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 102 tests
+npm test                                  # 105 tests
 node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
 node e2e/money.ts http://localhost:8890   # add to a deposit, send it all back, start again in the other currency
 ```
 
 For real phone calls, copy `.env.example` to `.env`, add a Telnyx key, and run `node scripts/telnyx-setup.ts` once. It
-creates the phone connection with calls held by default and prints the two values to add.
+creates the phone connection with calls held by default and prints the two values to add. If your Telnyx account has an
+hourly cap on calls, set `REAL_CALLS_PER_HOUR` and visitors are told before they pay.
 
 ## What is real and what is simulated
 
@@ -224,11 +245,13 @@ creates the phone connection with calls held by default and prints the two value
 |---|---|
 | Accounts, deposits, signed totals, collection, refunds | Real, on Stellar's test network. Every one has a transaction you can look up. |
 | The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
-| The phone network | Real calls go through Telnyx. The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how much of today's budget is left and when the last call was. |
+| The phone network | Real. Calls go through Telnyx to two public lines anyone may ring on the live site: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
 | The phone company's record on a bill | Our copy of what the phone company told us. It is not signed by them, and the bill says so. |
 
 Limits: outgoing calls only, to the US and Canada. No text messages, no incoming calls, no number of your own, no
-emergency calls. Test calls to typed numbers last up to 90 seconds, three a day per visitor. Deposits are capped at $5.
+emergency calls. Real calls cost real money while the deposits are test money, so the live site rings the two time lines and
+the echo line. Calling a number you type, or one from the directory, is built and tested and is switched off there. In your own
+copy with your own Telnyx key it is on, with calls of up to 90 seconds and three a day per visitor. Deposits are capped at $5.
 Fingerprint accounts run on the test network. The deposit contract and the account code are public and have not been
 audited, which is the reason for the small cap.
 

@@ -47,7 +47,7 @@ if (wiped) {
 
 console.log(`Checking ${evidence.runs.length} recorded runs in ${EVIDENCE_FILE} against ${TESTNET.rpcUrl} and ${history}\n`);
 for (const [index, run] of evidence.runs.entries()) {
-  console.log(`Run ${index + 1}: ${run.kind === 'browser' ? 'a visit in Chrome with a fingerprint account' : 'the headless demo'}, ${run.at.slice(0, 16).replace('T', ' ')} UTC`);
+  console.log(`Run ${index + 1}: ${run.kind === 'browser' ? 'a visit in Chrome with a fingerprint account' : 'the headless demo'}${run.bill.carrier ? ', calling a real phone' : ''}, ${run.at.slice(0, 16).replace('T', ' ')} UTC`);
   for (const [name, hash] of Object.entries(run.transactions)) {
     const found = await past(hash);
     line(found?.successful === true, `${names[name as keyof typeof names]}: ${hash}`, found ? `ledger ${found.ledger}` : 'not found');
