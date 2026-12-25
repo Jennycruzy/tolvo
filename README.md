@@ -4,7 +4,7 @@
 
 [Live site](https://tolvo.38.49.219.205.sslip.io) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json)
 
-You open a web page, tap once with your fingerprint, put in a dollar or two, and dial. There is no app, no card, no
+You open a web page, tap once with your fingerprint, put in a dollar or two (in USDC or XLM), and dial. There is no app, no card, no
 email and no password. While you talk, your browser pays for one more second, every second. When the payments stop,
 the line drops. Whatever you did not use never left your control, and you can take it back even if we are gone.
 
@@ -18,44 +18,53 @@ paid for ran out. Nobody at Tolvo decides that. It is the one rule the whole pro
 
 | Path | Time | What you will see |
 |---|---|---|
-| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network. Test money is given to you. Call, press **Stop paying**, hear the line drop, then **Open the bill and check it**. |
+| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Call, press **Stop paying**, hear the line drop, then **Open the bill and check it**. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | 10 seconds | Every transaction in the table below is looked up again in Stellar's public history, and both bills are re-checked. Our server is never asked. |
+| `npm run verify` | 10 seconds | Every transaction in the table below is looked up again in Stellar's public history, and all three bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. |
-| `npm test` | 15 seconds | 91 tests of the money rules, the call rules and the bill check. |
+| `npm test` | 15 seconds | 96 tests of the money rules, the call rules and the bill check. |
 
 ## Check it yourself
 
-Two whole runs are recorded in [`evidence/testnet.json`](evidence/testnet.json): one made by the headless demo and one
-made by a real Chrome visit to the live site with a fingerprint account. Every line is on Stellar's test network.
+Three whole runs are recorded in [`evidence/testnet.json`](evidence/testnet.json): two made by real Chrome visits to the
+live site with a fingerprint account, one paying in dollars and one in XLM, and one made by the headless demo. Every
+line is on Stellar's test network.
 
-| Step | Headless demo | Chrome visit with a fingerprint account |
-|---|---|---|
-| Fingerprint account made, our service paid the fee | | [`2233af63…84ba63`](https://stellar.expert/explorer/testnet/tx/2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63) |
-| Deposit opened | [`81a940f9…e5c6db`](https://stellar.expert/explorer/testnet/tx/81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db) | [`cf9df5f9…13fae7`](https://stellar.expert/explorer/testnet/tx/cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7) |
-| 14 seconds collected, in one transaction | [`9cbb3e25…03e6d5`](https://stellar.expert/explorer/testnet/tx/9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5) | [`9f9cd5e2…df694a`](https://stellar.expert/explorer/testnet/tx/9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a) |
-| Caller asked for the rest, with our service switched off | [`9f645870…f0a755`](https://stellar.expert/explorer/testnet/tx/9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755) | [`6e56ae34…d777ae`](https://stellar.expert/explorer/testnet/tx/6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae) |
-| The rest returned to the caller | [`2fad8f3b…10680a`](https://stellar.expert/explorer/testnet/tx/2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a) | [`633d43ca…5e2cfb`](https://stellar.expert/explorer/testnet/tx/633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb) |
-| The deposit | [`CBDOOUIG…NWYNF`](https://stellar.expert/explorer/testnet/contract/CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF) | [`CCHC4EWR…PMSWF`](https://stellar.expert/explorer/testnet/contract/CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF) |
+| Step | Chrome visit, deposit in dollars (USDC) | Chrome visit, deposit in XLM | Headless demo, XLM |
+|---|---|---|---|
+| Fingerprint account made, our service paid the fee | [`bee1d31b…452d55`](https://stellar.expert/explorer/testnet/tx/bee1d31b9d0e6a7d30b37c1d8caa429f078cee3c772cfe09dc93284d62452d55) | [`2233af63…84ba63`](https://stellar.expert/explorer/testnet/tx/2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63) | |
+| Deposit opened | [`47ed34ef…9ae026`](https://stellar.expert/explorer/testnet/tx/47ed34efcb7b6d3064b93d5eddf029e9aa06d9bb9dcffb249e997fea7c9ae026) | [`cf9df5f9…13fae7`](https://stellar.expert/explorer/testnet/tx/cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7) | [`81a940f9…e5c6db`](https://stellar.expert/explorer/testnet/tx/81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db) |
+| 14 seconds collected, in one transaction | [`5e55ed0c…2c893b`](https://stellar.expert/explorer/testnet/tx/5e55ed0ca6f7bcdfb3905e921bb7dc479c289ff6710bd59e980bcd05572c893b) | [`9f9cd5e2…df694a`](https://stellar.expert/explorer/testnet/tx/9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a) | [`9cbb3e25…03e6d5`](https://stellar.expert/explorer/testnet/tx/9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5) |
+| Caller asked for the rest, with our service switched off | [`3014ed1e…f7045f`](https://stellar.expert/explorer/testnet/tx/3014ed1e1f54624b86e30c49048c2cc9b311f4bd612761a2605933c521f7045f) | [`6e56ae34…d777ae`](https://stellar.expert/explorer/testnet/tx/6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae) | [`9f645870…f0a755`](https://stellar.expert/explorer/testnet/tx/9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755) |
+| The rest returned to the caller | [`5bb2c6ff…ab8cdd`](https://stellar.expert/explorer/testnet/tx/5bb2c6ff694aa9a7a663e2d57f800a89e55d361bace52aa8ecec722f7cab8cdd) | [`633d43ca…5e2cfb`](https://stellar.expert/explorer/testnet/tx/633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb) | [`2fad8f3b…10680a`](https://stellar.expert/explorer/testnet/tx/2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a) |
+| The deposit | [`CCVKAJ27…YFJL7`](https://stellar.expert/explorer/testnet/contract/CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7) | [`CCHC4EWR…PMSWF`](https://stellar.expert/explorer/testnet/contract/CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF) | [`CBDOOUIG…NWYNF`](https://stellar.expert/explorer/testnet/contract/CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF) |
+| The bill | 0.0046676 USDC | 0.0389746 XLM | 0.0390474 XLM |
 
 Full values, so the verify script can find them:
 
 ```
+bee1d31b9d0e6a7d30b37c1d8caa429f078cee3c772cfe09dc93284d62452d55   fingerprint account made (dollars)
+47ed34efcb7b6d3064b93d5eddf029e9aa06d9bb9dcffb249e997fea7c9ae026   deposit opened (dollars)
+5e55ed0ca6f7bcdfb3905e921bb7dc479c289ff6710bd59e980bcd05572c893b   bill collected (dollars)
+3014ed1e1f54624b86e30c49048c2cc9b311f4bd612761a2605933c521f7045f   asked for the rest (dollars)
+5bb2c6ff694aa9a7a663e2d57f800a89e55d361bace52aa8ecec722f7cab8cdd   rest returned (dollars)
+2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63   fingerprint account made (XLM)
+cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7   deposit opened (XLM)
+9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a   bill collected (XLM)
+6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae   asked for the rest (XLM)
+633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb   rest returned (XLM)
 81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db   deposit opened (demo)
 9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5   bill collected (demo)
 9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755   asked for the rest (demo)
 2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a   rest returned (demo)
-2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63   fingerprint account made (Chrome)
-cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7   deposit opened (Chrome)
-9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a   bill collected (Chrome)
-6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae   asked for the rest (Chrome)
-633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb   rest returned (Chrome)
+CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7           deposit (dollars)
+CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF           deposit (XLM)
 CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF           deposit (demo)
-CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF           deposit (Chrome)
 aec4018844380c755946487a0b8d25b9665d17373f75a2e5731f1e0d8f7a3565   deposit contract code
 c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1   fingerprint account code
-CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63           price feed
+CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA           USDC on the test network
+CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63           XLM price feed
 ```
 
 `npm run verify` prints PASS or FAIL for each of these, and for each run it also confirms that the deposit ended
@@ -78,7 +87,8 @@ never asks our server. It answers six questions:
 6. Did that transaction move exactly this amount, to the only address this deposit can pay?
 
 **Save this bill** downloads it as a file. `npm run check-bill -- saved-bill.json` gives the same answers from this
-code, with our site switched off. A bill padded by a single second fails three of the six checks.
+code, with our site switched off. A bill padded by a single second fails three of the six checks, and a
+bill that names one currency when another moved fails the last.
 
 ## Who it is for
 
@@ -90,7 +100,8 @@ That call is harder than it should be. Toll-free numbers often cannot be reached
 bank. Calling credit is bought in advance, by card, in blocks you may never use. Skype did this job for about twenty
 years and closed in May 2025.
 
-With Tolvo they keep a small deposit, dial, wait on hold, talk, hang up, and see what it cost. US and Canadian numbers
+With Tolvo they keep a small deposit in the dollars they are already paid in, dial, wait on hold, talk, hang up, and
+see what it cost. US and Canadian numbers
 cost $0.02 a minute, charged by the second, so forty minutes on hold costs $0.80.
 
 The [directory](https://tolvo.38.49.219.205.sslip.io/app/directory) lists 57 lines people abroad really have to ring:
@@ -117,9 +128,10 @@ listed. We have no connection with any of them.
 ```
 
 1. **One tap makes your account.** Your fingerprint, face or device PIN is the key. We pay the network fees.
-2. **You put in a small deposit.** It sits in a contract on Stellar that can pay only us, and only up to a total your
-   browser has signed.
-3. **You see the price per second before you call.** It is fixed for that call from a price feed on Stellar.
+2. **You put in a small deposit, in dollars (USDC) or XLM.** It sits in a contract on Stellar that can pay only us, and
+   only up to a total your browser has signed.
+3. **You see the price per second before you call.** In dollars it is two cents a minute, flat. In XLM it is fixed for
+   that call from a price feed on Stellar.
 4. **You talk, and your browser signs a new running total each second,** staying five seconds ahead. Nothing is sent
    to Stellar during the call. The call screen shows it: "Transactions during this call: 0".
 5. **You hang up, and one transaction collects the seconds you used.** The rest waits for your next call, or goes back
@@ -132,10 +144,11 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | Part | Where | Without it |
 |---|---|---|
 | **Deposit contract.** A one-way payment channel: it pays one fixed address, only up to a total signed by the caller's key, and gives the rest back to the caller after a wait, with no help from us. We use the public code from `stellar-experimental/one-way-channel` unchanged, and refuse any deposit running other code. | Opened in [`apps/web/src/lib/deposit.ts`](apps/web/src/lib/deposit.ts), read in [`packages/ledger/src/deposit.ts`](packages/ledger/src/deposit.ts), collected in [`apps/server/src/chain.ts`](apps/server/src/chain.ts) | We would hold your money, and you would have to trust us to give it back. |
-| **Signed running totals.** Each second the browser signs the 192 bytes the contract itself checks. Signing takes under a millisecond and costs nothing. | [`packages/meter`](packages/meter/src) | Paying by the second would mean a transaction every second. A ten-minute call would need 600. This needs one. |
+| **Dollars on Stellar.** A deposit can be held in USDC, Circle's dollar token on Stellar. The deposit contract takes any Stellar token, so a dollar deposit pays $0.0003334 a second with no exchange rate anywhere. A fresh copy of the service buys its own test dollars on the test network's market. | [`apps/server/src/dollars.ts`](apps/server/src/dollars.ts), [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | Someone paid in dollars would have to buy another coin first, and carry its price swings while on hold. |
+| **Signed running totals.** Each second the browser signs the 192 bytes the contract itself checks. Signing takes about a millisecond and costs nothing. | [`packages/meter`](packages/meter/src) | Paying by the second would mean a transaction every second. A ten-minute call would need 600. This needs one. |
 | **Fingerprint accounts.** The account is a contract on Stellar whose key is a passkey, made with Smart Account Kit and OpenZeppelin's account code. | [`apps/web/src/lib/account.ts`](apps/web/src/lib/account.ts) | A wallet install and a recovery phrase before the first call. |
 | **Fees paid for the caller.** Our server pays the network fee for exactly five kinds of request and refuses everything else. | [`apps/server/src/fees.ts`](apps/server/src/fees.ts) | A new caller would have to buy XLM before they could deposit. |
-| **Price feed.** The XLM price is read from Reflector's feed on Stellar. A price older than ten minutes starts no call. | [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | The dollar price would be our word. |
+| **Price feed.** For deposits in XLM, the price is read from Reflector's feed on Stellar. A price older than ten minutes starts no call. | [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | The dollar price would be our word. |
 | **Fast, cheap finality.** A call is collected in one transaction a few seconds after it ends. The refund wait is twelve ledgers on the test network. | [`scripts/demo.ts`](scripts/demo.ts) | A two-cent call would cost more to collect than it earned. |
 | **Public history.** The bill check looks the transaction up on a node and, when the node has dropped it, in Stellar's public history. | [`packages/ledger/src/check.ts`](packages/ledger/src/check.ts) | A bill could be checked for a week, then never again. |
 
@@ -160,16 +173,16 @@ a cent at the US rate. If we ever collected them, your bill check would say so.
 
 ## Measured
 
-From `npm run measure`, on a small shared server:
+From `npm run measure`, on a small shared server. The two timings are the range over two runs:
 
 | | |
 |---|---|
 | Signed message, as the deposit contract checks it | 192 bytes |
-| Signing 600 one-second totals, a ten-minute call | 411 ms, 0.69 ms each |
-| Checking the same 600 totals on the receiving side | 1,186 ms, 1.98 ms each |
+| Signing 600 one-second totals, a ten-minute call | 411 to 722 ms, about 1 ms each |
+| Checking the same 600 totals on the receiving side | 1.2 to 1.6 s, 2 to 3 ms each |
 | Transactions sent while a call is going | 0 |
 | Transactions for a whole call, however long | 1 |
-| Line drops after the payments stop | 3.7 to 4.5 s, over the recorded runs |
+| Line drops after the payments stop | 3.7 to 4.7 s, over the recorded runs |
 | Rest of the deposit back with the caller, without us | 65 to 75 s, over the recorded runs |
 
 ## Run it
@@ -183,7 +196,7 @@ npm start
 ```
 
 Open `http://localhost:8890`. With no settings at all it runs on Stellar's test network, makes and funds its own
-accounts, and offers the echo line.
+accounts, buys its own test dollars, and offers the echo line.
 
 ```
 npm run demo                              # the whole loop without a browser
@@ -191,7 +204,7 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 91 tests
+npm test                                  # 96 tests
 node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
 ```
 
@@ -224,7 +237,8 @@ e2e                the whole loop in a real Chrome, at desktop and phone widths
 evidence           recorded runs
 ```
 
-`packages/meter` has no knowledge of phones. It meters anything sold by the second against a deposit of this kind.
+`packages/meter` has no knowledge of phones or of any one currency. It meters anything sold by the second against a
+deposit of this kind.
 
 ## Licence
 

@@ -28,7 +28,7 @@ it, because the constructor pulls the deposit from the caller. Its constructor t
 
 | Value | What we pass |
 |---|---|
-| token | XLM's contract address |
+| token | the contract address of USDC or of XLM |
 | from | the caller's account |
 | commitment key | a fresh ed25519 key made in the browser for this deposit |
 | to | our collecting address |
@@ -47,7 +47,7 @@ The commitment key cannot be changed after the deposit is opened, and the recipi
 take is the highest total the caller's browser signed, and the caller can always leave without us.
 
 Before a call is priced, the server reads the deposit from the ledger and accepts it only if the code hash is the one
-above, the recipient is ours, the token is XLM, the waiting period is ours, it is not closing, and it holds enough for
+above, the recipient is ours, the token is one we take, the waiting period is ours, it is not closing, and it holds enough for
 the first minute. [`packages/ledger/src/deposit.ts`](../packages/ledger/src/deposit.ts) does the reading.
 
 ## The signed total
@@ -68,9 +68,11 @@ which the tests check one by one.
 
 ## The meter
 
-Amounts are whole integers in XLM's seven-decimal unit. Nothing near money is a floating-point number.
+Amounts are whole integers in the token's seven-decimal unit, which USDC and XLM share. Nothing near money is a
+floating-point number.
 
-- Rate per second = price per minute ÷ 60, rounded up.
+- Rate per second = price per minute ÷ 60, rounded up. In USDC, $0.02 a minute is 200,000 units, so a second costs
+  3,334 units. In XLM the dollar price is first converted at the feed's price.
 - Total for second `n` = amount collected before this call + rate × `n`.
 
 The browser side ([`Payer`](../packages/meter/src/payer.ts)) signs one total per second and stays five seconds ahead
@@ -91,7 +93,7 @@ A second call on the same deposit starts from the amount already collected, so o
 ## One call, step by step
 
 1. The browser asks for a price. The server reads the number with a phone-number library, applies the limits, reads
-   the XLM price from Reflector's feed on Stellar, and answers with a quote: rate per second, longest call, and the
+   the XLM price from Reflector's feed on Stellar if the deposit is in XLM, and answers with a quote: rate per second, longest call, and the
    amount already collected. A quote lasts 60 seconds and works once.
 2. The browser opens the meter connection and sends signed totals for seconds 1 to 5.
 3. The server gives the browser a short-lived phone login. The browser starts the call. The phone company holds it and
@@ -105,6 +107,20 @@ A second call on the same deposit starts from the amount already collected, so o
 
 For the echo line, steps 3 and 4 happen inside the browser and no phone network is used. Everything else is the same
 code.
+
+## Dollars
+
+USDC on Stellar is an ordinary Stellar asset with a token contract in front of it, so the deposit contract holds it
+the same way it holds XLM. Two things differ:
+
+- An ordinary account must open a balance for USDC before it can hold any. Our collecting account does this on
+  start-up, or a dollar bill could never be collected. A fingerprint account is a contract and needs no such step.
+- New visitors need test dollars. On start-up [`apps/server/src/dollars.ts`](../apps/server/src/dollars.ts) buys
+  Circle's test USDC with test XLM on the test network's own market, and buys more when the stock runs low. If the
+  market has none, the service says so in its log and offers deposits in XLM only.
+
+The bill check does not take the bill's word for the currency. Horizon names the asset of each transfer, and a bill
+that says USDC passes only if USDC is what left the deposit.
 
 ## Accounts and fees
 
