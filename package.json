@@ -20,7 +20,8 @@
     "demo": "node --no-warnings scripts/demo.ts",
     "check-bill": "node --no-warnings scripts/check-bill.ts",
     "verify": "node --no-warnings scripts/verify.ts",
-    "measure": "node --no-warnings scripts/measure.ts"
+    "measure": "node --no-warnings scripts/measure.ts",
+    "scan": "node --no-warnings scripts/scan.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
