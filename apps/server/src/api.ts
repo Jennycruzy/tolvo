@@ -211,6 +211,29 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
     return c.json(receipt(row, chain));
   });
 
+  // Public on purpose: anyone can see whether the phone side is up before they try it.
+  app.get('/api/status', async (c) => {
+    pace.check(visitor(c), 'read', 120);
+    const [ledger, price, phone] = await Promise.all([
+      chain.ledger().catch(() => null),
+      prices.xlm().catch(() => null),
+      telnyx ? telnyx.health() : null,
+    ]);
+    const last = store.lastCall();
+    return c.json({
+      at: Date.now(),
+      network: network.name,
+      ledger,
+      priceAt: price?.at ?? null,
+      phoneCompany: phone === null ? 'none' : phone.up ? 'up' : 'down',
+      credit: phone?.credit ?? null,
+      realCalls: telnyx !== null && !config.realCallsOff,
+      ...desk.status(),
+      today: store.totalsSince(Date.now() - 86_400_000),
+      last: last ? { at: last.at, real: last.real === 1, seconds: last.seconds ?? 0, code: last.code } : null,
+    });
+  });
+
   // Anyone can take their own number off our reach. Lines we list ourselves stay callable.
   app.post('/api/never-call', async (c) => {
     pace.check(visitor(c), 'never-call', 5);

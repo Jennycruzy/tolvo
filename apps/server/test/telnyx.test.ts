@@ -132,3 +132,21 @@ test('a cost message for a call we never placed is ignored', async () => {
   assert.deepEqual(records, []);
   assert.deepEqual(commands(), []);
 });
+
+test('health is asked of the phone company at most once a minute', async () => {
+  const now = Date.now();
+  globalThis.fetch = (async (url: string | URL) => {
+    asked.push({ path: String(url).replace('https://api.telnyx.com/v2', ''), body: {} });
+    return Response.json({ data: { available_credit: '4.87', balance: '4.87' } });
+  }) as typeof fetch;
+  assert.deepEqual(await line.health(now), { up: true, credit: '4.87' });
+  assert.deepEqual(await line.health(now + 30_000), { up: true, credit: '4.87' });
+  assert.equal(asked.length, 1);
+  await line.health(now + 61_000);
+  assert.equal(asked.length, 2);
+});
+
+test('a phone company that refuses or times out is reported as down, not as an error', async () => {
+  globalThis.fetch = (async () => Response.json({ errors: [{ code: '10009', detail: 'Authentication failed' }] }, { status: 401 })) as typeof fetch;
+  assert.deepEqual(await line.health(), { up: false, credit: null });
+});

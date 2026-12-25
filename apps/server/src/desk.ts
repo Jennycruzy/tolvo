@@ -273,6 +273,17 @@ export class Desk implements PhoneEvents {
     this.#store.block(this.markOf(number), Date.now());
   }
 
+  /** What the status page shows. Nothing here says who called. */
+  status(now = Date.now()): { lines: number; linesFree: number; budgetCents: number; budgetLeftCents: number } {
+    const { realLines, dailyBudgetCents } = this.#settings;
+    return {
+      lines: realLines,
+      linesFree: Math.max(0, realLines - this.realCallsLive),
+      budgetCents: dailyBudgetCents,
+      budgetLeftCents: Math.max(0, Math.floor(dailyBudgetCents - this.#spentCents(now))),
+    };
+  }
+
   /** The caller asked to see what happens when we disappear. We stop answering for this deposit, for good. */
   vanish(deposit: string): void {
     this.#store.setServiceGone(deposit);

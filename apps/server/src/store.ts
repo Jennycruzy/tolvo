@@ -149,6 +149,20 @@ export class Store {
     return this.db.prepare('SELECT 1 FROM blocked WHERE mark = ?').get(mark) !== undefined;
   }
 
+  /** The most recent finished call, with nothing that says who made it. */
+  lastCall(): { at: number; real: number; seconds: number | null; code: string | null } | undefined {
+    return this.db
+      .prepare("SELECT ended_at AS at, real, seconds, code FROM calls WHERE state IN ('ended', 'settled') AND ended_at IS NOT NULL ORDER BY ended_at DESC LIMIT 1")
+      .get() as { at: number; real: number; seconds: number | null; code: string | null } | undefined;
+  }
+
+  /** Finished calls and seconds billed since a moment. */
+  totalsSince(since: number): { calls: number; seconds: number; realCalls: number } {
+    return this.db
+      .prepare("SELECT count(*) AS calls, coalesce(sum(seconds), 0) AS seconds, coalesce(sum(real), 0) AS realCalls FROM calls WHERE state IN ('ended', 'settled') AND ended_at >= ?")
+      .get(since) as { calls: number; seconds: number; realCalls: number };
+  }
+
   realCallsBy(visitor: string, since: number): number {
     const row = this.db
       .prepare("SELECT count(*) AS n FROM calls WHERE real = 1 AND visitor = ? AND quoted_at >= ? AND state <> 'quoted'")

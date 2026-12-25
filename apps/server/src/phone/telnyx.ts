@@ -38,6 +38,7 @@ const RING_SECONDS = 40;
 const OLDEST_WEBHOOK_MS = 5 * 60_000;
 /** The cost of a call can arrive a while after it ends. */
 const KEEP_LEG_MS = 15 * 60_000;
+const HEALTH_LIVES_MS = 60_000;
 /** Fixed prefix that turns a raw Ed25519 key into the form Node reads. */
 const KEY_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
@@ -50,6 +51,7 @@ export class TelnyxLine implements PhoneCompany {
   readonly #events: PhoneEvents;
   readonly #legs = new Map<string, Leg>();
   readonly #seen = new Map<string, number>();
+  #health: { at: number; up: boolean; credit: string | null } | null = null;
 
   constructor(settings: Settings, events: PhoneEvents) {
     this.#settings = settings;
@@ -137,6 +139,15 @@ export class TelnyxLine implements PhoneCompany {
         break;
       }
     }
+  }
+
+  /** Whether the phone company answers us, and how much credit is left. Asked at most once a minute. */
+  async health(now = Date.now()): Promise<{ up: boolean; credit: string | null }> {
+    if (!this.#health || now - this.#health.at > HEALTH_LIVES_MS) {
+      const answer = (await this.#request('GET', '/balance').catch(() => null)) as { data?: { available_credit?: string } } | null;
+      this.#health = { at: now, up: answer !== null, credit: answer?.data?.available_credit ?? null };
+    }
+    return { up: this.#health.up, credit: this.#health.credit };
   }
 
   #find(side: string, payload: Webhook['data']['payload']): { id: string; leg: Leg; isPhone: boolean } | null {

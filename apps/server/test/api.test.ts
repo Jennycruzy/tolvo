@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { Keypair } from '@stellar/stellar-sdk';
+import type { Deposit } from '@tolvo/ledger';
+import { buildApi } from '../src/api.ts';
+import type { Chain } from '../src/chain.ts';
+import { config } from '../src/config.ts';
+import { Desk } from '../src/desk.ts';
+import { TESTNET } from '../src/network.ts';
+import type { PhoneCompany } from '../src/phone/phone.ts';
+import type { TelnyxLine } from '../src/phone/telnyx.ts';
+import type { Prices } from '../src/prices.ts';
+import { Store } from '../src/store.ts';
+
+const ADDRESS = 'CDNYMUBPMPBD3B2YD5KMRRPEVELV4SR5Y4KML3VWKSVJJAXLO3S6FFH6';
+const payerKey = Keypair.random();
+const price = { value: 12_000_000_000_000n, at: Math.floor(Date.now() / 1000) };
+
+let store: Store;
+let desk: Desk;
+let app: ReturnType<typeof buildApi>;
+let phoneHealth: { up: boolean; credit: string | null } | null;
+
+beforeEach(async () => {
+  const deposit: Deposit = {
+    address: ADDRESS, codeHash: TESTNET.depositCode, token: TESTNET.tokens.XLM, caller: ADDRESS, payerKey: payerKey.publicKey(),
+    recipient: config.collectKey.publicKey(), refundWait: TESTNET.refundWait, settled: 0n, balance: 100_000_000n, closesAt: null,
+  };
+  const chain = { network: TESTNET, ledger: async () => 6_400_000, readDeposit: async (address: string) => (address === ADDRESS ? { ...deposit } : null) } as unknown as Chain;
+  const prices = { xlm: async () => price } as unknown as Prices;
+  store = new Store(':memory:');
+  desk = new Desk(chain, store, async () => price, {
+    collectKey: config.collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines: 2, numberHashKey: 'test',
+  });
+  const phone = (real: boolean): PhoneCompany => ({ real, prepare: async () => ({ loginToken: null }), hangUp: async () => undefined });
+  desk.usePhones({ echo: phone(false), real: phone(true) });
+  phoneHealth = null;
+  const telnyx = { accepts: () => false, health: async () => phoneHealth } as unknown as TelnyxLine;
+  app = buildApi({ config, chain, store, desk, prices, telnyx });
+  await desk.acceptDeposit(ADDRESS);
+});
+
+let visitors = 0;
+const from = () => ({ 'x-real-ip': `10.0.0.${++visitors}` });
+const get = (path: string, headers = from()) => app.request(path, { headers });
+const post = (path: string, body: unknown, headers = from()) =>
+  app.request(path, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+const json = async (answer: Response | Promise<Response>) => (await (await answer).json()) as Record<string, any>;
+
+test('the site says which network, contracts and services it relies on', async () => {
+  const site = await json(get('/api/config'));
+  assert.equal(site.network, 'testnet');
+  assert.equal(site.depositCode, TESTNET.depositCode);
+  assert.equal(site.historyUrl, TESTNET.historyUrl);
+  assert.equal(site.recipient, config.collectKey.publicKey());
+  assert.deepEqual(site.lines.map((line: { id: string; real: boolean }) => [line.id, line.real]), [['echo', false]]);
+  assert.equal(JSON.stringify(site).includes(config.collectKey.secret()), false);
+});
+
+test('status reports lines, budget and the phone company without naming anyone', async () => {
+  phoneHealth = { up: true, credit: '4.87' };
+  const quote = await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'someone');
+  desk.begin(quote.id, () => undefined);
+  desk.ended(quote.id, Date.now(), 'no_answer');
+  const status = await json(get('/api/status'));
+  assert.equal(status.phoneCompany, 'up');
+  assert.equal(status.credit, '4.87');
+  assert.deepEqual([status.lines, status.linesFree, status.budgetCents, status.budgetLeftCents], [2, 2, 100, 100]);
+  assert.equal(status.ledger, 6_400_000);
+  assert.deepEqual(status.today, { calls: 1, seconds: 0, realCalls: 0 });
+  assert.equal(status.last.code, 'NO_ANSWER');
+  const text = JSON.stringify(status);
+  for (const secret of [ADDRESS, quote.id, 'someone']) assert.equal(text.includes(secret), false, secret);
+});
+
+test('status tells a phone company that is down from one that was never connected', async () => {
+  phoneHealth = { up: false, credit: null };
+  assert.equal((await json(get('/api/status'))).phoneCompany, 'down');
+  phoneHealth = null;
+  assert.equal((await json(get('/api/status'))).phoneCompany, 'none');
+});
+
+test('status counts the money real calls have used today', async () => {
+  store.addCall({
+    id: 'past', deposit: ADDRESS, line: 'typed', country: 'US', real: 1, rate: '1', settled_before: '0', deposited: '0',
+    max_seconds: 180, price_value: '1', price_at: 0, quoted_at: Date.now(), visitor: 'old', state: 'settled',
+    answered_at: Date.now(), ended_at: Date.now(), seconds: 600,
+  });
+  const status = await json(get('/api/status'));
+  assert.equal(status.budgetLeftCents, 91, 'ten minutes at 0.9 cents a minute');
+  assert.deepEqual(status.today, { calls: 1, seconds: 600, realCalls: 1 });
+});
+
+test('anyone can take a number off our reach, and then no price is given for it', async () => {
+  const answer = await post('/api/never-call', { number: '+1 (303) 499-7111' });
+  assert.equal(answer.status, 200);
+  const refused = await post('/api/quotes', { deposit: ADDRESS, number: '+13034997111' });
+  assert.equal(refused.status, 400);
+  assert.equal((await json(refused)).error, 'NUMBER_BLOCKED');
+  assert.equal((await post('/api/quotes', { deposit: ADDRESS, number: '+1 613 745 1576' })).status, 200);
+});
+
+test('the never-call form refuses what is not a phone number', async () => {
+  for (const number of ['hello', '', '12', 911, null]) {
+    const answer = await post('/api/never-call', { number });
+    assert.equal(answer.status, 400, String(number));
+  }
+});
+
+test('one visitor cannot flood the never-call form', async () => {
+  const visitor = from();
+  for (let n = 0; n < 5; n++) assert.equal((await post('/api/never-call', { number: `+1 303 499 71${10 + n}` }, visitor)).status, 200);
+  const sixth = await post('/api/never-call', { number: '+1 303 499 7199' }, visitor);
+  assert.equal(sixth.status, 429);
+  assert.equal((await json(sixth)).error, 'TOO_MANY');
+  assert.equal((await post('/api/never-call', { number: '+1 303 499 7199' })).status, 200, 'another visitor is not held back');
+});
+
+test('a bill exists only once a call has begun, and never shows who rang or what was dialled', async () => {
+  assert.equal((await get('/api/calls/nope')).status, 404);
+  const quote = await json(post('/api/quotes', { deposit: ADDRESS, number: '+1 303 499 7111' }));
+  assert.equal((await get(`/api/calls/${quote.id}`)).status, 404, 'a price alone is not a bill');
+  desk.begin(quote.id, () => undefined);
+  desk.ended(quote.id, Date.now(), 'no_answer');
+  const bill = await json(get(`/api/calls/${quote.id}`));
+  assert.equal(bill.country, 'US');
+  assert.equal(bill.real, true);
+  const text = JSON.stringify(bill);
+  for (const hidden of ['4997111', 'visitor', 'number_mark', desk.markOf('+13034997111')]) assert.equal(text.includes(hidden), false, hidden);
+});
+
+test('requests we cannot read get a plain refusal', async () => {
+  const garbled = await post('/api/quotes', '{not json');
+  assert.equal(garbled.status, 400);
+  assert.equal((await json(garbled)).error, 'BAD_REQUEST');
+  assert.equal((await post('/api/quotes', { deposit: ADDRESS })).status, 400, 'neither a line nor a number');
+  assert.equal((await post('/api/quotes', { deposit: 'CAFYW3G4CBMPYXFUQRSTH4JB4QYYR7G635F7JMU3CXPSEUKYQJ72Y2UF', line: 'echo' })).status, 400);
+  assert.equal((await post('/api/quotes', { deposit: ADDRESS, line: 'no-such-line' })).status, 400);
+});
+
+test('a body far larger than any real request is turned away', async () => {
+  const answer = await post('/api/quotes', JSON.stringify({ deposit: ADDRESS, line: 'x'.repeat(80_000) }));
+  assert.equal(answer.status, 413);
+});
+
+test('only the holder of the deposit key can switch the service off for it', async () => {
+  const message = Buffer.from(`tolvo: stop serving ${ADDRESS}`);
+  const forged = Buffer.from(Keypair.random().sign(message)).toString('hex');
+  assert.equal((await post(`/api/deposits/${ADDRESS}/vanish`, { signature: forged })).status, 400);
+  assert.equal((await post('/api/quotes', { deposit: ADDRESS, line: 'echo' })).status, 200);
+  const real = Buffer.from(payerKey.sign(message)).toString('hex');
+  assert.deepEqual(await json(post(`/api/deposits/${ADDRESS}/vanish`, { signature: real })), { gone: true });
+  const after = await post('/api/quotes', { deposit: ADDRESS, line: 'echo' });
+  assert.equal((await json(after)).error, 'SERVICE_GONE');
+});
+
+test('a phone company message without a valid signature is refused', async () => {
+  const answer = await app.request('/api/telnyx', { method: 'POST', body: '{"data":{}}' });
+  assert.equal(answer.status, 403);
+});
+
+test('a deposit page lists its calls and nothing about other deposits', async () => {
+  const quote = await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'someone');
+  desk.begin(quote.id, () => undefined);
+  desk.ended(quote.id, Date.now(), 'no_answer');
+  const view = await json(get(`/api/deposits/${ADDRESS}`));
+  assert.equal(view.balance, '100000000');
+  assert.equal(view.calls.length, 1);
+  assert.equal(view.calls[0].id, quote.id);
+  assert.equal((await get('/api/deposits/CAFYW3G4CBMPYXFUQRSTH4JB4QYYR7G635F7JMU3CXPSEUKYQJ72Y2UF')).status, 400);
+});
