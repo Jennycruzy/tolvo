@@ -3,6 +3,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Contract, Keypair, Address, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { HTTPException } from 'hono/http-exception';
 import { hostCall, type Chain, ChainError } from './chain.ts';
 import { Refusal } from './codes.ts';
 import type { Config } from './config.ts';
@@ -70,6 +71,8 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
     if (error instanceof Refusal) return c.json({ error: error.code, message: error.message }, error.code === 'TOO_MANY' ? 429 : 400);
     if (error instanceof NotSponsored) return c.json({ success: false, error: error.message, errorCode: 'UNAUTHORIZED' }, 400);
     if (error instanceof ChainError) return c.json({ success: false, error: error.message, errorCode: 'ONCHAIN_FAILED' }, 502);
+    // Raised by the framework itself, for example when a request is too large.
+    if (error instanceof HTTPException) return error.getResponse();
     console.error(error);
     return c.json({ error: 'FAILED', message: 'Something broke on our side.' }, 500);
   });
