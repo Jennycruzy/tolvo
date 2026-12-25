@@ -175,6 +175,14 @@ export class Store {
     return row.n;
   }
 
+  /** Real calls by everyone together, answered or not. */
+  realCallsSince(since: number): number {
+    const row = this.db
+      .prepare("SELECT count(*) AS n FROM calls WHERE real = 1 AND quoted_at >= ? AND state <> 'quoted'")
+      .get(since) as { n: number };
+    return row.n;
+  }
+
   /** One gift of test money per account and currency. False if this one was already given. */
   giveTestMoney(account: string, currency: string, visitor: string, at: number): boolean {
     return this.db.prepare('INSERT OR IGNORE INTO test_gifts (account, currency, visitor, at) VALUES (?, ?, ?, ?)')

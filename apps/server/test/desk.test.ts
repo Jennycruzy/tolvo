@@ -26,11 +26,12 @@ let realLines = 1;
 
 let takesDollars = false;
 let typedCallsOff = false;
+let realCallsPerHour = 0;
 const DOLLAR = { value: 100_000_000_000_000n, at: 0 };
 
 const newDesk = () => {
   const made = new Desk(chain, store, async (token) => (token === TESTNET.tokens.USDC ? DOLLAR : price), {
-    collectKey, dailyBudgetCents: 100, realCallsOff: false, typedCallsOff, realLines, numberHashKey: 'test',
+    collectKey, dailyBudgetCents: 100, realCallsOff: false, typedCallsOff, realCallsPerHour, realLines, numberHashKey: 'test',
     accepts: (token) => token === TESTNET.tokens.XLM || (takesDollars && token === TESTNET.tokens.USDC),
   });
   const phone = (real: boolean): PhoneCompany => ({
@@ -46,6 +47,7 @@ beforeEach(async () => {
   realLines = 1;
   takesDollars = false;
   typedCallsOff = false;
+  realCallsPerHour = 0;
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
   hungUp = [];
@@ -308,6 +310,28 @@ test('typed numbers stop at their share of the day\'s money, leaving the rest fo
   talkedToday('typed', 100);
   await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 613 745 1576' }, 'ben'), refused('TEST_LIMIT'));
   await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'ben');
+});
+
+test('past the hourly number of real calls the price is refused before anyone pays, and the echo line still works', async () => {
+  realCallsPerHour = 6;
+  desk = newDesk();
+  const line = 'time-colorado';
+  const ring = async (visitor: string) => {
+    const quote = await desk.quote({ deposit: ADDRESS, line }, visitor);
+    desk.begin(quote.id, () => undefined);
+    desk.ended(quote.id, Date.now(), 'no_answer');
+    await flush();
+  };
+  for (let calls = 0; calls < 4; calls++) await ring('ann');
+  await assert.rejects(desk.quote({ deposit: ADDRESS, line }, 'ann'), refused('YOUR_HOUR'));
+  await ring('ben');
+  assert.equal(desk.status().hourLeft, 1);
+  await ring('ben');
+  await assert.rejects(desk.quote({ deposit: ADDRESS, line }, 'cy'), refused('HOUR_FULL'));
+  assert.equal(desk.status().hourLeft, 0);
+  await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'cy');
+  mock.timers.tick(3_600_001);
+  await desk.quote({ deposit: ADDRESS, line }, 'ann');
 });
 
 test('one visitor gets three typed calls a day', async () => {

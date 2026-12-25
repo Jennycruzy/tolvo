@@ -20,6 +20,7 @@ const { tokens } = config.network;
 const desk = new Desk(chain, store, (token) => prices.of(token), {
   collectKey: config.collectKey,
   dailyBudgetCents: config.dailyBudgetCents,
+  realCallsPerHour: config.realCallsPerHour,
   realCallsOff: config.realCallsOff,
   typedCallsOff: config.typedCallsOff,
   realLines: 2,

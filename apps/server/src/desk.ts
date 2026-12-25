@@ -26,12 +26,17 @@ const GAP_PER_NUMBER_MS = 120_000;
 /** Typed numbers may use this share of the day's money. The rest is kept for the public lines. */
 const TYPED_SHARE = 0.6;
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+/** With an hourly limit on real calls, one visitor can't use them all. */
+const REAL_CALLS_PER_VISITOR_HOUR = 4;
 /** What a minute costs us, in micro-dollars. Used only for the daily budget. */
 const OUR_COST_PER_MINUTE = 9_000;
 
 export interface DeskSettings {
   collectKey: Keypair;
   dailyBudgetCents: number;
+  /** The most real calls in any hour. 0 or missing means no such limit. */
+  realCallsPerHour?: number;
   realCallsOff: boolean;
   /** Only the lines we list can be rung, not a number someone types. */
   typedCallsOff?: boolean;
@@ -284,13 +289,14 @@ export class Desk implements PhoneEvents {
   }
 
   /** What the status page shows. Nothing here says who called. */
-  status(now = Date.now()): { lines: number; linesFree: number; budgetCents: number; budgetLeftCents: number } {
-    const { realLines, dailyBudgetCents } = this.#settings;
+  status(now = Date.now()): { lines: number; linesFree: number; budgetCents: number; budgetLeftCents: number; hourLeft: number | null } {
+    const { realLines, dailyBudgetCents, realCallsPerHour: hourly } = this.#settings;
     return {
       lines: realLines,
       linesFree: Math.max(0, realLines - this.realCallsLive),
       budgetCents: dailyBudgetCents,
       budgetLeftCents: Math.max(0, Math.floor(dailyBudgetCents - this.#spentCents(now))),
+      hourLeft: hourly ? Math.max(0, hourly - this.#store.realCallsSince(now - HOUR_MS)) : null,
     };
   }
 
@@ -354,6 +360,11 @@ export class Desk implements PhoneEvents {
     const now = Date.now();
     const budget = this.#settings.dailyBudgetCents;
     if (this.#spentCents(now) >= budget) throw new Refusal('TEST_LIMIT');
+    const hourly = this.#settings.realCallsPerHour;
+    if (hourly) {
+      if (this.#store.realCallsSince(now - HOUR_MS) >= hourly) throw new Refusal('HOUR_FULL');
+      if (this.#store.realCallsBy(visitor, now - HOUR_MS) >= REAL_CALLS_PER_VISITOR_HOUR) throw new Refusal('YOUR_HOUR');
+    }
     if (line !== 'typed') return;
     if (this.#spentCents(now, true) >= budget * TYPED_SHARE) throw new Refusal('TEST_LIMIT');
     if (this.#store.realCallsBy(visitor, now - DAY_MS) >= TYPED_CALLS_PER_DAY) throw new Refusal('TEST_LIMIT');

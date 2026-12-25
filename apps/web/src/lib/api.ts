@@ -35,7 +35,7 @@ export interface Directory { checkedOn: string; lines: ListedLine[] }
 export interface Status {
   at: number; network: string; ledger: number | null; priceAt: number | null;
   phoneCompany: 'up' | 'down' | 'none'; credit: string | null; realCalls: boolean;
-  lines: number; linesFree: number; budgetCents: number; budgetLeftCents: number;
+  lines: number; linesFree: number; budgetCents: number; budgetLeftCents: number; hourLeft: number | null;
   today: { calls: number; seconds: number; realCalls: number };
   last: { at: number; real: boolean; seconds: number; code: string | null } | null;
 }

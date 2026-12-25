@@ -17,6 +17,8 @@ export const SENTENCES = {
   NUMBER_LIMIT: 'That number has been called enough for today.',
   NUMBER_RESTING: 'That number was called a moment ago. Wait two minutes and try again.',
   TEST_LIMIT: "You've used today's test calls. The echo line still works.",
+  HOUR_FULL: "Our phone company allows a few real calls an hour, and this hour's are used. The echo line works now.",
+  YOUR_HOUR: "You've made four real calls in the last hour, which is the most for one visitor. The echo line still works.",
   LINES_BUSY: 'All our phone lines are in use. Try the echo line, or wait a few minutes.',
   REAL_CALLS_OFF: 'Real calls are switched off right now. The echo line still works.',
   TYPED_CALLS_OFF: 'Only the public lines and the echo line can be called right now.',

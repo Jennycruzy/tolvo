@@ -174,6 +174,7 @@ Numbers are never stored. A keyed HMAC of the number, called a mark, is kept ins
 - at most four calls a day to one number, from everyone together,
 - two minutes between calls to one number,
 - a never-call list anyone can add their own number to,
+- where the phone company caps calls per hour, the same cap at our end, and four real calls an hour per visitor,
 - three typed-number calls a day per visitor, and a share of the daily budget that typed numbers cannot exceed.
 
 Lines in the directory are published company lines and are not held to the per-number limits. They cannot be put on

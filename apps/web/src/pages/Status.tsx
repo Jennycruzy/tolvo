@@ -15,6 +15,7 @@ function headline(status: StatusData | null, failed: boolean): string {
   if (!status.realCalls) return 'Real calls are switched off right now. The echo line still works.';
   if (status.linesFree === 0) return 'Both phone lines are in use. The echo line still works.';
   if (status.budgetLeftCents === 0) return "Today's money for real calls is used up. The echo line still works.";
+  if (status.hourLeft === 0) return "This hour's real calls are used up. The echo line still works.";
   return 'Everything is answering.';
 }
 
@@ -43,6 +44,7 @@ export function Status() {
       ['Real calls', status.realCalls ? 'On' : 'Switched off'],
       ['Phone lines free', `${status.linesFree} of ${status.lines}`],
       ["Today's money for real calls", `${cents(status.budgetLeftCents)} of ${cents(status.budgetCents)} left`],
+      ...(status.hourLeft === null ? [] : [['Real calls left this hour', String(status.hourLeft)]]),
       ...(status.credit === null ? [] : [['Credit with the phone company', `$${Number(status.credit).toFixed(2)}`]]),
     ] as [string, string][]),
     ['Calls in the last 24 hours', `${status.today.calls}, of which ${status.today.realCalls} to real phones`],
@@ -65,7 +67,7 @@ export function Status() {
       </section>
       <aside className="side">
         <h2>Why there are limits</h2>
-        <p>Real calls cost us real money while the deposits here are test money. So real calls run on two lines and a daily budget. When either runs out, the echo line still shows the whole loop: paying by the second, the cut-off, the bill and the refund.</p>
+        <p>Real calls cost us real money while the deposits here are test money. So real calls run on two lines, with a few calls an hour and a daily budget. When any of these runs out, the echo line still shows the whole loop: paying by the second, the cut-off, the bill and the refund.</p>
         <p>This page asks our service, so it can only tell you what we say. A bill is different: <Link href="/app">make a call</Link>, open its bill and check it against Stellar without us.</p>
         <p>This page updates every 15 seconds.</p>
       </aside>
