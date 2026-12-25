@@ -5,6 +5,8 @@ import { readDeposit, type Deposit } from './deposit.ts';
 /** A phone bill as our service hands it out. Nothing in it is trusted by the check below. */
 export interface Bill {
   id: string;
+  /** What the bill says it was paid in. Older bills say nothing, and were all in XLM. */
+  currency?: string;
   deposit: string;
   state: string;
   seconds: number | null;
@@ -38,6 +40,8 @@ export interface Moved {
   ledger: number;
   /** Units that left the deposit for the collecting address in this transaction, or null if none did. */
   toRecipient: bigint | null;
+  /** What those units were, as the history service names it: XLM, or a token's code such as USDC. */
+  currency: string | null;
 }
 
 const fromHex = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (pair) => parseInt(pair, 16));
@@ -54,17 +58,19 @@ export async function findInHistory(history: string, hash: string, deposit: stri
   const transaction = await get(`/transactions/${hash}`);
   if (!transaction || transaction.successful !== true) return null;
   const list = (await get(`/transactions/${hash}/operations`)) as
-    | { _embedded?: { records?: { asset_balance_changes?: { type: string; from: string; to: string; amount: string }[] }[] } }
+    | { _embedded?: { records?: { asset_balance_changes?: { type: string; from: string; to: string; amount: string; asset_type?: string; asset_code?: string }[] }[] } }
     | null;
   let toRecipient: bigint | null = null;
+  let currency: string | null = null;
   for (const operation of list?._embedded?.records ?? []) {
     for (const change of operation.asset_balance_changes ?? []) {
       if (change.type === 'transfer' && change.from === deposit && change.to === recipient) {
         toRecipient = (toRecipient ?? 0n) + parseAmount(change.amount);
+        currency = change.asset_type === 'native' ? 'XLM' : (change.asset_code ?? null);
       }
     }
   }
-  return { ledger: Number(transaction.ledger), toRecipient };
+  return { ledger: Number(transaction.ledger), toRecipient, currency };
 }
 
 /** What Stellar says about a bill, gathered from public sources only. */
@@ -133,10 +139,11 @@ export function judgeBill(bill: Bill, facts: Facts): Finding[] {
     else findings.push({ what: went, result: 'unknown', detail: 'A node keeps about a week of transactions, and the history service did not answer. The collected amount above is still proof.' });
 
     if (past) {
+      const said = bill.currency ?? 'XLM';
       findings.push({
         what: moved,
-        result: past.toRecipient === charge ? 'yes' : 'no',
-        detail: `It moved ${past.toRecipient === null ? 'nothing' : `${formatAmount(past.toRecipient)} XLM`} from the deposit to ${deposit.recipient.slice(0, 6)}…, the only address this deposit can pay. The bill says ${formatAmount(charge)} XLM.`,
+        result: past.toRecipient === charge && (past.currency ?? said) === said ? 'yes' : 'no',
+        detail: `It moved ${past.toRecipient === null ? 'nothing' : `${formatAmount(past.toRecipient)} ${past.currency ?? said}`} from the deposit to ${deposit.recipient.slice(0, 6)}…, the only address this deposit can pay. The bill says ${formatAmount(charge)} ${said}.`,
       });
     } else if (past === undefined) {
       findings.push({ what: moved, result: 'unknown', detail: 'The history service did not answer.' });

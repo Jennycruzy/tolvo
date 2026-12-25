@@ -26,7 +26,7 @@ function honest(): { bill: Bill; facts: Facts } {
       settledBefore: BEFORE.toString(), total: total.toString(), charge: (RATE * 14n).toString(),
       signature: sign(total), settleHash: HASH, carrier: null,
     },
-    facts: { passphrase: Networks.TESTNET, depositCode: CODE, deposit, onNode: { ledger: 100 }, past: { ledger: 100, toRecipient: RATE * 14n } },
+    facts: { passphrase: Networks.TESTNET, depositCode: CODE, deposit, onNode: { ledger: 100 }, past: { ledger: 100, toRecipient: RATE * 14n, currency: 'XLM' } },
   };
 }
 
@@ -132,9 +132,21 @@ test('with no history service the check says what it cannot tell', () => {
 
 test('a transaction that moved a different amount, or nothing, fails', () => {
   const { bill, facts } = honest();
-  facts.past = { ledger: 100, toRecipient: RATE * 14n + 1n };
+  facts.past = { ledger: 100, toRecipient: RATE * 14n + 1n, currency: 'XLM' };
   assert.equal(about(judgeBill(bill, facts), 'moved exactly'), 'no');
-  facts.past = { ledger: 100, toRecipient: null };
+  facts.past = { ledger: 100, toRecipient: null, currency: null };
+  assert.equal(about(judgeBill(bill, facts), 'moved exactly'), 'no');
+});
+
+test('a bill in dollars passes only if dollars are what moved', () => {
+  const { bill, facts } = honest();
+  const inDollars = { ...bill, currency: 'USDC' };
+  assert.equal(about(judgeBill(inDollars, facts), 'moved exactly'), 'no');
+  facts.past = { ledger: 100, toRecipient: RATE * 14n, currency: 'USDC' };
+  const moved = judgeBill(inDollars, facts).find((finding) => finding.what.includes('moved exactly'))!;
+  assert.equal(moved.result, 'yes');
+  assert.match(moved.detail, /USDC/);
+  // A bill that names no currency is an older one, and those were all in XLM.
   assert.equal(about(judgeBill(bill, facts), 'moved exactly'), 'no');
 });
 
@@ -177,12 +189,22 @@ test('the history service is read for what left the deposit for the collecting a
   serve({
     [`/transactions/${HASH}`]: { successful: true, ledger: 6425285 },
     [`/transactions/${HASH}/operations`]: operations([
-      { type: 'transfer', from: DEPOSIT, to: recipient, amount: '0.0396970' },
+      { type: 'transfer', from: DEPOSIT, to: recipient, amount: '0.0396970', asset_type: 'native' },
       { type: 'transfer', from: DEPOSIT, to: 'someone else', amount: '5.0000000' },
       { type: 'transfer', from: 'another deposit', to: recipient, amount: '1.0000000' },
     ]),
   });
-  assert.deepEqual(await findInHistory('https://history.example/', HASH, DEPOSIT, recipient), { ledger: 6425285, toRecipient: 396_970n });
+  assert.deepEqual(await findInHistory('https://history.example/', HASH, DEPOSIT, recipient), { ledger: 6425285, toRecipient: 396_970n, currency: 'XLM' });
+});
+
+test('the history service names the currency that moved', async () => {
+  serve({
+    [`/transactions/${HASH}`]: { successful: true, ledger: 7 },
+    [`/transactions/${HASH}/operations`]: operations([
+      { type: 'transfer', from: DEPOSIT, to: recipient, amount: '0.0046676', asset_type: 'credit_alphanum4', asset_code: 'USDC' },
+    ]),
+  });
+  assert.deepEqual(await findInHistory('https://history.example', HASH, DEPOSIT, recipient), { ledger: 7, toRecipient: 46_676n, currency: 'USDC' });
 });
 
 test('a failed or unknown transaction is not history', async () => {
@@ -194,7 +216,7 @@ test('a failed or unknown transaction is not history', async () => {
 
 test('a transaction that moved nothing our way reports nothing', async () => {
   serve({ [`/transactions/${HASH}`]: { successful: true, ledger: 9 }, [`/transactions/${HASH}/operations`]: operations([]) });
-  assert.deepEqual(await findInHistory('https://history.example', HASH, DEPOSIT, recipient), { ledger: 9, toRecipient: null });
+  assert.deepEqual(await findInHistory('https://history.example', HASH, DEPOSIT, recipient), { ledger: 9, toRecipient: null, currency: null });
 });
 
 test('a history service that is down is an error, never a false "not found"', async () => {
