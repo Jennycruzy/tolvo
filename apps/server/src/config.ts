@@ -28,12 +28,15 @@ export const config = {
         connectionId: env.TELNYX_CONNECTION_ID,
         publicKey: env.TELNYX_PUBLIC_KEY ?? '',
         callerNumber: env.CALLER_NUMBER ?? '',
+        hideCaller: env.HIDE_CALLER === 'on',
       }
     : null,
   /** Real calls stop for the day once they have cost us this much. */
   dailyBudgetCents: Number(env.DAILY_BUDGET_CENTS ?? 100),
   /** New real calls can be switched off without stopping anything else. */
   realCallsOff: env.REAL_CALLS === 'off',
+  /** With typed calls off, visitors can ring only the lines this server lists. */
+  typedCallsOff: env.TYPED_CALLS === 'off',
   /** Free test money for a new account, per currency. Enough for a deposit and a few top-ups. */
   testMoney: { XLM: parseAmount('60'), USDC: parseAmount('6') },
   maxDepositCents: 500,

@@ -60,6 +60,16 @@ test('joins a paid call to the number only our server knows, with a hard time li
   assert.equal(transfer.path, '/calls/browser/actions/transfer');
   assert.equal(transfer.body.to, NUMBER);
   assert.equal(transfer.body.time_limit_secs, 190);
+  assert.equal(transfer.body.privacy, 'none');
+});
+
+test('can keep the number we call from hidden', async () => {
+  const shy = new TelnyxLine({ apiKey: 'k', connectionId: 'c', publicKey: rawKey, callerNumber: '+12025550100', hideCaller: true }, {
+    answered: () => undefined, ended: () => undefined,
+  });
+  await shy.prepare({ id: 'abc', number: NUMBER, maxSeconds: 60 });
+  await shy.handle(message('call.initiated', 'browser', { to: dialName('abc') }));
+  assert.equal(asked.at(-1)!.body.privacy, 'id');
 });
 
 test('the clock starts when the far phone answers, not the browser side', async () => {

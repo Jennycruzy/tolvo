@@ -21,6 +21,7 @@ const desk = new Desk(chain, store, (token) => prices.of(token), {
   collectKey: config.collectKey,
   dailyBudgetCents: config.dailyBudgetCents,
   realCallsOff: config.realCallsOff,
+  typedCallsOff: config.typedCallsOff,
   realLines: 2,
   numberHashKey: config.numberHashKey,
   accepts: (token) => token === tokens.XLM || (token === tokens.USDC && dollars.ready),

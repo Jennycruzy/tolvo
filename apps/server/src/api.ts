@@ -101,6 +101,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars }
   };
 
   app.get('/api/config', async (c) => {
+    const realCalls = telnyx !== null && !config.realCallsOff;
     return c.json({
       network: network.name,
       passphrase: network.passphrase,
@@ -116,8 +117,9 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars }
       })),
       recipient: config.collectKey.publicKey(),
       feePayer: config.feeKey.publicKey(),
-      realCalls: telnyx !== null && !config.realCallsOff,
-      lines: LINES.filter((line) => !line.hidden).map((line) => ({
+      realCalls,
+      typedCalls: realCalls && !config.typedCallsOff,
+      lines: LINES.filter((line) => !line.hidden && (realCalls || line.number === null)).map((line) => ({
         id: line.id, name: line.name, about: line.about, country: line.country, real: line.number !== null,
         dollarsPerMinute: line.pricePerMinute.toString(), maxSeconds: line.maxSeconds,
       })),

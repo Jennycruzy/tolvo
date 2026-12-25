@@ -57,7 +57,9 @@ test('the site says which network, contracts and services it relies on', async (
   assert.equal(site.depositCode, TESTNET.depositCode);
   assert.equal(site.historyUrl, TESTNET.historyUrl);
   assert.equal(site.recipient, config.collectKey.publicKey());
-  assert.deepEqual(site.lines.map((line: { id: string; real: boolean }) => [line.id, line.real]), [['echo', false]]);
+  assert.deepEqual(site.lines.map((line: { id: string; real: boolean }) => [line.id, line.real]), [['echo', false], ['time-colorado', true], ['time-hawaii', true]]);
+  assert.equal(site.typedCalls, true);
+  assert.equal(JSON.stringify(site).includes('4997111'), false, 'the site never needs the number itself');
   assert.equal(JSON.stringify(site).includes(config.collectKey.secret()), false);
 });
 
@@ -114,16 +116,16 @@ test('status counts the money real calls have used today', async () => {
 });
 
 test('a real call that nobody answered is not counted as a call to a real phone', async () => {
-  const quote = await desk.quote({ deposit: ADDRESS, number: '+1 303 499 7111' }, 'someone');
+  const quote = await desk.quote({ deposit: ADDRESS, number: '+1 303 555 0123' }, 'someone');
   desk.begin(quote.id, () => undefined);
   desk.ended(quote.id, Date.now(), 'no_answer');
   assert.deepEqual((await json(get('/api/status'))).today, { calls: 1, seconds: 0, realCalls: 0 });
 });
 
 test('anyone can take a number off our reach, and then no price is given for it', async () => {
-  const answer = await post('/api/never-call', { number: '+1 (303) 499-7111' });
+  const answer = await post('/api/never-call', { number: '+1 (303) 555-0123' });
   assert.equal(answer.status, 200);
-  const refused = await post('/api/quotes', { deposit: ADDRESS, number: '+13034997111' });
+  const refused = await post('/api/quotes', { deposit: ADDRESS, number: '+13035550123' });
   assert.equal(refused.status, 400);
   assert.equal((await json(refused)).error, 'NUMBER_BLOCKED');
   assert.equal((await post('/api/quotes', { deposit: ADDRESS, number: '+1 613 745 1576' })).status, 200);
@@ -157,16 +159,16 @@ test('the never-call form refuses what is not a phone number', async () => {
 
 test('one visitor cannot flood the never-call form', async () => {
   const visitor = from();
-  for (let n = 0; n < 5; n++) assert.equal((await post('/api/never-call', { number: `+1 303 499 71${10 + n}` }, visitor)).status, 200);
-  const sixth = await post('/api/never-call', { number: '+1 303 499 7199' }, visitor);
+  for (let n = 0; n < 5; n++) assert.equal((await post('/api/never-call', { number: `+1 303 555 01${10 + n}` }, visitor)).status, 200);
+  const sixth = await post('/api/never-call', { number: '+1 303 555 0199' }, visitor);
   assert.equal(sixth.status, 429);
   assert.equal((await json(sixth)).error, 'TOO_MANY');
-  assert.equal((await post('/api/never-call', { number: '+1 303 499 7199' })).status, 200, 'another visitor is not held back');
+  assert.equal((await post('/api/never-call', { number: '+1 303 555 0199' })).status, 200, 'another visitor is not held back');
 });
 
 test('a bill exists only once a call has begun, and never shows who rang or what was dialled', async () => {
   assert.equal((await get('/api/calls/nope')).status, 404);
-  const quote = await json(post('/api/quotes', { deposit: ADDRESS, number: '+1 303 499 7111' }));
+  const quote = await json(post('/api/quotes', { deposit: ADDRESS, number: '+1 303 555 0123' }));
   assert.equal((await get(`/api/calls/${quote.id}`)).status, 404, 'a price alone is not a bill');
   desk.begin(quote.id, () => undefined);
   desk.ended(quote.id, Date.now(), 'no_answer');
@@ -174,7 +176,7 @@ test('a bill exists only once a call has begun, and never shows who rang or what
   assert.equal(bill.country, 'US');
   assert.equal(bill.real, true);
   const text = JSON.stringify(bill);
-  for (const hidden of ['4997111', 'visitor', 'number_mark', desk.markOf('+13034997111')]) assert.equal(text.includes(hidden), false, hidden);
+  for (const hidden of ['5550123', 'visitor', 'number_mark', desk.markOf('+13035550123')]) assert.equal(text.includes(hidden), false, hidden);
 });
 
 test('requests we cannot read get a plain refusal', async () => {

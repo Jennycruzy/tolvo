@@ -6,6 +6,8 @@ interface Settings {
   connectionId: string;
   publicKey: string;
   callerNumber: string;
+  /** Asks the network not to show our number to whoever is rung. */
+  hideCaller?: boolean;
 }
 
 interface Leg {
@@ -169,6 +171,7 @@ export class TelnyxLine implements PhoneCompany {
       await this.#command(side, 'transfer', {
         to: leg.call.number,
         from: this.#settings.callerNumber,
+        privacy: this.#settings.hideCaller ? 'id' : 'none',
         timeout_secs: RING_SECONDS,
         // Even if our server died now, the phone company ends the call by itself.
         time_limit_secs: Math.max(60, leg.call.maxSeconds + 10),

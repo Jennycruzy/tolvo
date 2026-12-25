@@ -19,6 +19,7 @@ export const SENTENCES = {
   TEST_LIMIT: "You've used today's test calls. The echo line still works.",
   LINES_BUSY: 'All our phone lines are in use. Try the echo line, or wait a few minutes.',
   REAL_CALLS_OFF: 'Real calls are switched off right now. The echo line still works.',
+  TYPED_CALLS_OFF: 'Only the public lines and the echo line can be called right now.',
   PHONE_COMPANY_DOWN: "The phone network isn't answering us. Your money hasn't moved.",
   PRICE_TOO_OLD: "We couldn't get a fresh price, so we didn't start the call.",
   DEPOSIT_UNKNOWN: "We can't find that deposit.",

@@ -25,11 +25,12 @@ let chain: Chain;
 let realLines = 1;
 
 let takesDollars = false;
+let typedCallsOff = false;
 const DOLLAR = { value: 100_000_000_000_000n, at: 0 };
 
 const newDesk = () => {
   const made = new Desk(chain, store, async (token) => (token === TESTNET.tokens.USDC ? DOLLAR : price), {
-    collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines, numberHashKey: 'test',
+    collectKey, dailyBudgetCents: 100, realCallsOff: false, typedCallsOff, realLines, numberHashKey: 'test',
     accepts: (token) => token === TESTNET.tokens.XLM || (takesDollars && token === TESTNET.tokens.USDC),
   });
   const phone = (real: boolean): PhoneCompany => ({
@@ -44,6 +45,7 @@ const newDesk = () => {
 beforeEach(async () => {
   realLines = 1;
   takesDollars = false;
+  typedCallsOff = false;
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
   hungUp = [];
@@ -196,6 +198,17 @@ test('real lines are limited, and the dialled number is stored nowhere', async (
   assert.equal(JSON.stringify([quote, store.call(quote.id)]).includes('4997111'), false);
   store.addDeposit({ address: 'other', caller: 'c', token: 't', payer_key: payerKey.publicKey(), opened_at: 0 });
   await assert.rejects(desk.quote({ deposit: 'other', number: '+1 303 499 7111' }, 'someone'), refused('LINES_BUSY'));
+});
+
+test('with typed calls off, only the lines we list can be rung', async () => {
+  typedCallsOff = true;
+  desk = newDesk();
+  for (const number of ['+1 303 555 0123', '+1 713 262 3300', '+1 303 499 7111']) {
+    await assert.rejects(desk.quote({ deposit: ADDRESS, number }, 'visitor'), refused('TYPED_CALLS_OFF'));
+  }
+  const quote = await desk.quote({ deposit: ADDRESS, line: 'time-colorado' }, 'visitor');
+  assert.equal(quote.real, true);
+  assert.equal((await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'visitor')).real, false);
 });
 
 test('after a crash mid-call the bill leans in the caller\'s favour', async () => {

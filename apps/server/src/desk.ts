@@ -33,6 +33,8 @@ export interface DeskSettings {
   collectKey: Keypair;
   dailyBudgetCents: number;
   realCallsOff: boolean;
+  /** Only the lines we list can be rung, not a number someone types. */
+  typedCallsOff?: boolean;
   realLines: number;
   /** Secret that turns a phone number into a mark nobody can turn back. */
   numberHashKey: string;
@@ -346,6 +348,7 @@ export class Desk implements PhoneEvents {
 
   #allowReal(visitor: string, line: string): void {
     if (this.#settings.realCallsOff) throw new Refusal('REAL_CALLS_OFF');
+    if (line === 'typed' && this.#settings.typedCallsOff) throw new Refusal('TYPED_CALLS_OFF');
     if (!this.#phones.real) throw new Refusal('PHONE_COMPANY_DOWN');
     if (this.realCallsLive >= this.#settings.realLines) throw new Refusal('LINES_BUSY');
     const now = Date.now();
