@@ -82,7 +82,7 @@ export function Landing() {
             <li>It can't reach emergency services. Use a normal phone.</li>
             <li>It doesn't receive calls or send texts.</li>
             <li>It won't ring a number that asked not to be rung. <Link href="/app/never-call">Take your number off our reach.</Link></li>
-            <li>It runs on Stellar's test network, with free test money.</li>
+            <li>It runs on Stellar's test network, with free test money. Real calls still cost us, so for now this site rings two US government time lines and a simulated echo line.</li>
             <li>The deposit contract is public code that hasn't been audited, so deposits are capped at $5.</li>
           </ul>
         </section>

@@ -1,12 +1,12 @@
 /**
  * Rings a real line on a running site and records what the caller hears.
- * node e2e/phone.ts https://site "Call a public line" [seconds to talk] [sound file to write]
+ * node e2e/phone.ts https://site "Call the US time line" [seconds to talk] [sound file to write]
  * node e2e/phone.ts https://site line=private-line-id
  */
 import { writeFileSync } from 'node:fs';
 import { openSite } from './browser.ts';
 
-const [, , , ask = 'Call a public line', talk = '10', file] = process.argv;
+const [, , , ask = 'Call the US time line', talk = '10', file] = process.argv;
 const secret = ask.startsWith('line=');
 const { page, done } = await openSite(secret ? `/app?${ask}` : '/app');
 await page.evaluate(() => {
@@ -22,7 +22,7 @@ await page.evaluate(() => {
   };
 });
 await page.getByRole('button', { name: 'Start with $2' }).click();
-await page.getByRole('button', { name: secret ? 'Call the private line' : ask }).click({ timeout: 90_000 });
+await page.getByRole('button', { name: secret ? 'Call the private line' : ask, exact: true }).click({ timeout: 90_000 });
 const answered = await page.getByText('Talking', { exact: true }).waitFor({ timeout: 60_000 }).then(() => true, () => false);
 if (answered) {
   console.log('answered');

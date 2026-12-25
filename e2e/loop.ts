@@ -1,6 +1,7 @@
 /**
  * The whole visit in real Chrome: account, deposit, call, stop paying, check the bill, take the money back
  * with our service switched off.  node e2e/loop.ts https://site [folder for screenshots]
+ * REAL=1 rings a real phone line instead of the echo line.
  */
 import assert from 'node:assert/strict';
 import { MICROPHONE, SITE, openSite } from './browser.ts';
@@ -36,7 +37,7 @@ try {
   await shot('2-start');
   await fits();
   await page.getByRole('button', { name: 'Start with $2' }).click();
-  const ring = page.getByRole('button', { name: 'Call the echo line' });
+  const ring = page.getByRole('button', { name: process.env.REAL ? 'Call the US time line' : 'Call the echo line', exact: true });
   await ring.waitFor({ timeout: 90_000 });
   await page.waitForTimeout(2500);
   step(`account made and $2 deposit opened in ${paidIn}`);
@@ -46,7 +47,7 @@ try {
   await fits();
 
   await ring.click();
-  await page.getByText('Talking', { exact: true }).waitFor({ timeout: 30_000 });
+  await page.getByText('Talking', { exact: true }).waitFor({ timeout: 60_000 });
   step('answered');
   const sounding = await page.evaluate(() => { const sound = document.querySelector('audio')!; return !sound.paused && (sound.srcObject as MediaStream | null)?.active === true; });
   assert.equal(sounding, true, 'the line makes no sound');
@@ -74,12 +75,13 @@ try {
   proof.bill = await page.evaluate(async (id) => (await fetch(`/api/calls/${id}`)).json(), billId) as Run['bill'];
   proof.feePayer = await page.evaluate(async () => ((await (await fetch('/api/config')).json()) as { feePayer: string }).feePayer);
   proof.transactions.collected = proof.bill.settleHash ?? undefined;
-  await page.locator('.findings li').nth(4).waitFor({ timeout: 30_000 });
+  await page.locator('.findings li').nth(process.env.REAL ? 6 : 4).waitFor({ timeout: 30_000 });
   const marks = await page.locator('.findings strong').allTextContents();
   step(`bill checked in the browser: ${marks.join(', ')}`);
   assert.match(await page.locator('.bill-total').innerText(), new RegExp(paidIn));
   assert.equal(proof.bill.currency, paidIn);
-  assert.deepEqual(marks, ['Yes', 'Yes', 'Yes', 'Yes', 'Yes', 'Yes'].slice(0, marks.length));
+  // A real call has one more check: the phone company's own record of the length.
+  assert.ok(marks.length >= (process.env.REAL ? 7 : 5) && marks.every((mark) => mark === 'Yes'), `bill checks: ${marks.join(', ')}`);
   await shot('7-bill');
   await fits();
 } finally {

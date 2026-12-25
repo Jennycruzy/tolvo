@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
-import { amount, beside, countryName, dollars, perMinute } from '../lib/format.ts';
+import { amount, beside, countryName, perMinute } from '../lib/format.ts';
 import { Drums, Keypad, PayLine, Payphone, Window } from '../parts/Payphone.tsx';
 import { SAID } from '../parts/Bill.tsx';
 
@@ -162,7 +162,7 @@ function Dial() {
         </button>
       ) : main && (
         <button type="button" className="big" disabled={busy} onClick={() => void place({ line: secret ?? main.id })}>
-          {busy ? 'Getting the price' : secret ? 'Call the private line' : main.real ? 'Call a public line' : 'Call the echo line'}
+          {busy ? 'Getting the price' : secret ? 'Call the private line' : main.real ? 'Call the US time line' : 'Call the echo line'}
         </button>
       )}
       {!asking && !typed && !secret && others.length > 0 && (
@@ -187,6 +187,7 @@ function LiveCall() {
   const { call, callView, putDown, config } = useSession();
   const view = callView ?? call!.view;
   const { quote } = call!;
+  const line = config?.lines.find((one) => one.id === quote.line);
   const live = view.phase === 'talking';
   const over = view.phase === 'ended' || view.phase === 'settled' || view.phase === 'refused';
   const seconds = over ? (view.seconds ?? 0) : view.talkedMs / 1000;
@@ -209,7 +210,7 @@ function LiveCall() {
             <span>{live ? `Paid until ${Math.floor(view.paidThrough / 60)}:${String(view.paidThrough % 60).padStart(2, '0')}` : quote.real ? countryName(quote.country) : 'Simulated'}</span>
           </>}
           main={<><Drums seconds={seconds} dark={over} /><PayLine alive={live && !view.stopped} /></>}
-          bottom={<><span>{amount(spent, quote.currency)}</span><span>{dollars(spent, quote.price, 4)}</span></>}
+          bottom={<><span>{amount(spent, quote.currency)}</span><span>{beside(spent, quote.currency, quote.price, 4)}</span></>}
         />
         {over ? (
           <button type="button" className="big" onClick={putDown}>Back to the phone</button>
@@ -244,7 +245,8 @@ function LiveCall() {
           </>
         ) : (
           <>
-            <h1>{quote.real ? 'A real phone line' : 'Echo line'}</h1>
+            <h1>{line?.name ?? (quote.real ? 'A real phone line' : 'Echo line')}</h1>
+            {quote.real && line && <p>{line.about}</p>}
             {!quote.real && <p>This line is simulated: you hear a pip each second, and your own voice back if your microphone is on. The payments are real test network payments.</p>}
             {view.note && <p className="note" role="status">{view.note}</p>}
             <p>Your browser signs one more second of payment every second, and keeps five seconds ahead. If it stops, the line stops.</p>
