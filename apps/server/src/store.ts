@@ -156,10 +156,10 @@ export class Store {
       .get() as { at: number; real: number; seconds: number | null; code: string | null } | undefined;
   }
 
-  /** Finished calls and seconds billed since a moment. */
+  /** Finished calls and seconds billed since a moment. A real call counts only if the far phone answered. */
   totalsSince(since: number): { calls: number; seconds: number; realCalls: number } {
     return this.db
-      .prepare("SELECT count(*) AS calls, coalesce(sum(seconds), 0) AS seconds, coalesce(sum(real), 0) AS realCalls FROM calls WHERE state IN ('ended', 'settled') AND ended_at >= ?")
+      .prepare("SELECT count(*) AS calls, coalesce(sum(seconds), 0) AS seconds, coalesce(sum(real = 1 AND answered_at IS NOT NULL), 0) AS realCalls FROM calls WHERE state IN ('ended', 'settled') AND ended_at >= ?")
       .get(since) as { calls: number; seconds: number; realCalls: number };
   }
 

@@ -91,6 +91,13 @@ test('status counts the money real calls have used today', async () => {
   assert.deepEqual(status.today, { calls: 1, seconds: 600, realCalls: 1 });
 });
 
+test('a real call that nobody answered is not counted as a call to a real phone', async () => {
+  const quote = await desk.quote({ deposit: ADDRESS, number: '+1 303 499 7111' }, 'someone');
+  desk.begin(quote.id, () => undefined);
+  desk.ended(quote.id, Date.now(), 'no_answer');
+  assert.deepEqual((await json(get('/api/status'))).today, { calls: 1, seconds: 0, realCalls: 0 });
+});
+
 test('anyone can take a number off our reach, and then no price is given for it', async () => {
   const answer = await post('/api/never-call', { number: '+1 (303) 499-7111' });
   assert.equal(answer.status, 200);
