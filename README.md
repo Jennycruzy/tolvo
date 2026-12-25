@@ -55,44 +55,13 @@ Every line is on Stellar's test network.
 | The deposit | [`CCVKAJ27…YFJL7`](https://stellar.expert/explorer/testnet/contract/CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7) | [`CCHC4EWR…PMSWF`](https://stellar.expert/explorer/testnet/contract/CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF) | [`CANKTE42…GVXNV`](https://stellar.expert/explorer/testnet/contract/CANKTE42FGTXRG62KJDABKVZIFMOHX726XTBUPMXVOWCUZSDT37GVXNV) | [`CBDOOUIG…NWYNF`](https://stellar.expert/explorer/testnet/contract/CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF) |
 | The bill | 0.0046676 USDC | 0.0389746 XLM | 0.0046676 USDC | 0.0390474 XLM |
 
-Full values, so the verify script can find them:
+What the runs stand on: deposit contract code `aec4018844380c755946487a0b8d25b9665d17373f75a2e5731f1e0d8f7a3565`,
+fingerprint account code `c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1`, test USDC
+`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` and the XLM price feed
+`CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`. The real call's deposit is
+`CAQA75KEB33HTD63QIJW2BXNFKNN3NF52XU5MHE6FSGUVDLP7IYVDE6V`.
 
-```
-58264e0a432dc0c28868aafc8c610d5cd87d67959d5a317aa6feed3865283eab   fingerprint account made (real call)
-45b19d5a3d7e104a668a8259c43537a3b23b876cbef2762f6d9c8ff39ab76a2d   deposit opened (real call)
-98c7aa984c6da9dc4fbbb99c94f4a9b75c891dc9c07bc12c773f9a197229715e   bill collected (real call)
-e6cc08af78f22ba63bdc10bff440bb5c3248205f813ae33c94f4df7d60db893f   asked for the rest (real call)
-65bc5d009ea1c0d91fb43810353b9df8644bfe8397716f9249f370ff6944f2fe   rest returned (real call)
-bee1d31b9d0e6a7d30b37c1d8caa429f078cee3c772cfe09dc93284d62452d55   fingerprint account made (Chrome, dollars)
-47ed34efcb7b6d3064b93d5eddf029e9aa06d9bb9dcffb249e997fea7c9ae026   deposit opened (Chrome, dollars)
-5e55ed0ca6f7bcdfb3905e921bb7dc479c289ff6710bd59e980bcd05572c893b   bill collected (Chrome, dollars)
-3014ed1e1f54624b86e30c49048c2cc9b311f4bd612761a2605933c521f7045f   asked for the rest (Chrome, dollars)
-5bb2c6ff694aa9a7a663e2d57f800a89e55d361bace52aa8ecec722f7cab8cdd   rest returned (Chrome, dollars)
-2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63   fingerprint account made (Chrome, XLM)
-cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7   deposit opened (Chrome, XLM)
-9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a   bill collected (Chrome, XLM)
-6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae   asked for the rest (Chrome, XLM)
-633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb   rest returned (Chrome, XLM)
-3660a7ce6ac2f693620e5b0248fae5bfdaeed55a294bff0fbf68a3bd62c472e4   deposit opened (demo, dollars)
-bd99718c5628cca90e48338f962129e6a9bcd464cf0bbc2c2478d47ba8ad5f7b   bill collected (demo, dollars)
-f8edfa91d4d5c1ec13f2384fa1949ca51196a3a2adbf2460629a9a938c8e9ea0   asked for the rest (demo, dollars)
-faea559f208d99d6afe44e70ceca5410f1d75549ffb5bf9d7dcbd254326aba07   rest returned (demo, dollars)
-81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db   deposit opened (demo, XLM)
-9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5   bill collected (demo, XLM)
-9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755   asked for the rest (demo, XLM)
-2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a   rest returned (demo, XLM)
-CAQA75KEB33HTD63QIJW2BXNFKNN3NF52XU5MHE6FSGUVDLP7IYVDE6V           deposit (real call)
-CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7           deposit (Chrome, dollars)
-CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF           deposit (Chrome, XLM)
-CANKTE42FGTXRG62KJDABKVZIFMOHX726XTBUPMXVOWCUZSDT37GVXNV           deposit (demo, dollars)
-CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF           deposit (demo, XLM)
-aec4018844380c755946487a0b8d25b9665d17373f75a2e5731f1e0d8f7a3565   deposit contract code
-c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1   fingerprint account code
-CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA           USDC on the test network
-CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63           XLM price feed
-```
-
-`npm run verify` prints PASS or FAIL for each of these, and for each run it also confirms that the deposit ended
+`npm run verify` prints PASS or FAIL for every transaction and address above, and for each run it also confirms that the deposit ended
 empty, that our service paid the fees while the visitor signed up, and that our service's account took no part in the
 refund. It reads a public Stellar node and Stellar's public history service, so it keeps working after a node has
 dropped old transactions. If the test network is reset, it says so instead of failing.
@@ -133,6 +102,11 @@ The [directory](https://tolvo.38.49.219.205.sslip.io/app/directory) lists 57 lin
 banks and card companies, money transfer services, tax and immigration offices, airlines, exam boards. Each number
 was read from the organisation's own page, and each entry links to that page. An entry with no official page is not
 listed. We have no connection with any of them.
+
+Browser calling is not new. [Yadaphone](https://www.capterra.co.uk/software/1079396/Yadaphone), for one, sells it at a
+similar price, from credit that starts at $5. The difference is who holds the money. With calling credit, you pay
+first and the company keeps the balance and the meter. Here the balance stays in a contract that pays only for seconds
+your browser signed, the bill can be checked without us, and what is left comes back without asking us.
 
 ## How a call works
 
@@ -177,6 +151,15 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | **Fast, cheap finality.** A call is collected in one transaction a few seconds after it ends. The refund wait is twelve ledgers on the test network. | [`scripts/demo.ts`](scripts/demo.ts) | A two-cent call would cost more to collect than it earned. |
 | **Public history.** The bill check looks the transaction up on a node and, when the node has dropped it, in Stellar's public history. | [`packages/ledger/src/check.ts`](packages/ledger/src/check.ts) | A bill could be checked for a week, then never again. |
 
+### What is ours and what is not
+
+Used unchanged: the one-way channel contract, OpenZeppelin's account code with Smart Account Kit, Reflector's price
+feed, Circle's test USDC and Telnyx's phone network. We wrote no contract of our own.
+
+Built here: the meter that ties a live phone line to signed seconds and drops it when they run out, the gate that
+leaves a call unconnected until it is paid for, exact-second billing, the bill check that runs in the caller's
+browser, the service that pays only the fees it should, the refund that needs nothing from us, and the phone itself.
+
 ## Who can lose what
 
 | What could go wrong | Why it does not | Test |
@@ -189,8 +172,8 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | Someone uses the browser phone without paying | Every browser call is held by the phone company until our server, having seen payment, connects it. | `hangs up a browser call that nobody paid for` |
 | Our fee account is drained | Fees are paid only for making an account, opening a deposit set up our way, and the caller's own three requests on it. | `refuses any deposit setting we did not choose` |
 | Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
-| Our service disappears | You ask the contract for the rest and take it after the wait. Recorded three times above, with our service's account taking no part. | `npm run verify` |
-| The service is used to pester someone | One number is rung at most four times a day by everyone together, never twice within two minutes, and anyone can put their own number on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
+| Our service disappears | You ask the contract for the rest and take it after the wait. All five recorded runs end this way, and in the three Chrome runs `npm run verify` confirms that our service's account took no part. | `npm run verify` |
+| The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them; the hourly and daily caps on all real calls do. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
 | Your dialled numbers leak | They are never stored. Limits use a keyed one-way mark. No number appears on a bill, in a log or in this repository. | `real lines are limited, and the dialled number is stored nowhere` |
 
 What you do trust us with: we hold signatures for up to five seconds past the end of your call, worth under a fifth of
