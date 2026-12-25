@@ -26,7 +26,7 @@ export function Bill({ bill, config }: { bill: Receipt; config: SiteConfig | nul
     ['Ended', time(bill.endedAt)],
     ['Why it ended', SAID[bill.code ?? ''] ?? 'Still open'],
     ['Seconds talked', String(bill.seconds ?? 0)],
-    ['Price per second', `${formatAmount(BigInt(bill.ratePerSecond))} XLM`],
+    ['Price per second', `${formatAmount(BigInt(bill.ratePerSecond))} ${bill.currency}`],
   ];
   if (bill.carrier) {
     rows.push(["Phone company's seconds", String(bill.carrier.seconds)]);
@@ -39,8 +39,8 @@ export function Bill({ bill, config }: { bill: Receipt; config: SiteConfig | nul
       <h2>Phone bill</h2>
       <dl>
         {rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
-        <div className="bill-total"><dt>Total</dt><dd>{formatAmount(charge)} XLM</dd></div>
-        <div><dt>In dollars at the time</dt><dd>{dollars(charge, bill.price, 4)}</dd></div>
+        <div className="bill-total"><dt>Total</dt><dd>{formatAmount(charge)} {bill.currency}</dd></div>
+        {bill.currency !== 'USDC' && <div><dt>In dollars at the time</dt><dd>{dollars(charge, bill.price, 4)}</dd></div>}
       </dl>
       <p className="bill-foot">
         Deposit <a href={`${config?.explorer}/contract/${bill.deposit}`} target="_blank" rel="noreferrer">{short(bill.deposit)}</a>

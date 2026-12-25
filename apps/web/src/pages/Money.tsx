@@ -1,16 +1,16 @@
 import type { Deposit } from '@tolvo/ledger';
-import { UNITS_PER_TOKEN } from '@tolvo/meter';
 import { useCallback, useEffect, useState } from 'react';
 import { addToDeposit, closeNow, depositOnLedger, makeServiceVanish, startLeaving, takeRest } from '../lib/deposit.ts';
-import { dollars, short, xlm } from '../lib/format.ts';
+import { amount, beside, centsIn, short } from '../lib/format.ts';
 import { Link } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
 import { friendly } from './Phone.tsx';
 
 const LEDGER_SECONDS = 5;
+const ADD_CENTS = 50;
 
 export function Money() {
-  const { config, account, address, deposit, held, refresh, letGo, signIn } = useSession();
+  const { config, account, address, deposit, held, currency, refresh, letGo, signIn } = useSession();
   const [onLedger, setOnLedger] = useState<{ deposit: Deposit | null; ledger: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -33,6 +33,7 @@ export function Money() {
   const gone = held?.serviceGone ?? false;
   const wait = now?.closesAt != null && onLedger ? Math.max(0, now.closesAt - onLedger.ledger) : null;
   const empty = now !== null && now.balance === 0n;
+  const paidIn = currency?.code ?? deposit.currency;
 
   const run = (name: string, text: string, what: () => Promise<{ hash: string }>) => async () => {
     setBusy(name);
@@ -66,15 +67,15 @@ export function Money() {
     <div className="desk">
       <section className="panel">
         <h1>Your deposit</h1>
-        <p className="amount">{now ? xlm(now.balance) : '…'} <small>{now && config ? dollars(now.balance, config.price) : ''}</small></p>
+        <p className="amount">{now ? amount(now.balance, paidIn) : '…'} <small>{now && currency ? beside(now.balance, paidIn, currency.price) : ''}</small></p>
         <p>
           Held by a contract on Stellar, <a href={`${config?.explorer}/contract/${deposit.address}`} target="_blank" rel="noreferrer">{short(deposit.address)}</a>.
-          {now ? ` We have collected ${xlm(now.settled)} from it for calls.` : ''}
+          {now ? ` We have collected ${amount(now.settled, paidIn)} from it for calls.` : ''}
         </p>
         {!gone && now?.closesAt == null && !empty && (
           <div className="pair">
-            <button type="button" className="plain" disabled={busy !== null} onClick={() => void run('add', 'Added to your deposit', () => addToDeposit(account!, deposit.address, 5n * UNITS_PER_TOKEN))()}>
-              {busy === 'add' ? 'Adding' : 'Add 5 XLM'}
+            <button type="button" className="plain" disabled={busy !== null || !currency?.price} onClick={() => void run('add', 'Added to your deposit', () => addToDeposit(account!, deposit.address, centsIn(ADD_CENTS, currency!.price!)))()}>
+              {busy === 'add' ? 'Adding' : `Add $${(ADD_CENTS / 100).toFixed(2)}`}
             </button>
             <button type="button" className="plain" disabled={busy !== null} onClick={() => void run('close', 'Closed. The rest is in your account', () => closeNow(deposit, config!))()}>
               {busy === 'close' ? 'Sending it back' : 'Send it all back now'}

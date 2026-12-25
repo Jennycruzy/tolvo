@@ -1,9 +1,9 @@
-import { UNITS_PER_TOKEN } from '@tolvo/meter';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CallerAccount } from './account.ts';
-import { api, ApiError, type DepositView, type Quote, type SiteConfig } from './api.ts';
+import { api, ApiError, type Currency, type DepositView, type Quote, type SiteConfig } from './api.ts';
 import { Call, type CallView } from './call.ts';
 import { forgetDeposit, openDeposit, rememberedDeposit, type OpenDeposit } from './deposit.ts';
+import { centsIn } from './format.ts';
 
 export interface Session {
   config: SiteConfig | null;
@@ -12,10 +12,12 @@ export interface Session {
   address: string | null;
   deposit: OpenDeposit | null;
   held: DepositView | null;
+  /** What the current deposit is held in, with today's price for it. */
+  currency: Currency | null;
   call: Call | null;
   callView: CallView | null;
   /** Makes an account if there is none, then opens a deposit. `step` reports progress in plain words. */
-  begin(cents: number, step: (text: string) => void): Promise<void>;
+  begin(cents: number, currency: Currency, step: (text: string) => void): Promise<void>;
   signIn(): Promise<void>;
   refresh(): Promise<void>;
   ring(ask: { line?: string; number?: string }): Promise<void>;
@@ -60,11 +62,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refresh().catch(() => undefined); }, [refresh]);
   useEffect(() => { if (callView?.phase === 'settled') void refresh().catch(() => undefined); }, [callView?.phase, refresh]);
 
+  const code = held?.currency ?? deposit?.currency;
+  const currency = useMemo(
+    () => (code ? (config?.currencies.find((one) => one.code === code) ?? { code, token: '', price: null }) : null),
+    [config, code],
+  );
+
   const value = useMemo<Session>(() => ({
-    config, offline, account, address, deposit, held, call, callView, refresh,
-    async begin(cents, step) {
+    config, offline, account, address, deposit, held, currency, call, callView, refresh,
+    async begin(cents, chosen, step) {
       if (!config || !account) throw new ApiError('OFFLINE', "We can't reach our service. Try again in a minute.");
-      if (!config.price) throw new ApiError('PRICE_TOO_OLD', "We couldn't get a fresh price. Try again in a minute.");
+      if (!chosen.price) throw new ApiError('PRICE_TOO_OLD', "We couldn't get a fresh price. Try again in a minute.");
       let mine = address;
       if (!mine) {
         step('Making your account. Your device will ask for your fingerprint, face or PIN.');
@@ -72,10 +80,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setAddress(mine);
       }
       step('Putting free test money in your account.');
-      await api('/test-money', { account: mine });
+      await api('/test-money', { account: mine, currency: chosen.code });
       step('Moving your deposit. Approve it once more on your device.');
-      const units = (BigInt(cents) * 10n ** 12n * UNITS_PER_TOKEN) / BigInt(config.price.value);
-      const opened = await openDeposit(account, config, units);
+      const opened = await openDeposit(account, config, centsIn(cents, chosen.price), chosen);
       setDeposit(opened);
     },
     async signIn() {
@@ -96,7 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setDeposit(null);
       setHeld(null);
     },
-  }), [config, offline, account, address, deposit, held, call, callView, refresh]);
+  }), [config, offline, account, address, deposit, held, currency, call, callView, refresh]);
 
   return (
     <Context value={value}>

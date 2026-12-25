@@ -2,7 +2,7 @@ import { Address, Contract, Keypair, Operation, nativeToScVal, rpc } from '@stel
 import { readDeposit, type Deposit } from '@tolvo/ledger';
 import { signTotal } from '@tolvo/meter';
 import type { CallerAccount } from './account.ts';
-import { api, type DepositView, type SiteConfig } from './api.ts';
+import { api, type Currency, type DepositView, type SiteConfig } from './api.ts';
 
 const STORED = 'tolvo:deposit';
 
@@ -10,19 +10,21 @@ const STORED = 'tolvo:deposit';
 export interface OpenDeposit {
   address: string;
   key: Keypair;
+  /** XLM or USDC. */
+  currency: string;
 }
 
 export function rememberedDeposit(): OpenDeposit | null {
   try {
-    const { address, secret } = JSON.parse(localStorage.getItem(STORED) ?? '') as { address: string; secret: string };
-    return { address, key: Keypair.fromSecret(secret) };
+    const { address, secret, currency } = JSON.parse(localStorage.getItem(STORED) ?? '') as { address: string; secret: string; currency?: string };
+    return { address, key: Keypair.fromSecret(secret), currency: currency ?? 'XLM' };
   } catch {
     return null;
   }
 }
 
-function remember({ address, key }: OpenDeposit): void {
-  localStorage.setItem(STORED, JSON.stringify({ address, secret: key.secret() }));
+function remember({ address, key, currency }: OpenDeposit): void {
+  localStorage.setItem(STORED, JSON.stringify({ address, secret: key.secret(), currency }));
 }
 
 export function forgetDeposit(): void {
@@ -30,7 +32,7 @@ export function forgetDeposit(): void {
 }
 
 /** Puts money into a deposit contract that can pay us only what this browser signs. */
-export async function openDeposit(account: CallerAccount, config: SiteConfig, amount: bigint): Promise<OpenDeposit & { hash: string }> {
+export async function openDeposit(account: CallerAccount, config: SiteConfig, amount: bigint, currency: Currency): Promise<OpenDeposit & { hash: string }> {
   const caller = account.address;
   if (!caller) throw new Error('Make an account first.');
   const key = Keypair.random();
@@ -40,7 +42,7 @@ export async function openDeposit(account: CallerAccount, config: SiteConfig, am
       wasmHash: hexToBytes(config.depositCode),
       salt: crypto.getRandomValues(new Uint8Array(32)),
       constructorArgs: [
-        new Address(config.xlm).toScVal(),
+        new Address(currency.token).toScVal(),
         new Address(caller).toScVal(),
         nativeToScVal(key.rawPublicKey(), { type: 'bytes' }),
         new Address(config.recipient).toScVal(),
@@ -50,7 +52,7 @@ export async function openDeposit(account: CallerAccount, config: SiteConfig, am
     }),
   );
   if (!returned) throw new Error('The deposit was opened, but its address did not come back.');
-  const deposit = { address: returned, key };
+  const deposit = { address: returned, key, currency: currency.code };
   remember(deposit);
   return { ...deposit, hash };
 }

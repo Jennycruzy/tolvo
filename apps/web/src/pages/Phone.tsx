@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
-import { countryName, dollars, perMinute, xlm } from '../lib/format.ts';
+import { amount, beside, countryName, dollars, perMinute } from '../lib/format.ts';
 import { Drums, Keypad, PayLine, Payphone, Window } from '../parts/Payphone.tsx';
 import { SAID } from '../parts/Bill.tsx';
 
@@ -21,7 +21,7 @@ export function Phone() {
                 <Link href={`/app/calls/${bill.id}`}>
                   <span>{bill.real ? countryName(bill.country) : 'Echo line'}</span>
                   <span>{bill.seconds ?? 0} s</span>
-                  <span>{xlm(BigInt(bill.charge ?? '0'))}</span>
+                  <span>{amount(BigInt(bill.charge ?? '0'), bill.currency)}</span>
                 </Link>
               </li>
             ))}
@@ -35,13 +35,16 @@ export function Phone() {
 function FirstVisit() {
   const { begin, config, offline, address, signIn } = useSession();
   const [cents, setCents] = useState(200);
+  const [picked, setPicked] = useState<string | null>(null);
+  const offered = config?.currencies ?? [];
+  const currency = offered.find((one) => one.code === picked) ?? offered[0];
   const [step, setStep] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   const start = async () => {
     setProblem(null);
     try {
-      await begin(cents, setStep);
+      await begin(cents, currency!, setStep);
     } catch (error) {
       setProblem(friendly(error));
     } finally {
@@ -62,7 +65,18 @@ function FirstVisit() {
             </label>
           ))}
         </fieldset>
-        <button type="button" className="big" disabled={!config || step !== null} onClick={() => void start()}>
+        {offered.length > 1 && (
+          <fieldset className="coins coins-two" disabled={step !== null}>
+            <legend>Paid in</legend>
+            {offered.map((one) => (
+              <label key={one.code} className="coin">
+                <input type="radio" name="currency" checked={currency?.code === one.code} onChange={() => setPicked(one.code)} />
+                <span>{PAID_IN[one.code] ?? one.code}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <button type="button" className="big" disabled={!currency || step !== null} onClick={() => void start()}>
           {step ? 'One moment' : `Start with $${cents / 100}`}
         </button>
         <p className="status" role="status">{step ?? problem ?? (offline ? "We can't reach our service right now. Try again in a minute." : '')}</p>
@@ -70,7 +84,7 @@ function FirstVisit() {
       <aside className="side">
         <h1>Start your phone</h1>
         <p>Your fingerprint, face or device PIN makes your account. We pay the network fees, so there is nothing to set up.</p>
-        <p>This is Stellar's test network. The deposit is free test money, and the call price is worked out as if it were real.</p>
+        <p>This is Stellar's test network. The deposit is free test money, in dollars (Circle's test USDC) or in XLM, and the call price is worked out as if it were real.</p>
         <p>The key that pays for each second stays in this browser. If you clear your browser data, that deposit can't pay for more calls, but your fingerprint can still take the money back.</p>
         {!address && config && (
           <button type="button" className="quiet" onClick={() => void signIn().catch((error: unknown) => setProblem(friendly(error)))}>
@@ -82,11 +96,13 @@ function FirstVisit() {
   );
 }
 
+const PAID_IN: Record<string, string> = { USDC: 'Dollars (USDC)', XLM: 'XLM' };
+
 /** Set once the visitor has read the rules for calling a number they typed. */
 const AGREED = 'tolvo:rules';
 
 function Dial() {
-  const { config, held, ring } = useSession();
+  const { config, held, currency, ring } = useSession();
   // The directory sends people here with a number already chosen.
   const [typed, setTyped] = useState(() => new URLSearchParams(location.search).get('dial') ?? '');
   const [busy, setBusy] = useState(false);
@@ -119,7 +135,7 @@ function Dial() {
             aria-label="Phone number with country code" onChange={(event) => setTyped(event.target.value)}
           />
         }
-        bottom={<><span>{held ? xlm(balance) : ''}</span><span>{held && config ? dollars(balance, config.price) : ''}</span></>}
+        bottom={<><span>{held && currency ? amount(balance, currency.code) : ''}</span><span>{held && currency ? beside(balance, currency.code, currency.price) : ''}</span></>}
       />
       <Keypad onKey={(key) => setTyped((now) => now + key)} disabled={busy || asking} />
       {asking ? (
@@ -183,7 +199,7 @@ function LiveCall() {
             <span>{live ? `Paid until ${Math.floor(view.paidThrough / 60)}:${String(view.paidThrough % 60).padStart(2, '0')}` : quote.real ? countryName(quote.country) : 'Simulated'}</span>
           </>}
           main={<><Drums seconds={seconds} dark={over} /><PayLine alive={live && !view.stopped} /></>}
-          bottom={<><span>{xlm(spent)}</span><span>{dollars(spent, quote.price, 4)}</span></>}
+          bottom={<><span>{amount(spent, quote.currency)}</span><span>{dollars(spent, quote.price, 4)}</span></>}
         />
         {over ? (
           <button type="button" className="big" onClick={putDown}>Back to the phone</button>
@@ -222,7 +238,7 @@ function LiveCall() {
             {!quote.real && <p>This line is simulated: you hear your own voice back. The payments are real test network payments.</p>}
             <p>Your browser signs one more second of payment every second, and keeps five seconds ahead. If it stops, the line stops.</p>
             <dl className="facts">
-              <div><dt>Price per second</dt><dd>{xlm(BigInt(quote.ratePerSecond), 7)}</dd></div>
+              <div><dt>Price per second</dt><dd>{amount(BigInt(quote.ratePerSecond), quote.currency, 7)}</dd></div>
               <div><dt>Seconds signed</dt><dd>{view.paidThrough}</dd></div>
               <div><dt>Transactions during this call</dt><dd>0</dd></div>
               <div><dt>Longest this call can last</dt><dd>{quote.maxSeconds} s</dd></div>

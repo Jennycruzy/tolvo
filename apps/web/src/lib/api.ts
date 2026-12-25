@@ -2,17 +2,20 @@ export interface Line {
   id: string; name: string; about: string; country: string; real: boolean; dollarsPerMinute: string; maxSeconds: number;
 }
 
+/** Something a deposit can be held in. `price` is dollars for one, times 10^14, or null when no fresh price is known. */
+export interface Currency { code: string; token: string; price: { value: string; at: number } | null }
+
 export interface SiteConfig {
   network: string; passphrase: string; rpcUrl: string; historyUrl: string; explorer: string;
   accountCode: string; fingerprintVerifier: string; depositCode: string; refundWait: number;
-  xlm: string; recipient: string; feePayer: string;
-  price: { value: string; at: number } | null;
+  currencies: Currency[]; recipient: string; feePayer: string;
   realCalls: boolean;
   lines: Line[];
 }
 
 export interface Receipt {
   id: string; line: string; country: string; real: boolean; state: string; code: string | null; deposit: string;
+  currency: string;
   startedAt: number | null; endedAt: number | null; seconds: number | null; ratePerSecond: string;
   settledBefore: string; total: string | null; charge: string | null; signature: string | null;
   settleHash: string | null; price: { value: string; at: number };
@@ -37,12 +40,12 @@ export interface Status {
 }
 
 export interface DepositView {
-  address: string; caller: string; payerKey: string; balance: string; settled: string; closesAt: number | null;
+  address: string; caller: string; payerKey: string; currency: string; balance: string; settled: string; closesAt: number | null;
   serviceGone: boolean; calls: Receipt[];
 }
 
 export interface Quote {
-  id: string; deposit: string; line: string; country: string; real: boolean; ratePerSecond: string;
+  id: string; deposit: string; line: string; country: string; real: boolean; currency: string; ratePerSecond: string;
   dollarsPerMinute: string; settledBefore: string; deposited: string; maxSeconds: number;
   price: { value: string; at: number }; expiresAt: number;
 }

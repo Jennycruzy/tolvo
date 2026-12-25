@@ -29,13 +29,18 @@ try {
   await page.getByRole('link', { name: 'Make a call' }).first().click();
   await page.getByRole('button', { name: 'Start with $2' }).waitFor();
   await page.waitForTimeout(500);
+  // Dollars are offered first where the service holds test dollars. CURRENCY=XLM picks the other one.
+  const choices = await page.locator('input[name=currency]').count();
+  if (process.env.CURRENCY === 'XLM' && choices > 0) await page.getByLabel('XLM', { exact: true }).check();
+  const paidIn = choices > 0 && process.env.CURRENCY !== 'XLM' ? 'USDC' : 'XLM';
   await shot('2-start');
   await fits();
   await page.getByRole('button', { name: 'Start with $2' }).click();
   const ring = page.getByRole('button', { name: 'Call the echo line' });
   await ring.waitFor({ timeout: 90_000 });
   await page.waitForTimeout(2500);
-  step('account made and deposit opened');
+  step(`account made and $2 deposit opened in ${paidIn}`);
+  assert.match(await page.locator('.window').first().innerText(), new RegExp(paidIn));
   [proof.transactions.accountMade, proof.transactions.opened] = sponsored;
   await shot('3-phone');
   await fits();
@@ -67,6 +72,8 @@ try {
   await page.locator('.findings li').nth(4).waitFor({ timeout: 30_000 });
   const marks = await page.locator('.findings strong').allTextContents();
   step(`bill checked in the browser: ${marks.join(', ')}`);
+  assert.match(await page.locator('.bill-total').innerText(), new RegExp(paidIn));
+  assert.equal(proof.bill.currency, paidIn);
   assert.deepEqual(marks, ['Yes', 'Yes', 'Yes', 'Yes', 'Yes', 'Yes'].slice(0, marks.length));
   await shot('7-bill');
   await fits();

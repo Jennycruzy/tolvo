@@ -1,6 +1,11 @@
-import { formatAmount } from '@tolvo/meter';
+import { UNITS_PER_TOKEN, formatAmount } from '@tolvo/meter';
 
-/** XLM units to dollars at a feed price (dollars times 10^14). Display only. */
+/** Whole cents in units of a currency at its price (dollars for one, times 10^14). */
+export function centsIn(cents: number, price: { value: string }): bigint {
+  return (BigInt(cents) * 10n ** 12n * UNITS_PER_TOKEN) / BigInt(price.value);
+}
+
+/** Units of a currency to dollars at its price. Display only. */
 export function dollars(units: bigint, price: { value: string } | null, digits = 2): string {
   if (!price) return '';
   const micro = (units * BigInt(price.value)) / 10n ** 15n;
@@ -8,10 +13,15 @@ export function dollars(units: bigint, price: { value: string } | null, digits =
 }
 
 /** Shortens long fractions for the screen. The bill always shows every digit. */
-export function xlm(units: bigint, digits = 4): string {
+export function amount(units: bigint, currency: string, digits = 4): string {
   const [whole, fraction = ''] = formatAmount(units).split('.');
   const kept = fraction.slice(0, digits).replace(/0+$/, '');
-  return `${whole}${kept ? `.${kept}` : ''} XLM`;
+  return `${whole}${kept ? `.${kept}` : ''} ${currency}`;
+}
+
+/** A dollar figure beside an amount, left out where the amount is already in dollars. */
+export function beside(units: bigint, currency: string, price: { value: string } | null, digits = 2): string {
+  return currency === 'USDC' ? '' : dollars(units, price, digits);
 }
 
 export function clock(seconds: number): string {
