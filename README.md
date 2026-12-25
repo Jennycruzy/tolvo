@@ -212,6 +212,7 @@ npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
 npm test                                  # 96 tests
 node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
+node e2e/money.ts http://localhost:8890   # add to a deposit, send it all back, start again in the other currency
 ```
 
 For real phone calls, copy `.env.example` to `.env`, add a Telnyx key, and run `node scripts/telnyx-setup.ts` once. It
