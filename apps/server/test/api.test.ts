@@ -107,6 +107,25 @@ test('anyone can take a number off our reach, and then no price is given for it'
   assert.equal((await post('/api/quotes', { deposit: ADDRESS, number: '+1 613 745 1576' })).status, 200);
 });
 
+test('the directory gives each line its number, its official page and our price', async () => {
+  const directory = await json(get('/api/directory'));
+  assert.match(directory.checkedOn, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(directory.lines.length >= 50);
+  for (const line of directory.lines) {
+    assert.match(line.number, /^\+1\d{10}$/);
+    assert.match(line.source, /^https:\/\//);
+    assert.equal(line.dollarsPerMinute, '20000');
+  }
+});
+
+test("a company's public line cannot be taken out of the directory by a stranger", async () => {
+  const { lines } = await json(get('/api/directory'));
+  const answer = await post('/api/never-call', { number: lines[0].number });
+  assert.equal(answer.status, 400);
+  assert.equal((await json(answer)).error, 'LISTED_LINE');
+  assert.equal((await post('/api/quotes', { deposit: ADDRESS, number: lines[0].number })).status, 200);
+});
+
 test('the never-call form refuses what is not a phone number', async () => {
   for (const number of ['hello', '', '12', 911, null]) {
     const answer = await post('/api/never-call', { number });

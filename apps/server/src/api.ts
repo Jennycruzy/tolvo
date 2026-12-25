@@ -9,6 +9,7 @@ import { Refusal } from './codes.ts';
 import type { Config } from './config.ts';
 import { centsToXlm, type Desk } from './desk.ts';
 import { NotSponsored, readSponsored } from './fees.ts';
+import { CHECKED_ON, LISTED, isListed } from './directory.ts';
 import { LINES } from './lines.ts';
 import { readNumber } from './numbers.ts';
 import type { TelnyxLine } from './phone/telnyx.ts';
@@ -211,6 +212,18 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
     return c.json(receipt(row, chain));
   });
 
+  const directory = {
+    checkedOn: CHECKED_ON,
+    lines: LISTED.map((line) => {
+      const { country, pricePerMinute } = readNumber(line.number);
+      return { ...line, country, dollarsPerMinute: pricePerMinute.toString() };
+    }),
+  };
+  app.get('/api/directory', (c) => {
+    c.header('cache-control', 'public, max-age=300');
+    return c.json(directory);
+  });
+
   // Public on purpose: anyone can see whether the phone side is up before they try it.
   app.get('/api/status', async (c) => {
     pace.check(visitor(c), 'read', 120);
@@ -240,7 +253,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
     const { number } = await read<{ number?: string }>(c);
     if (typeof number !== 'string') throw new Refusal('BAD_REQUEST');
     const { number: full } = readNumber(number);
-    if (LINES.some((line) => line.number === full)) throw new Refusal('BAD_REQUEST');
+    if (isListed(full) || LINES.some((line) => line.number === full)) throw new Refusal('LISTED_LINE');
     desk.neverCall(full);
     return c.json({ blocked: true });
   });

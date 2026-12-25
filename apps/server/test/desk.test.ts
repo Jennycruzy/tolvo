@@ -309,3 +309,10 @@ test('a database made before number marks existed gains the column when opened',
   opened.db.close();
   new Store(path).db.close();
 });
+
+test('a listed company line is not held to the limits that protect private numbers', async () => {
+  const { LISTED } = await import('../src/directory.ts');
+  const company = LISTED[0]!.number;
+  for (const visitor of ['ann', 'ben', 'cy', 'dee', 'eve', 'fay']) await ringUnanswered(company, visitor);
+  await desk.quote({ deposit: ADDRESS, number: company }, 'gus');
+});

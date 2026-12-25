@@ -13,6 +13,7 @@ export const SENTENCES = {
   BAD_NUMBER: "That doesn't look like a full phone number. Start with + and the country code.",
   COUNTRY_CLOSED: "We don't call this country yet.",
   NUMBER_BLOCKED: 'That number has asked us never to call it.',
+  LISTED_LINE: "That is a company's public line, so it stays in our directory.",
   NUMBER_LIMIT: 'That number has been called enough for today.',
   NUMBER_RESTING: 'That number was called a moment ago. Wait two minutes and try again.',
   TEST_LIMIT: "You've used today's test calls. The echo line still works.",

@@ -4,6 +4,7 @@ import { Meter, UNITS_PER_TOKEN, divideUp, perSecond, secondsAffordable, totalAt
 import type { Deposit } from '@tolvo/ledger';
 import { ChainError, type Chain } from './chain.ts';
 import { Refusal, SENTENCES, type Code } from './codes.ts';
+import { isListed } from './directory.ts';
 import { ECHO, findLine } from './lines.ts';
 import { readNumber } from './numbers.ts';
 import type { CarrierRecord, PhoneCompany, PhoneEvents } from './phone/phone.ts';
@@ -127,7 +128,8 @@ export class Desk implements PhoneEvents {
     const real = target.number !== null;
     const mark = line || !target.number ? null : this.markOf(target.number);
     if (real) this.#allowReal(visitor, target.id);
-    if (mark) this.#allowNumber(mark);
+    // A company line in our directory is there to be rung by many people; a private number is not.
+    if (mark && !isListed(target.number!)) this.#allowNumber(mark);
 
     // The last call has to be collected first, or this one would start from the wrong total.
     await this.#settling.get(ask.deposit);
