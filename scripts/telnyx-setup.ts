@@ -48,6 +48,8 @@ const connection = {
   webhook_event_url: `${site}/api/telnyx`,
   webhook_api_version: '2',
   webhook_timeout_secs: 10,
+  // After each call Telnyx tells us the seconds it billed and what it charged. Both go on the caller's bill.
+  call_cost_in_webhooks: true,
   // Holds every call a browser places until the server says where it goes.
   outbound: { call_parking_enabled: true, outbound_voice_profile_id: profileId },
 };

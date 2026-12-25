@@ -205,3 +205,21 @@ test('after a crash mid-call the bill leans in the caller\'s favour', async () =
   assert.equal(row.seconds, 8, 'never the five seconds paid ahead');
   assert.equal(row.state, 'settled');
 });
+
+test("the phone company's record is kept beside ours and its costs add up", async () => {
+  const { quote, pay } = await start({ number: '+1 303 499 7111' });
+  await pay(0);
+  desk.answered(quote.id, Date.now());
+  mock.timers.tick(3_000);
+  desk.hangUp(quote.id);
+  await flush();
+  desk.record(quote.id, { seconds: 3 });
+  assert.equal(store.call(quote.id)!.carrier_seconds, 3);
+  assert.equal(store.call(quote.id)!.carrier_cost, null, 'no cost is shown before the phone company sends one');
+  desk.record(quote.id, { billedSeconds: 60, costMicroDollars: 7_000 });
+  desk.record(quote.id, { costMicroDollars: 2_000 });
+  const row = store.call(quote.id)!;
+  assert.deepEqual([row.carrier_seconds, row.carrier_billed, row.carrier_cost], [3, 60, '0.0090']);
+  assert.equal(row.seconds, 3, 'our own bill is never changed by theirs');
+  desk.record('no such call', { seconds: 9 });
+});

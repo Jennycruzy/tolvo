@@ -16,6 +16,8 @@ interface Leg {
   /** The real phone's side. */
   phoneSide: string | null;
   answered: boolean;
+  /** When the far phone picked up, by the phone company's clock. */
+  answeredAt: number | null;
   over: boolean;
 }
 
@@ -24,13 +26,18 @@ interface Webhook {
     id: string;
     event_type: string;
     occurred_at: string;
-    payload: { call_control_id: string; client_state?: string | null; to?: string; hangup_cause?: string };
+    payload: {
+      call_control_id: string; client_state?: string | null; to?: string; hangup_cause?: string;
+      billed_duration_secs?: number; total_cost?: string | number;
+    };
   };
 }
 
 const API = 'https://api.telnyx.com/v2';
 const RING_SECONDS = 40;
 const OLDEST_WEBHOOK_MS = 5 * 60_000;
+/** The cost of a call can arrive a while after it ends. */
+const KEEP_LEG_MS = 15 * 60_000;
 /** Fixed prefix that turns a raw Ed25519 key into the form Node reads. */
 const KEY_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 
@@ -57,7 +64,7 @@ export class TelnyxLine implements PhoneCompany {
     })) as { data: { id: string } };
     const loginToken = (await this.#ask(`/telephony_credentials/${credential.data.id}/token`, {})) as string;
     this.#legs.set(call.id, {
-      call, credentialId: credential.data.id, browserSide: null, phoneSide: null, answered: false, over: false,
+      call, credentialId: credential.data.id, browserSide: null, phoneSide: null, answered: false, answeredAt: null, over: false,
     });
     return { loginToken };
   }
@@ -108,12 +115,27 @@ export class TelnyxLine implements PhoneCompany {
       case 'call.answered':
         if (isPhone && !leg.answered) {
           leg.answered = true;
+          leg.answeredAt = at;
           this.#events.answered(id, at);
         }
         break;
       case 'call.hangup':
+        if (isPhone && leg.answeredAt !== null) {
+          this.#events.record?.(id, { seconds: Math.max(0, Math.ceil((at - leg.answeredAt) / 1000)) });
+          leg.answeredAt = null;
+        }
         if (isPhone || !leg.answered || leg.phoneSide === null) this.#finish(id, leg, at, data.payload.hangup_cause);
         break;
+      case 'call.cost': {
+        // Both sides of a call are charged; only the phone side's seconds are the call's length.
+        const cost = Number(data.payload.total_cost);
+        const billed = data.payload.billed_duration_secs;
+        this.#events.record?.(id, {
+          billedSeconds: isPhone && Number.isSafeInteger(billed) ? billed : undefined,
+          costMicroDollars: Number.isFinite(cost) && cost >= 0 ? Math.round(cost * 1e6) : undefined,
+        });
+        break;
+      }
     }
   }
 
@@ -156,8 +178,8 @@ export class TelnyxLine implements PhoneCompany {
 
   async #forget(id: string, leg: Leg): Promise<void> {
     await new Promise((done) => setTimeout(done, 30_000).unref());
-    this.#legs.delete(id);
     await this.#request('DELETE', `/telephony_credentials/${leg.credentialId}`).catch(() => undefined);
+    setTimeout(() => this.#legs.delete(id), KEEP_LEG_MS).unref();
   }
 
   #command(side: string, name: string, body: object): Promise<unknown> {

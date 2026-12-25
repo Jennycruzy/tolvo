@@ -14,7 +14,7 @@ export interface Bill {
   charge: string | null;
   signature: string | null;
   settleHash: string | null;
-  carrier: { seconds: number; billedSeconds: number; cost: string } | null;
+  carrier: { seconds: number; billedSeconds: number | null; cost: string | null } | null;
 }
 
 /** Public facts a bill is checked against. None of them comes from the bill. */

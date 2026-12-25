@@ -6,7 +6,7 @@ import { ChainError, type Chain } from './chain.ts';
 import { Refusal, SENTENCES, type Code } from './codes.ts';
 import { ECHO, findLine } from './lines.ts';
 import { readNumber } from './numbers.ts';
-import type { PhoneCompany, PhoneEvents } from './phone/phone.ts';
+import type { CarrierRecord, PhoneCompany, PhoneEvents } from './phone/phone.ts';
 import { dialName } from './phone/telnyx.ts';
 import { microDollarsToXlm, type Price } from './prices.ts';
 import type { CallRow, Store } from './store.ts';
@@ -238,6 +238,19 @@ export class Desk implements PhoneEvents {
     const live = this.#live.get(callId);
     if (!live) return;
     this.#end(live, why === 'hung_up' ? 'THEY_HUNG_UP' : why === 'no_answer' ? 'NO_ANSWER' : 'CALL_FAILED', Math.min(at, Date.now()));
+  }
+
+  /** Keeps the phone company's account of a call beside ours, so the bill can show both. */
+  record(callId: string, record: CarrierRecord): void {
+    const row = this.#store.call(callId);
+    if (!row) return;
+    const cost = record.costMicroDollars === undefined ? null
+      : Math.round(Number(row.carrier_cost ?? '0') * 1e6) + record.costMicroDollars;
+    this.#store.updateCall(callId, {
+      carrier_seconds: record.seconds ?? row.carrier_seconds,
+      carrier_billed: record.billedSeconds ?? row.carrier_billed,
+      carrier_cost: cost === null ? row.carrier_cost : (cost / 1e6).toFixed(4),
+    });
   }
 
   /** The caller asked to see what happens when we disappear. We stop answering for this deposit, for good. */

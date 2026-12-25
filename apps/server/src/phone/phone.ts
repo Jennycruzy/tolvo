@@ -17,4 +17,15 @@ export interface PhoneCall {
 export interface PhoneEvents {
   answered(callId: string, at: number): void;
   ended(callId: string, at: number, why: 'hung_up' | 'no_answer' | 'failed'): void;
+  /** The phone company's own account of a call. Parts can arrive separately, after the call is over. */
+  record?(callId: string, record: CarrierRecord): void;
+}
+
+export interface CarrierRecord {
+  /** Seconds between answer and hang-up by the phone company's clock. */
+  seconds?: number;
+  /** Seconds the phone company charged us for. */
+  billedSeconds?: number;
+  /** What this part of the call cost us, in millionths of a dollar. */
+  costMicroDollars?: number;
 }

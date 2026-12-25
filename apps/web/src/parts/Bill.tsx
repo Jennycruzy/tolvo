@@ -28,7 +28,11 @@ export function Bill({ bill, config }: { bill: Receipt; config: SiteConfig | nul
     ['Seconds talked', String(bill.seconds ?? 0)],
     ['Price per second', `${formatAmount(BigInt(bill.ratePerSecond))} XLM`],
   ];
-  if (bill.carrier) rows.push(["Phone company's seconds", String(bill.carrier.seconds)], ['What it cost us', `$${bill.carrier.cost}`]);
+  if (bill.carrier) {
+    rows.push(["Phone company's seconds", String(bill.carrier.seconds)]);
+    if (bill.carrier.billedSeconds !== null) rows.push(['Seconds it billed us', String(bill.carrier.billedSeconds)]);
+    if (bill.carrier.cost !== null) rows.push(['What the call cost us', `$${bill.carrier.cost}`]);
+  }
   const charge = BigInt(bill.charge ?? '0');
   return (
     <article className="bill">

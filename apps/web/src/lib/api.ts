@@ -16,7 +16,7 @@ export interface Receipt {
   startedAt: number | null; endedAt: number | null; seconds: number | null; ratePerSecond: string;
   settledBefore: string; total: string | null; charge: string | null; signature: string | null;
   settleHash: string | null; price: { value: string; at: number };
-  carrier: { seconds: number; billedSeconds: number; cost: string } | null;
+  carrier: { seconds: number; billedSeconds: number | null; cost: string | null } | null;
   network: string;
 }
 

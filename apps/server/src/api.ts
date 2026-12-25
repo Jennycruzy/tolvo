@@ -46,6 +46,7 @@ function receipt(row: CallRow, chain: Chain) {
     deposit: row.deposit, startedAt: row.answered_at, endedAt: row.ended_at, seconds: row.seconds,
     ratePerSecond: row.rate, settledBefore: row.settled_before, total: row.total, charge: row.charge,
     signature: row.signature, settleHash: row.settle_hash, price: { value: row.price_value, at: row.price_at },
+    // The phone company's seconds arrive at hang-up; what it billed and charged can follow a little later.
     carrier: row.carrier_seconds === null ? null
       : { seconds: row.carrier_seconds, billedSeconds: row.carrier_billed, cost: row.carrier_cost },
     network: chain.network.name,

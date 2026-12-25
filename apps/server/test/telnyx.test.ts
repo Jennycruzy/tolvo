@@ -9,11 +9,13 @@ const NUMBER = '+13034997111';
 const realFetch = globalThis.fetch;
 let asked: { path: string; body: Record<string, unknown> }[];
 let heard: string[];
+let records: Record<string, unknown>[];
 let line: TelnyxLine;
 
 beforeEach(() => {
   asked = [];
   heard = [];
+  records = [];
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
     const path = String(url).replace('https://api.telnyx.com/v2', '');
     asked.push({ path, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
@@ -23,13 +25,14 @@ beforeEach(() => {
   line = new TelnyxLine({ apiKey: 'k', connectionId: 'c', publicKey: rawKey, callerNumber: '+12025550100' }, {
     answered: (id) => heard.push(`answered ${id}`),
     ended: (id, _at, why) => heard.push(`ended ${id} ${why}`),
+    record: (id, record) => records.push({ id, ...record }),
   });
 });
 afterEach(() => { globalThis.fetch = realFetch; });
 
 let serial = 0;
-const message = (type: string, side: string, more: object = {}) =>
-  JSON.stringify({ data: { id: `m${++serial}`, event_type: type, occurred_at: new Date().toISOString(), payload: { call_control_id: side, ...more } } });
+const message = (type: string, side: string, more: object = {}, at = Date.now()) =>
+  JSON.stringify({ data: { id: `m${++serial}`, event_type: type, occurred_at: new Date(at).toISOString(), payload: { call_control_id: side, ...more } } });
 const phoneState = { client_state: Buffer.from('phone:abc').toString('base64') };
 const commands = () => asked.filter(({ path }) => path.startsWith('/calls/')).map(({ path }) => path.split('/').slice(2).join('/'));
 
@@ -79,4 +82,53 @@ test('hanging up ends both sides, and an unanswered phone is reported as such', 
   assert.deepEqual(heard, ['ended abc no_answer']);
   await line.hangUp('abc');
   assert.deepEqual(commands().filter((c) => c.endsWith('hangup')).sort(), ['browser/actions/hangup', 'phone/actions/hangup']);
+});
+
+/** A paid call that reached a real phone and was answered at `answeredAt`. */
+async function answeredCall(answeredAt: number): Promise<void> {
+  await line.prepare({ id: 'abc', number: NUMBER, maxSeconds: 180 });
+  await line.handle(message('call.initiated', 'browser', { to: dialName('abc') }));
+  await line.handle(message('call.initiated', 'phone', phoneState));
+  await line.handle(message('call.answered', 'phone', phoneState, answeredAt));
+}
+
+test("the phone company's own clock gives the seconds on the bill, rounded up", async () => {
+  const answeredAt = Date.now() - 20_000;
+  await answeredCall(answeredAt);
+  await line.handle(message('call.hangup', 'phone', phoneState, answeredAt + 13_200));
+  assert.deepEqual(records, [{ id: 'abc', seconds: 14 }]);
+  assert.deepEqual(heard, ['answered abc', 'ended abc hung_up']);
+});
+
+test('a call nobody answered leaves no record of seconds', async () => {
+  await line.prepare({ id: 'abc', number: NUMBER, maxSeconds: 180 });
+  await line.handle(message('call.initiated', 'browser', { to: dialName('abc') }));
+  await line.handle(message('call.initiated', 'phone', phoneState));
+  await line.handle(message('call.hangup', 'phone', { ...phoneState, hangup_cause: 'timeout' }));
+  assert.deepEqual(records, []);
+});
+
+test('what the call cost arrives after it ends, for both sides, and only the phone side sets billed seconds', async () => {
+  const answeredAt = Date.now() - 20_000;
+  await answeredCall(answeredAt);
+  await line.handle(message('call.hangup', 'phone', phoneState, answeredAt + 13_200));
+  await line.hangUp('abc');
+  await line.handle(message('call.cost', 'phone', { billed_duration_secs: 60, total_cost: '0.0070' }));
+  await line.handle(message('call.cost', 'browser', { billed_duration_secs: 60, total_cost: 0.002 }));
+  assert.deepEqual(records.slice(1), [
+    { id: 'abc', billedSeconds: 60, costMicroDollars: 7000 },
+    { id: 'abc', billedSeconds: undefined, costMicroDollars: 2000 },
+  ]);
+});
+
+test('a cost message with nonsense in it records nothing false', async () => {
+  await answeredCall(Date.now() - 5_000);
+  await line.handle(message('call.cost', 'phone', { billed_duration_secs: 'sixty', total_cost: 'free' }));
+  assert.deepEqual(records, [{ id: 'abc', billedSeconds: undefined, costMicroDollars: undefined }]);
+});
+
+test('a cost message for a call we never placed is ignored', async () => {
+  await line.handle(message('call.cost', 'stranger', { billed_duration_secs: 60, total_cost: '9.99' }));
+  assert.deepEqual(records, []);
+  assert.deepEqual(commands(), []);
 });
