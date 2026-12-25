@@ -1,0 +1,70 @@
+import { Asset, Operation, xdr, type Keypair } from '@stellar/stellar-sdk';
+import { formatAmount, parseAmount } from '@tolvo/meter';
+import { readBalance } from '@tolvo/ledger';
+import type { Chain } from './chain.ts';
+import { TEST_DOLLARS } from './network.ts';
+
+/** How many test dollars the service keeps to hand out, and when it buys more. */
+const STOCK = parseAmount('300');
+const LOW = parseAmount('40');
+/** The most test XLM one purchase may spend. Prices on the test network's market mean nothing. */
+const SPEND_AT_MOST = '600';
+
+/**
+ * Test dollars for visitors.
+ *
+ * Stellar's test network carries Circle's test USDC and a public market for it, so a fresh copy of this
+ * service stocks itself: both of its accounts open a balance for the token, and the one that hands out test
+ * money buys some with test XLM. No faucet form, no key from anyone.
+ */
+export class TestDollars {
+  readonly #chain: Chain;
+  readonly #keys: { collect: Keypair; gifts: Keypair };
+  #ready = false;
+
+  constructor(chain: Chain, keys: { collect: Keypair; gifts: Keypair }) {
+    this.#chain = chain;
+    this.#keys = keys;
+  }
+
+  /** True once dollar deposits can be both funded and collected. */
+  get ready(): boolean {
+    return this.#ready;
+  }
+
+  /** Opens the balances and tops up the stock. Safe to call again at any time. */
+  async stock(): Promise<boolean> {
+    try {
+      await Promise.all([this.#open(this.#keys.collect), this.#open(this.#keys.gifts)]);
+      const held = await this.held();
+      if (held < LOW) {
+        const buy = STOCK - held;
+        await this.#chain.sendPlain([Operation.pathPaymentStrictReceive({
+          sendAsset: Asset.native(), sendMax: SPEND_AT_MOST, destination: this.#keys.gifts.publicKey(),
+          destAsset: TEST_DOLLARS, destAmount: formatAmount(buy),
+        })], this.#keys.gifts);
+        console.log(`Bought ${formatAmount(buy)} test dollars on the test network's market.`);
+      }
+      this.#ready = true;
+    } catch (error) {
+      this.#ready = (await this.held().catch(() => 0n)) > 0n && this.#ready;
+      console.error(`Test dollars are not available right now, so deposits are in XLM only: ${(error as Error).message}`);
+    }
+    return this.#ready;
+  }
+
+  held(): Promise<bigint> {
+    const { rpc, network } = this.#chain;
+    return readBalance(rpc, network.passphrase, network.tokens.USDC, this.#keys.gifts.publicKey());
+  }
+
+  /** An ordinary account has to open a balance for a token before it can hold any. */
+  async #open(key: Keypair): Promise<void> {
+    const line = xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({
+      accountId: xdr.PublicKey.publicKeyTypeEd25519(key.rawPublicKey()),
+      asset: TEST_DOLLARS.toTrustLineXDRObject(),
+    }));
+    const found = await this.#chain.rpc.getLedgerEntries(line);
+    if (found.entries.length === 0) await this.#chain.sendPlain([Operation.changeTrust({ asset: TEST_DOLLARS })], key);
+  }
+}

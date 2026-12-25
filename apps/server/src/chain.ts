@@ -1,5 +1,5 @@
 import {
-  Contract, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr,
+  Contract, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr, type Transaction,
 } from '@stellar/stellar-sdk';
 import { readDeposit, view, type Deposit } from '@tolvo/ledger';
 import type { Network } from './network.ts';
@@ -73,6 +73,21 @@ export class Chain {
     return turn;
   }
 
+  /** Sends ordinary account operations, which need no trial run: opening a balance for a token, or buying it. */
+  sendPlain(operations: xdr.Operation[], payer: Keypair): Promise<Sent> {
+    const id = payer.publicKey();
+    const turn = (this.#lines.get(id) ?? Promise.resolve()).then(async () => {
+      const source = await this.rpc.getAccount(id);
+      const builder = new TransactionBuilder(source, { fee: '10000', networkPassphrase: this.network.passphrase });
+      for (const operation of operations) builder.addOperation(operation);
+      const ready = builder.setTimeout(60).build();
+      ready.sign(payer);
+      return this.#confirm(ready);
+    });
+    this.#lines.set(id, turn.catch(() => undefined));
+    return turn;
+  }
+
   async #send(operation: xdr.Operation, payer: Keypair, maxFee: bigint): Promise<Sent> {
     const source = await this.rpc.getAccount(payer.publicKey());
     const draft = new TransactionBuilder(source, { fee: '10000', networkPassphrase: this.network.passphrase })
@@ -84,7 +99,10 @@ export class Chain {
     const ready = rpc.assembleTransaction(draft, trial).build();
     if (BigInt(ready.fee) > maxFee) throw new ChainError('too_expensive', `Fee ${ready.fee} is above the ceiling`);
     ready.sign(payer);
+    return this.#confirm(ready);
+  }
 
+  async #confirm(ready: Transaction): Promise<Sent> {
     const sent = await this.rpc.sendTransaction(ready);
     if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
       throw new ChainError('failed', `Network did not take the transaction (${sent.status})`);

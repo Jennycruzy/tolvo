@@ -24,8 +24,14 @@ let told: ToBrowser[];
 let chain: Chain;
 let realLines = 1;
 
+let takesDollars = false;
+const DOLLAR = { value: 100_000_000_000_000n, at: 0 };
+
 const newDesk = () => {
-  const made = new Desk(chain, store, async () => price, { collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines, numberHashKey: 'test' });
+  const made = new Desk(chain, store, async (token) => (token === TESTNET.tokens.USDC ? DOLLAR : price), {
+    collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines, numberHashKey: 'test',
+    accepts: (token) => token === TESTNET.tokens.XLM || (takesDollars && token === TESTNET.tokens.USDC),
+  });
   const phone = (real: boolean): PhoneCompany => ({
     real,
     prepare: async () => ({ loginToken: real ? 'token' : null }),
@@ -37,6 +43,7 @@ const newDesk = () => {
 
 beforeEach(async () => {
   realLines = 1;
+  takesDollars = false;
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
   hungUp = [];
@@ -315,4 +322,20 @@ test('a listed company line is not held to the limits that protect private numbe
   const company = LISTED[0]!.number;
   for (const visitor of ['ann', 'ben', 'cy', 'dee', 'eve', 'fay']) await ringUnanswered(company, visitor);
   await desk.quote({ deposit: ADDRESS, number: company }, 'gus');
+});
+
+test('a deposit in dollars is priced in dollars: two cents a minute, with no price feed in between', async () => {
+  const DOLLARS = 'CADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQP5KR';
+  const inDollars = { ...deposit, address: DOLLARS, token: TESTNET.tokens.USDC, settled: 0n, balance: 20_000_000n };
+  const xlm = chain.readDeposit;
+  chain.readDeposit = async (address: string) => (address === DOLLARS ? { ...inDollars } : xlm.call(chain, address));
+
+  await assert.rejects(desk.acceptDeposit(DOLLARS), refused('DEPOSIT_REFUSED'));
+  takesDollars = true;
+  await desk.acceptDeposit(DOLLARS);
+  const quote = await desk.quote({ deposit: DOLLARS, line: 'echo' }, 'visitor');
+  assert.equal(quote.currency, 'USDC');
+  // $0.02 a minute is 200,000 units; a sixtieth of that, rounded up, is 3,334.
+  assert.equal(quote.ratePerSecond, '3334');
+  assert.equal((await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'other')).currency, 'XLM');
 });

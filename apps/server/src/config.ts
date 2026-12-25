@@ -34,7 +34,8 @@ export const config = {
   dailyBudgetCents: Number(env.DAILY_BUDGET_CENTS ?? 100),
   /** New real calls can be switched off without stopping anything else. */
   realCallsOff: env.REAL_CALLS === 'off',
-  testMoney: parseAmount('60'),
+  /** Free test money for a new account, per currency. Enough for a deposit and a few top-ups. */
+  testMoney: { XLM: parseAmount('60'), USDC: parseAmount('6') },
   maxDepositCents: 500,
 } as const;
 

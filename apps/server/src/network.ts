@@ -1,5 +1,8 @@
 import { Asset, Networks } from '@stellar/stellar-sdk';
 
+/** Circle's test dollars on Stellar's test network. */
+export const TEST_DOLLARS = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
+
 /** Public addresses and code hashes this app relies on. */
 export const TESTNET = {
   name: 'testnet',
@@ -16,7 +19,13 @@ export const TESTNET = {
   depositCode: 'aec4018844380c755946487a0b8d25b9665d17373f75a2e5731f1e0d8f7a3565',
   /** Ledgers between asking for a refund alone and being able to take it: about a minute. */
   refundWait: 12,
-  tokens: { XLM: Asset.native().contractId(Networks.TESTNET) },
+  tokens: { XLM: Asset.native().contractId(Networks.TESTNET), USDC: TEST_DOLLARS.contractId(Networks.TESTNET) },
 } as const;
 
 export type Network = typeof TESTNET;
+export type Currency = keyof Network['tokens'];
+
+/** The name of the currency a token address stands for, if it is one we know. */
+export function currencyOf(network: Network, token: string): Currency | null {
+  return (Object.keys(network.tokens) as Currency[]).find((code) => network.tokens[code] === token) ?? null;
+}

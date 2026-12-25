@@ -24,6 +24,12 @@ export class Prices {
     this.#chain = chain;
   }
 
+  /** Price of the token a deposit is held in. A dollar token is worth a dollar, with nothing to look up. */
+  async of(token: string, now = Date.now()): Promise<Price> {
+    if (token === this.#chain.network.tokens.USDC) return { value: FEED_UNIT, at: Math.floor(now / 1000) };
+    return this.xlm(now);
+  }
+
   /** Fresh XLM price, or a refusal. An old price never starts a call. */
   async xlm(now = Date.now()): Promise<Price> {
     if (!this.#last || now - this.#checkedAt > 60_000) {
@@ -49,7 +55,7 @@ export class Prices {
   }
 }
 
-/** Micro-dollars to units of XLM, rounded up. */
-export function microDollarsToXlm(microDollars: bigint, price: Price): bigint {
+/** Micro-dollars to units of a token at its price, rounded up. */
+export function microDollarsToUnits(microDollars: bigint, price: Price): bigint {
   return divideUp(microDollars * UNITS_PER_TOKEN * FEED_UNIT, 1_000_000n * price.value);
 }

@@ -6,6 +6,7 @@ import { Chain } from './chain.ts';
 import { Refusal } from './codes.ts';
 import { config } from './config.ts';
 import { Desk, type ToBrowser } from './desk.ts';
+import { TestDollars } from './dollars.ts';
 import { EchoLine } from './phone/echo.ts';
 import { TelnyxLine } from './phone/telnyx.ts';
 import { Prices } from './prices.ts';
@@ -14,12 +15,15 @@ import { Store } from './store.ts';
 const chain = new Chain(config.network);
 const store = new Store(config.databasePath);
 const prices = new Prices(chain);
-const desk = new Desk(chain, store, () => prices.xlm(), {
+const dollars = new TestDollars(chain, { collect: config.collectKey, gifts: config.feeKey });
+const { tokens } = config.network;
+const desk = new Desk(chain, store, (token) => prices.of(token), {
   collectKey: config.collectKey,
   dailyBudgetCents: config.dailyBudgetCents,
   realCallsOff: config.realCallsOff,
   realLines: 2,
   numberHashKey: config.numberHashKey,
+  accepts: (token) => token === tokens.XLM || (token === tokens.USDC && dollars.ready),
 });
 const telnyx = config.telnyx ? new TelnyxLine(config.telnyx, desk) : null;
 desk.usePhones({ echo: new EchoLine(desk), real: telnyx });
@@ -28,10 +32,12 @@ for (const key of [config.feeKey, config.collectKey]) {
   const missing = await chain.rpc.getAccount(key.publicKey()).then(() => false, () => true);
   if (missing) await fetch(`${config.network.friendbotUrl}?addr=${key.publicKey()}`);
 }
+await dollars.stock();
+setInterval(() => void dollars.stock(), 3_600_000).unref();
 await desk.recover();
 setInterval(() => void desk.settleWaiting(), 30_000).unref();
 
-const app = buildApi({ config, chain, store, desk, prices, telnyx });
+const app = buildApi({ config, chain, store, desk, prices, telnyx, dollars });
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (at) => {
   // Fingerprint accounts are tied to a site's name. An address made of numbers is not a name, so print localhost.
   const name = config.host === '127.0.0.1' ? 'localhost' : config.host;

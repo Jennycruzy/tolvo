@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS paid_seconds (
   PRIMARY KEY (call, second)
 ) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS test_money (account TEXT PRIMARY KEY, visitor TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS test_gifts (
+  account TEXT NOT NULL, currency TEXT NOT NULL, visitor TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (account, currency)
+) STRICT;
 CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 `;
 
@@ -65,6 +68,8 @@ export class Store {
       const have = this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
       if (!have.some(({ name }) => name === column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     }
+    // Gifts used to be kept per account only, and were always XLM.
+    this.db.exec("INSERT OR IGNORE INTO test_gifts (account, currency, visitor, at) SELECT account, 'XLM', visitor, at FROM test_money");
   }
 
   addDeposit(row: Omit<DepositRow, 'service_gone'>): void {
@@ -170,16 +175,18 @@ export class Store {
     return row.n;
   }
 
-  giveTestMoney(account: string, visitor: string, at: number): boolean {
-    return this.db.prepare('INSERT OR IGNORE INTO test_money (account, visitor, at) VALUES (?, ?, ?)').run(account, visitor, at).changes > 0;
+  /** One gift of test money per account and currency. False if this one was already given. */
+  giveTestMoney(account: string, currency: string, visitor: string, at: number): boolean {
+    return this.db.prepare('INSERT OR IGNORE INTO test_gifts (account, currency, visitor, at) VALUES (?, ?, ?, ?)')
+      .run(account, currency, visitor, at).changes > 0;
   }
 
-  takeBackTestMoney(account: string): void {
-    this.db.prepare('DELETE FROM test_money WHERE account = ?').run(account);
+  takeBackTestMoney(account: string, currency: string): void {
+    this.db.prepare('DELETE FROM test_gifts WHERE account = ? AND currency = ?').run(account, currency);
   }
 
   testMoneyBy(visitor: string, since: number): number {
-    const row = this.db.prepare('SELECT count(*) AS n FROM test_money WHERE visitor = ? AND at >= ?').get(visitor, since);
+    const row = this.db.prepare('SELECT count(*) AS n FROM test_gifts WHERE visitor = ? AND at >= ?').get(visitor, since);
     return (row as { n: number }).n;
   }
 }

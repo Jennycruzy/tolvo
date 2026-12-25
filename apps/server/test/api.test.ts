@@ -10,6 +10,7 @@ import { TESTNET } from '../src/network.ts';
 import type { PhoneCompany } from '../src/phone/phone.ts';
 import type { TelnyxLine } from '../src/phone/telnyx.ts';
 import type { Prices } from '../src/prices.ts';
+import type { TestDollars } from '../src/dollars.ts';
 import { Store } from '../src/store.ts';
 
 const ADDRESS = 'CDNYMUBPMPBD3B2YD5KMRRPEVELV4SR5Y4KML3VWKSVJJAXLO3S6FFH6';
@@ -19,6 +20,7 @@ const price = { value: 12_000_000_000_000n, at: Math.floor(Date.now() / 1000) };
 let store: Store;
 let desk: Desk;
 let app: ReturnType<typeof buildApi>;
+let build: (dollars?: TestDollars) => ReturnType<typeof buildApi>;
 let phoneHealth: { up: boolean; credit: string | null } | null;
 
 beforeEach(async () => {
@@ -27,7 +29,8 @@ beforeEach(async () => {
     recipient: config.collectKey.publicKey(), refundWait: TESTNET.refundWait, settled: 0n, balance: 100_000_000n, closesAt: null,
   };
   const chain = { network: TESTNET, ledger: async () => 6_400_000, readDeposit: async (address: string) => (address === ADDRESS ? { ...deposit } : null) } as unknown as Chain;
-  const prices = { xlm: async () => price } as unknown as Prices;
+  const dollar = { value: 100_000_000_000_000n, at: price.at };
+  const prices = { xlm: async () => price, of: async (token: string) => (token === TESTNET.tokens.USDC ? dollar : price) } as unknown as Prices;
   store = new Store(':memory:');
   desk = new Desk(chain, store, async () => price, {
     collectKey: config.collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines: 2, numberHashKey: 'test',
@@ -36,7 +39,8 @@ beforeEach(async () => {
   desk.usePhones({ echo: phone(false), real: phone(true) });
   phoneHealth = null;
   const telnyx = { accepts: () => false, health: async () => phoneHealth } as unknown as TelnyxLine;
-  app = buildApi({ config, chain, store, desk, prices, telnyx });
+  build = (dollars?: TestDollars) => buildApi({ config, chain, store, desk, prices, telnyx, dollars });
+  app = build();
   await desk.acceptDeposit(ADDRESS);
 });
 
@@ -55,6 +59,24 @@ test('the site says which network, contracts and services it relies on', async (
   assert.equal(site.recipient, config.collectKey.publicKey());
   assert.deepEqual(site.lines.map((line: { id: string; real: boolean }) => [line.id, line.real]), [['echo', false]]);
   assert.equal(JSON.stringify(site).includes(config.collectKey.secret()), false);
+});
+
+test('deposits are offered in XLM, and in dollars too once test dollars are in stock', async () => {
+  const codes = async () => (await json(get('/api/config'))).currencies.map((one: { code: string }) => one.code);
+  assert.deepEqual(await codes(), ['XLM']);
+  app = build({ ready: false } as TestDollars);
+  assert.deepEqual(await codes(), ['XLM']);
+  app = build({ ready: true } as TestDollars);
+  assert.deepEqual(await codes(), ['USDC', 'XLM']);
+  const [dollars] = (await json(get('/api/config'))).currencies;
+  assert.equal(dollars.token, TESTNET.tokens.USDC);
+  assert.equal(dollars.price.value, '100000000000000');
+});
+
+test('test money is refused in a currency we do not hold', async () => {
+  const ask = { account: ADDRESS, currency: 'USDC' };
+  assert.equal((await post('/api/test-money', ask)).status, 400);
+  assert.equal((await post('/api/test-money', { account: ADDRESS, currency: 'EURC' })).status, 400);
 });
 
 test('status reports lines, budget and the phone company without naming anyone', async () => {

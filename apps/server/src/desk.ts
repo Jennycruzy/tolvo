@@ -9,7 +9,8 @@ import { ECHO, findLine } from './lines.ts';
 import { readNumber } from './numbers.ts';
 import type { CarrierRecord, PhoneCompany, PhoneEvents } from './phone/phone.ts';
 import { dialName } from './phone/telnyx.ts';
-import { microDollarsToXlm, type Price } from './prices.ts';
+import { currencyOf } from './network.ts';
+import { microDollarsToUnits, type Price } from './prices.ts';
 import type { CallRow, Store } from './store.ts';
 
 /** Drop the line slightly early, so talking never runs past what was paid for. */
@@ -35,6 +36,8 @@ export interface DeskSettings {
   realLines: number;
   /** Secret that turns a phone number into a mark nobody can turn back. */
   numberHashKey: string;
+  /** Says whether deposits in a token are taken. Without it, XLM only. */
+  accepts?: (token: string) => boolean;
 }
 
 export type ToBrowser =
@@ -49,6 +52,8 @@ export interface Quote {
   line: string;
   country: string;
   real: boolean;
+  /** What the deposit is held in: XLM or USDC. */
+  currency: string;
   ratePerSecond: string;
   /** Micro-dollars per minute, before converting to the deposit's currency. */
   dollarsPerMinute: string;
@@ -74,7 +79,7 @@ interface Live {
 export class Desk implements PhoneEvents {
   readonly #chain: Chain;
   readonly #store: Store;
-  readonly #price: () => Promise<Price>;
+  readonly #price: (token: string) => Promise<Price>;
   readonly #settings: DeskSettings;
   #phones!: { echo: PhoneCompany; real: PhoneCompany | null };
   readonly #live = new Map<string, Live>();
@@ -82,7 +87,7 @@ export class Desk implements PhoneEvents {
   readonly #numbers = new Map<string, string>();
   readonly #settling = new Map<string, Promise<void>>();
 
-  constructor(chain: Chain, store: Store, price: () => Promise<Price>, settings: DeskSettings) {
+  constructor(chain: Chain, store: Store, price: (token: string) => Promise<Price>, settings: DeskSettings) {
     this.#chain = chain;
     this.#store = store;
     this.#price = price;
@@ -105,7 +110,7 @@ export class Desk implements PhoneEvents {
     if (
       deposit.codeHash !== network.depositCode ||
       deposit.recipient !== this.#settings.collectKey.publicKey() ||
-      deposit.token !== network.tokens.XLM ||
+      !(this.#settings.accepts?.(deposit.token) ?? deposit.token === network.tokens.XLM) ||
       deposit.refundWait !== network.refundWait
     ) {
       throw new Refusal('DEPOSIT_REFUSED');
@@ -135,10 +140,10 @@ export class Desk implements PhoneEvents {
     await this.#settling.get(ask.deposit);
     if (this.#store.callsFor(ask.deposit).some((call) => call.state === 'ended')) throw new Refusal('DEPOSIT_IN_CALL');
 
-    const [deposit, price] = await Promise.all([this.#chain.readDeposit(ask.deposit), this.#price()]);
+    const [deposit, price] = await Promise.all([this.#chain.readDeposit(ask.deposit), this.#price(known.token)]);
     if (!deposit) throw new Refusal('DEPOSIT_UNKNOWN');
     if (deposit.closesAt !== null) throw new Refusal('DEPOSIT_CLOSING');
-    const rate = perSecond(microDollarsToXlm(target.pricePerMinute, price));
+    const rate = perSecond(microDollarsToUnits(target.pricePerMinute, price));
     const deposited = deposit.balance + deposit.settled;
     if (secondsAffordable(deposited, deposit.settled, rate) < SHORTEST_CALL) throw new Refusal('DEPOSIT_LOW');
 
@@ -171,6 +176,7 @@ export class Desk implements PhoneEvents {
       line: row.line,
       country: row.country,
       real,
+      currency: currencyOf(this.#chain.network, known.token) ?? 'XLM',
       ratePerSecond: row.rate,
       dollarsPerMinute: target.pricePerMinute.toString(),
       settledBefore: row.settled_before,
@@ -453,12 +459,12 @@ export class Desk implements PhoneEvents {
   }
 }
 
-/** Largest deposit we take, in units of XLM at today's price. */
-export function centsToXlm(cents: number, price: Price): bigint {
-  return microDollarsToXlm(BigInt(cents) * 10_000n, price);
+/** Whole cents in units of a token at its price. */
+export function centsToUnits(cents: number, price: Price): bigint {
+  return microDollarsToUnits(BigInt(cents) * 10_000n, price);
 }
 
-/** Whole-cent dollar value of an XLM amount, for display. */
-export function xlmToMicroDollars(units: bigint, price: Price): bigint {
+/** Dollar value of a token amount at its price, in micro-dollars. */
+export function unitsToMicroDollars(units: bigint, price: Price): bigint {
   return divideUp(units * price.value, UNITS_PER_TOKEN * 100_000_000n);
 }

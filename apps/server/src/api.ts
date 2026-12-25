@@ -7,7 +7,9 @@ import { HTTPException } from 'hono/http-exception';
 import { hostCall, type Chain, ChainError } from './chain.ts';
 import { Refusal } from './codes.ts';
 import type { Config } from './config.ts';
-import { centsToXlm, type Desk } from './desk.ts';
+import { centsToUnits, type Desk } from './desk.ts';
+import type { TestDollars } from './dollars.ts';
+import { currencyOf, type Currency } from './network.ts';
 import { NotSponsored, readSponsored } from './fees.ts';
 import { CHECKED_ON, LISTED, isListed } from './directory.ts';
 import { LINES } from './lines.ts';
@@ -23,6 +25,8 @@ interface Parts {
   desk: Desk;
   prices: Prices;
   telnyx: TelnyxLine | null;
+  /** Absent where test dollars are not offered: deposits are then in XLM only. */
+  dollars?: TestDollars;
 }
 
 /** Counts requests per visitor and minute. */
@@ -43,9 +47,10 @@ class Pace {
 }
 
 /** What anyone may see about a finished call. The dialled number is never stored, so it cannot be here. */
-function receipt(row: CallRow, chain: Chain) {
+function receipt(row: CallRow, chain: Chain, store: Store) {
   return {
     id: row.id, line: row.line, country: row.country, real: row.real === 1, state: row.state, code: row.code,
+    currency: currencyOf(chain.network, store.deposit(row.deposit)?.token ?? '') ?? 'XLM',
     deposit: row.deposit, startedAt: row.answered_at, endedAt: row.ended_at, seconds: row.seconds,
     ratePerSecond: row.rate, settledBefore: row.settled_before, total: row.total, charge: row.charge,
     signature: row.signature, settleHash: row.settle_hash, price: { value: row.price_value, at: row.price_at },
@@ -56,10 +61,18 @@ function receipt(row: CallRow, chain: Chain) {
   };
 }
 
-export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts): Hono {
+export function buildApi({ config, chain, store, desk, prices, telnyx, dollars }: Parts): Hono {
   const app = new Hono();
   const pace = new Pace();
   const { network } = config;
+
+  /** What a deposit can be held in right now, dollars first, each with its price. A missing price means none is fresh. */
+  const currencies = async () => {
+    const offered: Currency[] = dollars?.ready ? ['USDC', 'XLM'] : ['XLM'];
+    return Promise.all(offered.map(async (code) => ({
+      code, token: network.tokens[code], price: await prices.of(network.tokens[code]).catch(() => null),
+    })));
+  };
 
   /** A daily one-way mark for a visitor, so limits work without keeping addresses. */
   const visitor = (c: Context) => {
@@ -88,7 +101,6 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
   };
 
   app.get('/api/config', async (c) => {
-    const price = await prices.xlm().catch(() => null);
     return c.json({
       network: network.name,
       passphrase: network.passphrase,
@@ -99,10 +111,11 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
       fingerprintVerifier: network.fingerprintVerifier,
       depositCode: network.depositCode,
       refundWait: network.refundWait,
-      xlm: network.tokens.XLM,
+      currencies: (await currencies()).map(({ code, token, price }) => ({
+        code, token, price: price && { value: price.value.toString(), at: price.at },
+      })),
       recipient: config.collectKey.publicKey(),
       feePayer: config.feeKey.publicKey(),
-      price: price && { value: price.value.toString(), at: price.at },
       realCalls: telnyx !== null && !config.realCallsOff,
       lines: LINES.filter((line) => !line.hidden).map((line) => ({
         id: line.id, name: line.name, about: line.about, country: line.country, real: line.number !== null,
@@ -123,11 +136,14 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
     } catch {
       throw new Refusal('BAD_REQUEST');
     }
-    const price = await prices.xlm();
+    const offered = await currencies();
     const wanted = readSponsored(func, {
       network,
       recipient: config.collectKey.publicKey(),
-      maxDeposit: (token) => (token === network.tokens.XLM ? centsToXlm(config.maxDepositCents, price) : null),
+      maxDeposit: (token) => {
+        const price = offered.find((currency) => currency.token === token)?.price;
+        return price ? centsToUnits(config.maxDepositCents, price) : null;
+      },
       knownDeposit: (address) => store.deposit(address) !== undefined,
     });
     if (wanted.kind === 'use_deposit' && store.deposit(wanted.deposit)?.service_gone) throw new Refusal('SERVICE_GONE');
@@ -138,21 +154,24 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
 
   app.post('/api/test-money', async (c) => {
     const who = visitor(c);
-    const { account } = await read<{ account?: string }>(c);
+    const { account, currency = 'XLM' } = await read<{ account?: string; currency?: string }>(c);
     if (!account || !/^C[A-Z2-7]{55}$/.test(account)) throw new Refusal('BAD_REQUEST');
-    if (store.testMoneyBy(who, Date.now() - 86_400_000) >= 20) throw new Refusal('TOO_MANY');
-    if (!store.giveTestMoney(account, who, Date.now())) return c.json({ hash: null, already: true });
+    if (currency !== 'XLM' && !(currency === 'USDC' && dollars?.ready)) throw new Refusal('BAD_REQUEST');
+    if (store.testMoneyBy(who, Date.now() - 86_400_000) >= 40) throw new Refusal('TOO_MANY');
+    if (!store.giveTestMoney(account, currency, who, Date.now())) return c.json({ hash: null, already: true });
     try {
-      const gift = new Contract(network.tokens.XLM).call(
+      const gift = new Contract(network.tokens[currency]).call(
         'transfer',
         new Address(config.feeKey.publicKey()).toScVal(),
         new Address(account).toScVal(),
-        nativeToScVal(config.testMoney, { type: 'i128' }),
+        nativeToScVal(config.testMoney[currency], { type: 'i128' }),
       );
       const { hash } = await chain.send(gift, config.feeKey);
+      // Buy more in good time, without making this visitor wait for it.
+      if (currency === 'USDC') void dollars?.stock();
       return c.json({ hash, already: false });
     } catch (error) {
-      store.takeBackTestMoney(account);
+      store.takeBackTestMoney(account, currency);
       throw error;
     }
   });
@@ -167,11 +186,12 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
       address,
       caller: deposit.caller,
       payerKey: deposit.payerKey,
+      currency: currencyOf(network, deposit.token) ?? 'XLM',
       balance: deposit.balance.toString(),
       settled: deposit.settled.toString(),
       closesAt: deposit.closesAt,
       serviceGone: known?.service_gone === 1,
-      calls: store.callsFor(address).map((row) => receipt(row, chain)),
+      calls: store.callsFor(address).map((row) => receipt(row, chain, store)),
     });
   });
 
@@ -209,7 +229,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
   app.get('/api/calls/:id', (c) => {
     const row = store.call(c.req.param('id'));
     if (!row || row.state === 'quoted') return c.json({ error: 'NOT_FOUND', message: 'No such call.' }, 404);
-    return c.json(receipt(row, chain));
+    return c.json(receipt(row, chain, store));
   });
 
   const directory = {
