@@ -2,13 +2,16 @@ import { chromium, type Page } from 'playwright-core';
 
 export const SITE = (process.argv[2] ?? 'http://127.0.0.1:8890').replace(/\/$/, '');
 
+/** With MICROPHONE=off the browser refuses the microphone, as a visitor without one would. */
+export const MICROPHONE = process.env.MICROPHONE !== 'off';
+
 /** Chrome with a virtual fingerprint reader and a fake microphone. */
 export async function openSite(path = '/', width = 1280): Promise<{ page: Page; done: () => Promise<void> }> {
   const browser = await chromium.launch({
     channel: 'chrome',
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'],
+    args: [...(MICROPHONE ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : []), '--autoplay-policy=no-user-gesture-required'],
   });
-  const context = await browser.newContext({ viewport: { width, height: 860 }, permissions: ['microphone'] });
+  const context = await browser.newContext({ viewport: { width, height: 860 }, permissions: MICROPHONE ? ['microphone'] : [] });
   const page = await context.newPage();
   page.on('console', (message) => {
     if (message.type() === 'error') console.log('  browser:', message.text().slice(0, 300));

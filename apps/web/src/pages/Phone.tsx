@@ -235,7 +235,8 @@ function LiveCall() {
         ) : (
           <>
             <h1>{quote.real ? 'A real phone line' : 'Echo line'}</h1>
-            {!quote.real && <p>This line is simulated: you hear your own voice back. The payments are real test network payments.</p>}
+            {!quote.real && <p>This line is simulated: you hear a pip each second, and your own voice back if your microphone is on. The payments are real test network payments.</p>}
+            {view.note && <p className="note" role="status">{view.note}</p>}
             <p>Your browser signs one more second of payment every second, and keeps five seconds ahead. If it stops, the line stops.</p>
             <dl className="facts">
               <div><dt>Price per second</dt><dd>{amount(BigInt(quote.ratePerSecond), quote.currency, 7)}</dd></div>

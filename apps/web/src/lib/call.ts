@@ -9,12 +9,15 @@ export interface CallView {
   stopped: boolean;
   muted: boolean;
   sentence: string | null;
+  /** Something the caller should know while the call is going, such as a blocked microphone. */
+  note: string | null;
   seconds: number | null;
   charge: string | null;
   settleHash: string | null;
 }
 
 interface Phone {
+  note?: string;
   mute(on: boolean): void;
   press(key: string): void;
   hangUp(): void;
@@ -42,7 +45,7 @@ export class Call {
   #ticking = 0;
   view: CallView = {
     phase: 'paying', talkedMs: 0, paidThrough: 0, stopped: false, muted: false,
-    sentence: null, seconds: null, charge: null, settleHash: null,
+    sentence: null, note: null, seconds: null, charge: null, settleHash: null,
   };
 
   constructor(config: SiteConfig, deposit: OpenDeposit, quote: Quote, sound: HTMLAudioElement, changed: (view: CallView) => void) {
@@ -95,6 +98,7 @@ export class Call {
           this.#phone = message.loginToken
             ? await dialPhone(message.loginToken, message.dial, this.#sound)
             : await dialEcho(this.#sound);
+          this.#show({ note: this.#phone.note ?? null });
         } catch (error) {
           this.hangUp();
           this.#show({ sentence: (error as Error).message });
@@ -177,23 +181,45 @@ async function dialPhone(loginToken: string, dial: string, sound: HTMLAudioEleme
   };
 }
 
-/** Plays the caller's own voice back after half a second. No phone network is involved. */
+const NO_VOICE = 'Your microphone is off, so you hear the pips but not your own voice. The call and the payments are the same.';
+
+/**
+ * A line with nobody on it. It plays a short pip each second, so the line can be heard to be alive and
+ * heard to die, and the caller's own voice back after half a second. No phone network is involved, and it
+ * works without a microphone.
+ */
 async function dialEcho(sound: HTMLAudioElement): Promise<Phone> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } }).catch(() => {
-    throw new Error(NO_MICROPHONE);
-  });
+  const stream = await (navigator.mediaDevices?.getUserMedia({ audio: { echoCancellation: true } }) ?? Promise.reject()).catch(() => null);
   const audio = new AudioContext();
-  const delay = audio.createDelay(1);
-  delay.delayTime.value = 0.5;
   const out = audio.createMediaStreamDestination();
-  audio.createMediaStreamSource(stream).connect(delay).connect(out);
+  if (stream) {
+    const delay = audio.createDelay(1);
+    delay.delayTime.value = 0.5;
+    audio.createMediaStreamSource(stream).connect(delay).connect(out);
+  }
+  const pip = () => {
+    const tone = audio.createOscillator();
+    const level = audio.createGain();
+    const at = audio.currentTime;
+    tone.frequency.value = 880;
+    level.gain.setValueAtTime(0, at);
+    level.gain.linearRampToValueAtTime(0.1, at + 0.01);
+    level.gain.linearRampToValueAtTime(0, at + 0.09);
+    tone.connect(level).connect(out);
+    tone.start(at);
+    tone.stop(at + 0.1);
+  };
+  pip();
+  const pips = window.setInterval(pip, 1_000);
   sound.srcObject = out.stream;
   await sound.play().catch(() => undefined);
   return {
-    mute: (on) => stream.getAudioTracks().forEach((track) => { track.enabled = !on; }),
+    note: stream ? undefined : NO_VOICE,
+    mute: (on) => stream?.getAudioTracks().forEach((track) => { track.enabled = !on; }),
     press: () => undefined,
     hangUp: () => {
-      stream.getTracks().forEach((track) => track.stop());
+      window.clearInterval(pips);
+      stream?.getTracks().forEach((track) => track.stop());
       sound.srcObject = null;
       void audio.close();
     },

@@ -14,7 +14,7 @@ export interface Line {
 export const ECHO: Line = {
   id: 'echo',
   name: 'Echo line',
-  about: 'Simulated. You hear your own voice back. No phone network is used.',
+  about: 'Simulated. You hear a pip each second and your own voice back. No phone network is used.',
   country: 'None',
   number: null,
   pricePerMinute: 20_000n,

@@ -3,7 +3,7 @@
  * with our service switched off.  node e2e/loop.ts https://site [folder for screenshots]
  */
 import assert from 'node:assert/strict';
-import { SITE, openSite } from './browser.ts';
+import { MICROPHONE, SITE, openSite } from './browser.ts';
 import { record, type Run } from '../scripts/evidence.ts';
 
 const shots = process.argv[3];
@@ -48,6 +48,11 @@ try {
   await ring.click();
   await page.getByText('Talking', { exact: true }).waitFor({ timeout: 30_000 });
   step('answered');
+  const sounding = await page.evaluate(() => { const sound = document.querySelector('audio')!; return !sound.paused && (sound.srcObject as MediaStream | null)?.active === true; });
+  assert.equal(sounding, true, 'the line makes no sound');
+  const note = await page.locator('.note').count();
+  assert.equal(note, MICROPHONE ? 0 : 1, 'the microphone note is shown only when the microphone is off');
+  if (!MICROPHONE) step('no microphone: the line still sounds, and the page says why there is no voice');
   await page.waitForTimeout(9_000);
   await shot('4-talking');
   await fits();
