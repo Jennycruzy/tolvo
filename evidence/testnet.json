@@ -125,6 +125,47 @@
         "dropAfterStopSeconds": 4.7,
         "refundWaitSeconds": 70
       }
+    },
+    {
+      "kind": "demo",
+      "at": "2026-12-25T04:24:55.087Z",
+      "site": "https://tolvo.38.49.219.205.sslip.io",
+      "deposit": "CANKTE42FGTXRG62KJDABKVZIFMOHX726XTBUPMXVOWCUZSDT37GVXNV",
+      "bill": {
+        "id": "58a39ef347fa0995c41345c3",
+        "line": "echo",
+        "country": "None",
+        "real": false,
+        "state": "settled",
+        "code": "PAYMENT_STOPPED",
+        "currency": "USDC",
+        "deposit": "CANKTE42FGTXRG62KJDABKVZIFMOHX726XTBUPMXVOWCUZSDT37GVXNV",
+        "startedAt": 1798172606992,
+        "endedAt": 1798172620692,
+        "seconds": 14,
+        "ratePerSecond": "3334",
+        "settledBefore": "0",
+        "total": "46676",
+        "charge": "46676",
+        "signature": "d3e82d9bb64800dba3f451b27eb345233cefc5d7e29ce34df894360f82a159146941973af92396c87e5cb0b97fa953680c5f8b9568afa18c873e8b2639b08e06",
+        "settleHash": "bd99718c5628cca90e48338f962129e6a9bcd464cf0bbc2c2478d47ba8ad5f7b",
+        "price": {
+          "value": "100000000000000",
+          "at": 1798172605
+        },
+        "carrier": null,
+        "network": "testnet"
+      },
+      "transactions": {
+        "opened": "3660a7ce6ac2f693620e5b0248fae5bfdaeed55a294bff0fbf68a3bd62c472e4",
+        "collected": "bd99718c5628cca90e48338f962129e6a9bcd464cf0bbc2c2478d47ba8ad5f7b",
+        "askedBack": "f8edfa91d4d5c1ec13f2384fa1949ca51196a3a2adbf2460629a9a938c8e9ea0",
+        "returned": "faea559f208d99d6afe44e70ceca5410f1d75549ffb5bf9d7dcbd254326aba07"
+      },
+      "measured": {
+        "dropAfterStopSeconds": 3.7,
+        "refundWaitSeconds": 65
+      }
     }
   ]
 }
