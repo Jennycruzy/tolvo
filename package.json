@@ -15,11 +15,12 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test 'packages/*/test/*.test.ts' 'apps/server/test/*.test.ts'",
     "build": "npm run build -w @tolvo/web",
-    "server": "node apps/server/src/main.ts",
+    "server": "node --no-warnings --env-file-if-exists=.env apps/server/src/main.ts",
     "start": "npm run build && npm run server",
     "demo": "node --no-warnings scripts/demo.ts",
     "check-bill": "node --no-warnings scripts/check-bill.ts",
-    "verify": "node --no-warnings scripts/verify.ts"
+    "verify": "node --no-warnings scripts/verify.ts",
+    "measure": "node --no-warnings scripts/measure.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
