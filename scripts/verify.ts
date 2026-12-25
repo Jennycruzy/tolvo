@@ -5,7 +5,7 @@
  *   npm run verify
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { rpc } from '@stellar/stellar-sdk';
+import { rpc, xdr } from '@stellar/stellar-sdk';
 import { checkBill, readDeposit } from '@tolvo/ledger';
 import { TESTNET } from '../apps/server/src/network.ts';
 import { EVIDENCE_FILE, readEvidence } from './evidence.ts';
@@ -38,7 +38,7 @@ const names = { accountMade: 'fingerprint account made', opened: 'deposit opened
 
 // The test network is wiped from time to time. Old runs then no longer exist, which is not a failure of ours.
 const first = evidence.runs.flatMap((run) => Object.values(run.transactions))[0];
-const wiped = first !== undefined && (await past(first)) === null && !(await node.getContractWasmByHash(TESTNET.depositCode).then(() => true, () => false));
+const wiped = first !== undefined && (await past(first)) === null && !(await node.getContractWasmByHash(TESTNET.depositCode, 'hex').then(() => true, () => false));
 if (wiped) {
   console.log(`Stellar's test network has been reset since these runs were recorded (it is at ledger ${latest}).`);
   console.log('The recorded transactions no longer exist there. Run `npm run demo -- --record` to make a fresh run, then verify again.');
@@ -87,11 +87,11 @@ if (existsSync('README.md')) {
   for (const hash of hashes) {
     if (known.has(hash)) line(true, `${hash}`, 'a recorded run, checked above');
     else if ((await past(hash))?.successful) line(true, `${hash}`, `transaction in ledger ${(await past(hash))!.ledger}`);
-    else line(await node.getContractWasmByHash(hash).then(() => true, () => false), `${hash}`, 'contract code on the ledger');
+    else line(await node.getContractWasmByHash(hash, 'hex').then(() => true, () => false), `${hash}`, 'contract code on the ledger');
   }
   for (const address of contracts) {
     if (known.has(address)) line(true, address, 'a recorded deposit, checked above');
-    else line(await node.getContractData(address, (await import('@stellar/stellar-sdk')).xdr.ScVal.scvLedgerKeyContractInstance()).then(() => true, () => false), address, 'contract on the ledger');
+    else line(await node.getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance()).then(() => true, () => false), address, 'contract on the ledger');
   }
   console.log('');
 }
