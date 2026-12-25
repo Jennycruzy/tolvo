@@ -40,6 +40,15 @@ export function ReceiptPage({ id }: { id: string }) {
     }
   };
 
+  const save = () => {
+    const file = URL.createObjectURL(new Blob([JSON.stringify(bill, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = file;
+    link.download = `tolvo-bill-${bill.id}.json`;
+    link.click();
+    URL.revokeObjectURL(file);
+  };
+
   return (
     <div className="desk">
       <Bill bill={bill} config={config} />
@@ -63,6 +72,10 @@ export function ReceiptPage({ id }: { id: string }) {
             ))}
           </ul>
         )}
+        <p>
+          Keep a copy. With the saved file, <code>npm run check-bill</code> from our public code gives the same answers when our service is switched off.
+        </p>
+        <button type="button" className="quiet" onClick={save}>Save this bill</button>
       </aside>
     </div>
   );

@@ -17,7 +17,8 @@
     "build": "npm run build -w @tolvo/web",
     "server": "node apps/server/src/main.ts",
     "start": "npm run build && npm run server",
-    "demo": "node --no-warnings scripts/demo.ts"
+    "demo": "node --no-warnings scripts/demo.ts",
+    "check-bill": "node --no-warnings scripts/check-bill.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
