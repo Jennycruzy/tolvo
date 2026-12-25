@@ -22,9 +22,10 @@ let hungUp: string[];
 let settled: { total: bigint; signature: Uint8Array }[];
 let told: ToBrowser[];
 let chain: Chain;
+let realLines = 1;
 
 const newDesk = () => {
-  const made = new Desk(chain, store, async () => price, { collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines: 1 });
+  const made = new Desk(chain, store, async () => price, { collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines, numberHashKey: 'test' });
   const phone = (real: boolean): PhoneCompany => ({
     real,
     prepare: async () => ({ loginToken: real ? 'token' : null }),
@@ -35,6 +36,7 @@ const newDesk = () => {
 };
 
 beforeEach(async () => {
+  realLines = 1;
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
   hungUp = [];
@@ -222,4 +224,88 @@ test("the phone company's record is kept beside ours and its costs add up", asyn
   assert.deepEqual([row.carrier_seconds, row.carrier_billed, row.carrier_cost], [3, 60, '0.0090']);
   assert.equal(row.seconds, 3, 'our own bill is never changed by theirs');
   desk.record('no such call', { seconds: 9 });
+});
+
+/** Rings a typed number that nobody answers, as a given visitor. */
+async function ringUnanswered(number: string, visitor: string): Promise<void> {
+  const quote = await desk.quote({ deposit: ADDRESS, number }, visitor);
+  desk.begin(quote.id, () => undefined);
+  desk.ended(quote.id, Date.now(), 'no_answer');
+  await flush();
+}
+
+test('one number is not rung twice within two minutes, however it is typed', async () => {
+  await ringUnanswered('+1 303 499 7111', 'ann');
+  await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 (303) 499-7111' }, 'ben'), refused('NUMBER_RESTING'));
+  await desk.quote({ deposit: ADDRESS, number: '+1 613 745 1576' }, 'ben');
+  mock.timers.tick(121_000);
+  await desk.quote({ deposit: ADDRESS, number: '+13034997111' }, 'ben');
+});
+
+test('one number is rung at most four times a day, by everyone together', async () => {
+  for (const visitor of ['ann', 'ben', 'cy', 'dee']) {
+    await ringUnanswered('+1 303 499 7111', visitor);
+    mock.timers.tick(121_000);
+  }
+  await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 303 499 7111' }, 'eve'), refused('NUMBER_LIMIT'));
+  mock.timers.tick(86_400_000);
+  await desk.quote({ deposit: ADDRESS, number: '+1 303 499 7111' }, 'eve');
+});
+
+test('a price that was asked for but never used does not count against a number', async () => {
+  await desk.quote({ deposit: ADDRESS, number: '+1 303 499 7111' }, 'ann');
+  await desk.quote({ deposit: ADDRESS, number: '+1 303 499 7111' }, 'ben');
+});
+
+test('a number that asked never to be called is refused, and only a mark of it is kept', async () => {
+  desk.neverCall('+13034997111');
+  await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 303 499 7111' }, 'ann'), refused('NUMBER_BLOCKED'));
+  await desk.quote({ deposit: ADDRESS, number: '+1 613 745 1576' }, 'ann');
+  const kept = JSON.stringify(store.db.prepare('SELECT * FROM blocked').all());
+  assert.equal(kept.includes('3034997111'), false);
+  assert.equal(desk.markOf('+13034997111'), desk.markOf('+13034997111'));
+  assert.notEqual(desk.markOf('+13034997111'), desk.markOf('+13034997112'));
+});
+
+test('a mark made with another secret is a different mark', () => {
+  const other = new Desk(chain, store, async () => price, { collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines: 1, numberHashKey: 'other' });
+  assert.notEqual(other.markOf('+13034997111'), desk.markOf('+13034997111'));
+});
+
+/** Writes a finished real call straight into the records, as if it had been talked today. */
+function talkedToday(line: string, seconds: number): void {
+  store.addCall({
+    id: `past${Math.random()}`, deposit: ADDRESS, line, country: 'US', real: 1, rate: '1', settled_before: '0', deposited: '0',
+    max_seconds: 180, price_value: '1', price_at: 0, quoted_at: Date.now(), visitor: 'old', state: 'settled',
+    answered_at: Date.now(), ended_at: Date.now(), seconds,
+  });
+}
+
+test('typed numbers stop at their share of the day\'s money, leaving the rest for listed lines', async () => {
+  // 100 cents a day at 0.9 cents a minute; typed numbers may use 60 cents of it, which is 4,000 seconds.
+  talkedToday('typed', 3_900);
+  await desk.quote({ deposit: ADDRESS, number: '+1 303 499 7111' }, 'ann');
+  talkedToday('typed', 100);
+  await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 613 745 1576' }, 'ben'), refused('TEST_LIMIT'));
+  await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'ben');
+});
+
+test('one visitor gets three typed calls a day', async () => {
+  for (const number of ['+1 303 499 7111', '+1 613 745 1576', '+1 202 762 1401']) await ringUnanswered(number, 'ann');
+  await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 808 335 4363' }, 'ann'), refused('TEST_LIMIT'));
+  await desk.quote({ deposit: ADDRESS, number: '+1 808 335 4363' }, 'ben');
+});
+
+test('a database made before number marks existed gains the column when opened', () => {
+  const path = `/tmp/tolvo-old-${process.pid}-${Date.now()}.sqlite`;
+  const old = new Store(path);
+  old.addDeposit({ address: ADDRESS, caller: 'c', token: 't', payer_key: 'k', opened_at: 0 });
+  old.db.exec('ALTER TABLE calls DROP COLUMN number_mark');
+  old.db.close();
+  const opened = new Store(path);
+  const columns = (opened.db.prepare('PRAGMA table_info(calls)').all() as { name: string }[]).map(({ name }) => name);
+  assert.ok(columns.includes('number_mark'));
+  assert.equal(opened.deposit(ADDRESS)?.caller, 'c', 'what was stored before is still there');
+  opened.db.close();
+  new Store(path).db.close();
 });

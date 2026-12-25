@@ -9,6 +9,7 @@ import type { Config } from './config.ts';
 import { centsToXlm, type Desk } from './desk.ts';
 import { NotSponsored, readSponsored } from './fees.ts';
 import { LINES } from './lines.ts';
+import { readNumber } from './numbers.ts';
 import type { TelnyxLine } from './phone/telnyx.ts';
 import type { Prices } from './prices.ts';
 import type { CallRow, Store } from './store.ts';
@@ -205,6 +206,17 @@ export function buildApi({ config, chain, store, desk, prices, telnyx }: Parts):
     const row = store.call(c.req.param('id'));
     if (!row || row.state === 'quoted') return c.json({ error: 'NOT_FOUND', message: 'No such call.' }, 404);
     return c.json(receipt(row, chain));
+  });
+
+  // Anyone can take their own number off our reach. Lines we list ourselves stay callable.
+  app.post('/api/never-call', async (c) => {
+    pace.check(visitor(c), 'never-call', 5);
+    const { number } = await read<{ number?: string }>(c);
+    if (typeof number !== 'string') throw new Refusal('BAD_REQUEST');
+    const { number: full } = readNumber(number);
+    if (LINES.some((line) => line.number === full)) throw new Refusal('BAD_REQUEST');
+    desk.neverCall(full);
+    return c.json({ blocked: true });
   });
 
   app.post('/api/telnyx', async (c) => {

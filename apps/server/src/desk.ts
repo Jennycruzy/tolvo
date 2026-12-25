@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import type { Keypair } from '@stellar/stellar-sdk';
 import { Meter, UNITS_PER_TOKEN, divideUp, perSecond, secondsAffordable, totalAt } from '@tolvo/meter';
 import type { Deposit } from '@tolvo/ledger';
@@ -18,6 +18,11 @@ const SECONDS_BEFORE_DIALLING = 5;
 const SHORTEST_CALL = 60;
 const TYPED_CALL_SECONDS = 90;
 const TYPED_CALLS_PER_DAY = 3;
+/** One number can be rung this often a day, by everyone together, and not twice within the gap. */
+const CALLS_PER_NUMBER_PER_DAY = 4;
+const GAP_PER_NUMBER_MS = 120_000;
+/** Typed numbers may use this share of the day's money. The rest is kept for the public lines. */
+const TYPED_SHARE = 0.6;
 const DAY_MS = 86_400_000;
 /** What a minute costs us, in micro-dollars. Used only for the daily budget. */
 const OUR_COST_PER_MINUTE = 9_000;
@@ -27,6 +32,8 @@ export interface DeskSettings {
   dailyBudgetCents: number;
   realCallsOff: boolean;
   realLines: number;
+  /** Secret that turns a phone number into a mark nobody can turn back. */
+  numberHashKey: string;
 }
 
 export type ToBrowser =
@@ -118,7 +125,9 @@ export class Desk implements PhoneEvents {
     if (ask.line !== undefined && !line) throw new Refusal('BAD_REQUEST');
     const target = line ?? { ...readNumber(ask.number ?? ''), id: 'typed', maxSeconds: TYPED_CALL_SECONDS };
     const real = target.number !== null;
+    const mark = line || !target.number ? null : this.markOf(target.number);
     if (real) this.#allowReal(visitor, target.id);
+    if (mark) this.#allowNumber(mark);
 
     // The last call has to be collected first, or this one would start from the wrong total.
     await this.#settling.get(ask.deposit);
@@ -147,6 +156,7 @@ export class Desk implements PhoneEvents {
       quoted_at: now,
       visitor,
       state: 'quoted' as const,
+      number_mark: mark,
     };
     this.#store.addCall(row);
     if (target.number) {
@@ -253,6 +263,16 @@ export class Desk implements PhoneEvents {
     });
   }
 
+  /** A one-way mark for a phone number. The same number always gives the same mark; the mark gives nothing back. */
+  markOf(number: string): string {
+    return createHmac('sha256', this.#settings.numberHashKey).update(`number:${number}`).digest('hex').slice(0, 32);
+  }
+
+  /** Puts a number on the list we never call. */
+  neverCall(number: string): void {
+    this.#store.block(this.markOf(number), Date.now());
+  }
+
   /** The caller asked to see what happens when we disappear. We stop answering for this deposit, for good. */
   vanish(deposit: string): void {
     this.#store.setServiceGone(deposit);
@@ -301,14 +321,29 @@ export class Desk implements PhoneEvents {
     await Promise.allSettled(this.#settling.values());
   }
 
+  #spentCents(now: number, typedOnly = false): number {
+    return (this.#store.realSecondsSince(now - DAY_MS, typedOnly) * OUR_COST_PER_MINUTE) / 60 / 10_000;
+  }
+
   #allowReal(visitor: string, line: string): void {
     if (this.#settings.realCallsOff) throw new Refusal('REAL_CALLS_OFF');
     if (!this.#phones.real) throw new Refusal('PHONE_COMPANY_DOWN');
     if (this.realCallsLive >= this.#settings.realLines) throw new Refusal('LINES_BUSY');
-    const today = Date.now() - DAY_MS;
-    const spentCents = (this.#store.realSecondsSince(today) * OUR_COST_PER_MINUTE) / 60 / 10_000;
-    if (spentCents >= this.#settings.dailyBudgetCents) throw new Refusal('TEST_LIMIT');
-    if (line === 'typed' && this.#store.realCallsBy(visitor, today) >= TYPED_CALLS_PER_DAY) throw new Refusal('TEST_LIMIT');
+    const now = Date.now();
+    const budget = this.#settings.dailyBudgetCents;
+    if (this.#spentCents(now) >= budget) throw new Refusal('TEST_LIMIT');
+    if (line !== 'typed') return;
+    if (this.#spentCents(now, true) >= budget * TYPED_SHARE) throw new Refusal('TEST_LIMIT');
+    if (this.#store.realCallsBy(visitor, now - DAY_MS) >= TYPED_CALLS_PER_DAY) throw new Refusal('TEST_LIMIT');
+  }
+
+  /** Protects whoever owns the number: no call if they asked for none, and no ringing it again and again. */
+  #allowNumber(mark: string): void {
+    if (this.#store.isBlocked(mark)) throw new Refusal('NUMBER_BLOCKED');
+    const now = Date.now();
+    const { count, last } = this.#store.callsToMark(mark, now - DAY_MS);
+    if (count >= CALLS_PER_NUMBER_PER_DAY) throw new Refusal('NUMBER_LIMIT');
+    if (last !== null && now - last < GAP_PER_NUMBER_MS) throw new Refusal('NUMBER_RESTING');
   }
 
   #callOn(deposit: string): Live | undefined {

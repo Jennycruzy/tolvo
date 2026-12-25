@@ -19,6 +19,7 @@ const desk = new Desk(chain, store, () => prices.xlm(), {
   dailyBudgetCents: config.dailyBudgetCents,
   realCallsOff: config.realCallsOff,
   realLines: 2,
+  numberHashKey: config.numberHashKey,
 });
 const telnyx = config.telnyx ? new TelnyxLine(config.telnyx, desk) : null;
 desk.usePhones({ echo: new EchoLine(desk), real: telnyx });

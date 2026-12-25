@@ -25,7 +25,11 @@ CREATE TABLE IF NOT EXISTS paid_seconds (
   PRIMARY KEY (call, second)
 ) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS test_money (account TEXT PRIMARY KEY, visitor TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 `;
+
+/** Columns added after the first release. Each is added once to a database made before it. */
+const ADDED: [table: string, column: string, type: string][] = [['calls', 'number_mark', 'TEXT']];
 
 export type CallState = 'quoted' | 'ringing' | 'talking' | 'ended' | 'settled' | 'failed';
 
@@ -39,6 +43,8 @@ export interface CallRow {
   seconds: number | null; total: string | null; charge: string | null; signature: string | null;
   settle_hash: string | null; settle_ledger: number | null;
   carrier_seconds: number | null; carrier_billed: number | null; carrier_cost: string | null;
+  /** One-way mark of a typed number, so limits work without keeping the number. */
+  number_mark: string | null;
 }
 
 export interface DepositRow {
@@ -55,6 +61,10 @@ export class Store {
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.db.exec(SCHEMA);
+    for (const [table, column, type] of ADDED) {
+      const have = this.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+      if (!have.some(({ name }) => name === column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
   }
 
   addDeposit(row: Omit<DepositRow, 'service_gone'>): void {
@@ -116,11 +126,27 @@ export class Store {
     this.db.prepare('DELETE FROM paid_seconds WHERE call = ?').run(call);
   }
 
-  realSecondsSince(since: number): number {
+  /** Seconds of real phone time since a moment. A call still going counts as its longest possible length. */
+  realSecondsSince(since: number, typedOnly = false): number {
     const row = this.db
-      .prepare('SELECT coalesce(sum(coalesce(seconds, max_seconds)), 0) AS s FROM calls WHERE real = 1 AND answered_at >= ?')
+      .prepare(`SELECT coalesce(sum(coalesce(seconds, max_seconds)), 0) AS s FROM calls WHERE real = 1 AND answered_at >= ?${typedOnly ? " AND line = 'typed'" : ''}`)
       .get(since) as { s: number };
     return row.s;
+  }
+
+  /** How often, and how recently, one typed number has been rung. */
+  callsToMark(mark: string, since: number): { count: number; last: number | null } {
+    return this.db
+      .prepare("SELECT count(*) AS count, max(quoted_at) AS last FROM calls WHERE number_mark = ? AND quoted_at >= ? AND state <> 'quoted'")
+      .get(mark, since) as { count: number; last: number | null };
+  }
+
+  block(mark: string, at: number): void {
+    this.db.prepare('INSERT OR IGNORE INTO blocked (mark, at) VALUES (?, ?)').run(mark, at);
+  }
+
+  isBlocked(mark: string): boolean {
+    return this.db.prepare('SELECT 1 FROM blocked WHERE mark = ?').get(mark) !== undefined;
   }
 
   realCallsBy(visitor: string, since: number): number {
