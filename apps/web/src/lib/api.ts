@@ -20,6 +20,14 @@ export interface Receipt {
   network: string;
 }
 
+export interface Status {
+  at: number; network: string; ledger: number | null; priceAt: number | null;
+  phoneCompany: 'up' | 'down' | 'none'; credit: string | null; realCalls: boolean;
+  lines: number; linesFree: number; budgetCents: number; budgetLeftCents: number;
+  today: { calls: number; seconds: number; realCalls: number };
+  last: { at: number; real: boolean; seconds: number; code: string | null } | null;
+}
+
 export interface DepositView {
   address: string; caller: string; payerKey: string; balance: string; settled: string; closesAt: number | null;
   serviceGone: boolean; calls: Receipt[];

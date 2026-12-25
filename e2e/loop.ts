@@ -3,7 +3,7 @@
  * with our service switched off.  node e2e/loop.ts https://site [folder for screenshots]
  */
 import assert from 'node:assert/strict';
-import { openSite } from './browser.ts';
+import { SITE, openSite } from './browser.ts';
 
 const shots = process.argv[3];
 const width = Number(process.env.WIDTH ?? 1280);
@@ -60,6 +60,26 @@ try {
 }
 
 try {
+  await page.getByRole('link', { name: 'Status' }).click();
+  await page.getByText('Calls in the last 24 hours').waitFor({ timeout: 20_000 });
+  const lead = await page.locator('.lead').textContent();
+  step(`status page: ${lead}`);
+  assert.equal(await page.locator('.facts div').count() >= 6, true, 'status rows are missing');
+  await shot('7b-status');
+  await fits();
+
+  await page.goto(`${SITE}/app/never-call`);
+  await page.getByLabel('Your phone number, with country code').fill('12345678');
+  await page.getByRole('button', { name: 'Never call this number' }).click();
+  await page.getByText("That doesn't look like a full phone number", { exact: false }).waitFor({ timeout: 15_000 });
+  await page.getByLabel('Your phone number, with country code').fill(`+1 303 555 01${String(Date.now() % 100).padStart(2, '0')}`);
+  await page.getByRole('button', { name: 'Never call this number' }).click();
+  await page.getByText("We won't call that number again", { exact: false }).waitFor({ timeout: 15_000 });
+  step('never-call form refuses nonsense and accepts a number');
+  await shot('7c-never-call');
+  await fits();
+  await page.goto(`${SITE}/app`);
+
   await page.getByRole('link', { name: 'Your money' }).click();
   await page.getByRole('button', { name: 'Make the service vanish' }).click({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });

@@ -97,6 +97,7 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
 .sheet { display: grid; gap: 18px; justify-items: start; max-width: 620px; margin: 0 auto; padding: 72px 20px; }
 .panel { display: grid; gap: 18px; background: var(--key); border: 2px solid var(--ink); border-radius: 18px; padding: 26px; }
 .amount { font-size: clamp(38px, 5vw, 56px); font-weight: 820; font-stretch: 90%; letter-spacing: -0.02em; line-height: 1.05; }
+.lead { font-size: 21px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
 .amount small { font-size: 0.42em; font-weight: 600; letter-spacing: 0; }
 .calls { width: 100%; border-top: 2px solid var(--ink); }
 .calls a { display: grid; grid-template-columns: minmax(0, 1fr) 72px 130px; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; }
@@ -104,7 +105,8 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
 .calls span:nth-child(n + 2) { text-align: right; }
 .facts { width: 100%; border-top: 2px solid var(--ink); }
 .facts div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--ink); }
-.facts dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+.facts dt { flex: 0 0 auto; max-width: 58%; }
+.facts dd { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .done li { padding: 8px 0; border-top: 1px solid var(--ink); }
 .exit { display: grid; gap: 0; width: 100%; border-top: 2px solid var(--ink); }
 .exit li { padding: 16px 0; border-bottom: 1px solid var(--ink); }
