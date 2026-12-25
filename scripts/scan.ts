@@ -7,10 +7,19 @@
  *   npm run scan
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 
-const files = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean)
-  .filter((file) => !/\.(png|jpg|woff2?|ico)$|^package-lock\.json$/.test(file));
+/** The files git tracks. In a copy without git, every file outside the folders that are never committed. */
+function tracked(): string[] {
+  try {
+    return execFileSync('git', ['ls-files'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean);
+  } catch {
+    return (readdirSync('.', { recursive: true, encoding: 'utf8' }) as string[])
+      .filter((file) => !/(^|\/)(node_modules|dist|data|\.git)(\/|$)|(^|\/)\.env(?!\.example)/.test(file) && statSync(file).isFile());
+  }
+}
+
+const files = tracked().filter((file) => !/\.(png|jpg|woff2?|ico)$|^package-lock\.json$/.test(file));
 
 const SECRETS: [name: string, pattern: RegExp][] = [
   ['a Stellar secret key', /\bS[A-Z2-7]{55}\b/],
