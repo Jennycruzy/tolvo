@@ -111,6 +111,7 @@ function Dial() {
   const balance = BigInt(held?.balance ?? '0');
   const lines = config?.lines ?? [];
   const main = lines.find((line) => line.real) ?? lines[0];
+  const others = lines.filter((line) => line !== main);
   const secret = new URLSearchParams(location.search).get('line');
 
   const place = async (ask: { line?: string; number?: string }) => {
@@ -156,7 +157,7 @@ function Dial() {
           </div>
         </div>
       ) : typed.replace(/\D/g, '').length > 3 ? (
-        <button type="button" className="big" disabled={busy} onClick={() => (localStorage.getItem(AGREED) ? void place({ number: typed }) : setAsking(true))}>
+        <button type="button" className="big" disabled={busy || !config?.typedCalls} onClick={() => (localStorage.getItem(AGREED) ? void place({ number: typed }) : setAsking(true))}>
           {busy ? 'Getting the price' : 'Call this number'}
         </button>
       ) : main && (
@@ -164,8 +165,17 @@ function Dial() {
           {busy ? 'Getting the price' : secret ? 'Call the private line' : main.real ? 'Call a public line' : 'Call the echo line'}
         </button>
       )}
+      {!asking && !typed && !secret && others.length > 0 && (
+        <div className="others">
+          {others.map((line) => (
+            <button key={line.id} type="button" className="quiet" disabled={busy} onClick={() => void place({ line: line.id })}>
+              Call the {line.real ? line.name : 'echo line'}
+            </button>
+          ))}
+        </div>
+      )}
       <p className="status" role="status">
-        {problem ?? (typed ? 'US and Canada, $0.02 a minute. Test calls last up to 90 seconds.' : main ? `${main.about} ${perMinute(main.dollarsPerMinute)}.` : '')}
+        {problem ?? (typed ? !config?.typedCalls ? "Numbers you type can't be called right now. Clear the number to call a public line or the echo line." : 'US and Canada, $0.02 a minute. Test calls last up to 90 seconds.' : main ? `${main.about} ${perMinute(main.dollarsPerMinute)}.` : '')}
       </p>
     </Payphone>
   );

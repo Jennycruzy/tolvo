@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Directory as DirectoryData, type ListedLine } from '../lib/api.ts';
-import { go } from '../lib/router.tsx';
+import { Link, go } from '../lib/router.tsx';
+import { useSession } from '../lib/session.tsx';
 import { friendly } from './Phone.tsx';
 
 const GROUPS: [ListedLine['group'], string][] = [
@@ -19,7 +20,7 @@ const dollars = (microDollars: number) => `$${(microDollars / 1e6).toFixed(2)}`;
 const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
 const site = (page: string) => new URL(page).hostname.replace(/^www\./, '');
 
-function Entry({ line }: { line: ListedLine }) {
+function Entry({ line, open }: { line: ListedLine; open: boolean }) {
   const notes = [line.abroad ? 'For callers abroad' : null, line.tollFree ? 'Toll-free inside the US and Canada' : null, line.hours].filter(Boolean);
   return (
     <li className="entry">
@@ -33,14 +34,15 @@ function Entry({ line }: { line: ListedLine }) {
         {notes.length > 0 && <>{notes.map((note) => note!.replace(/\.$/, '')).join('. ')}. </>}
         <a href={line.source} target="_blank" rel="noreferrer">Number on {site(line.source)}</a>
       </p>
-      <button type="button" className="plain" aria-label={`Dial ${line.name}, ${line.lineFor}`} onClick={() => go(`/app?dial=${encodeURIComponent(line.number)}`)}>
+      {open && <button type="button" className="plain" aria-label={`Dial ${line.name}, ${line.lineFor}`} onClick={() => go(`/app?dial=${encodeURIComponent(line.number)}`)}>
         Dial
-      </button>
+      </button>}
     </li>
   );
 }
 
 export function Directory() {
+  const { config } = useSession();
   const [book, setBook] = useState<DirectoryData | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [wanted, setWanted] = useState('');
@@ -69,6 +71,7 @@ export function Directory() {
           {book.lines.length} company and office lines in the US and Canada. Each number was read on the organisation's own page on {day(book.checkedOn)}, and each entry links to that page. We have no connection with any of them.
         </p>
         <p className="lead">{HOLD_MINUTES} minutes on hold costs {dollars(rate * HOLD_MINUTES)}.</p>
+        {config && !config.typedCalls && <p className="note">These lines can't be dialled from here right now. The public time lines on <Link href="/app">the phone</Link> may be open.</p>}
         <label className="field">
           <span>Find a line</span>
           <input type="search" value={wanted} placeholder="Bank, airline, tax, passport" onChange={(event) => setWanted(event.target.value)} />
@@ -84,7 +87,7 @@ export function Directory() {
             return lines.length > 0 && (
               <section key={group} className="book-group" aria-label={title}>
                 <h2>{title}</h2>
-                <ul>{lines.map((line) => <Entry key={line.number} line={line} />)}</ul>
+                <ul>{lines.map((line) => <Entry key={line.number} line={line} open={config?.typedCalls === true} />)}</ul>
               </section>
             );
           })}

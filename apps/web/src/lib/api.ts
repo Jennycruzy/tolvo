@@ -10,6 +10,7 @@ export interface SiteConfig {
   accountCode: string; fingerprintVerifier: string; depositCode: string; refundWait: number;
   currencies: Currency[]; recipient: string; feePayer: string;
   realCalls: boolean;
+  typedCalls: boolean;
   lines: Line[];
 }
 
