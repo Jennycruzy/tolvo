@@ -154,7 +154,13 @@ export class Call {
   }
 }
 
-const NO_MICROPHONE = 'Your browser blocked the microphone, so the call was not made. Allow it for this site and try again.';
+const NOT_HEARD = "Your microphone is off, so you can hear the line but it can't hear you. The call and the payments are the same.";
+
+/** A sound track with nothing on it, for callers without a microphone. */
+function silence(): { stream: MediaStream; close(): void } {
+  const audio = new AudioContext();
+  return { stream: audio.createMediaStreamDestination().stream, close: () => void audio.close() };
+}
 
 async function dialPhone(loginToken: string, dial: string, sound: HTMLAudioElement): Promise<Phone> {
   const { TelnyxRTC } = await import('@telnyx/webrtc');
@@ -166,17 +172,21 @@ async function dialPhone(loginToken: string, dial: string, sound: HTMLAudioEleme
     client.on('telnyx.error', () => { window.clearTimeout(late); fail(new Error("The phone network isn't answering us. You paid nothing.")); });
     void client.connect();
   });
-  await navigator.mediaDevices.getUserMedia({ audio: true }).then(
-    (stream) => stream.getTracks().forEach((track) => track.stop()),
-    () => { throw new Error(NO_MICROPHONE); },
+  const heard = await (navigator.mediaDevices?.getUserMedia({ audio: true }) ?? Promise.reject()).then(
+    (stream) => { stream.getTracks().forEach((track) => track.stop()); return true; },
+    () => false,
   );
-  const call = client.newCall({ destinationNumber: dial, audio: true, video: false, remoteElement: sound });
+  const quiet = heard ? null : silence();
+  const call = client.newCall({
+    destinationNumber: dial, audio: true, video: false, remoteElement: sound, ...(quiet && { localStream: quiet.stream }),
+  });
   return {
+    note: heard ? undefined : NOT_HEARD,
     mute: (on) => (on ? call.muteAudio() : call.unmuteAudio()),
     press: (key) => call.dtmf(key),
     hangUp: () => {
       try { void call.hangup(); } catch { /* already over */ }
-      window.setTimeout(() => void client.disconnect(), 1_000);
+      window.setTimeout(() => { void client.disconnect(); quiet?.close(); }, 1_000);
     },
   };
 }
