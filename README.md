@@ -20,47 +20,52 @@ paid for ran out. Nobody at Tolvo decides that. It is the one rule the whole pro
 |---|---|---|
 | **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Call, press **Stop paying**, hear the line drop, then **Open the bill and check it**. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | 10 seconds | Every transaction in the table below is looked up again in Stellar's public history, and all three bills are re-checked. Our server is never asked. |
+| `npm run verify` | 10 seconds | Every transaction in the table below is looked up again in Stellar's public history, and all four bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
-| `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. |
+| `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
 | `npm test` | 15 seconds | 96 tests of the money rules, the call rules and the bill check. |
 
 ## Check it yourself
 
-Three whole runs are recorded in [`evidence/testnet.json`](evidence/testnet.json): two made by real Chrome visits to the
-live site with a fingerprint account, one paying in dollars and one in XLM, and one made by the headless demo. Every
-line is on Stellar's test network.
+Four whole runs are recorded in [`evidence/testnet.json`](evidence/testnet.json): two made by real Chrome visits to the
+live site with a fingerprint account, and two made by the headless demo. One of each paid in dollars and one in XLM.
+Every line is on Stellar's test network.
 
-| Step | Chrome visit, deposit in dollars (USDC) | Chrome visit, deposit in XLM | Headless demo, XLM |
-|---|---|---|---|
-| Fingerprint account made, our service paid the fee | [`bee1d31b…452d55`](https://stellar.expert/explorer/testnet/tx/bee1d31b9d0e6a7d30b37c1d8caa429f078cee3c772cfe09dc93284d62452d55) | [`2233af63…84ba63`](https://stellar.expert/explorer/testnet/tx/2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63) | |
-| Deposit opened | [`47ed34ef…9ae026`](https://stellar.expert/explorer/testnet/tx/47ed34efcb7b6d3064b93d5eddf029e9aa06d9bb9dcffb249e997fea7c9ae026) | [`cf9df5f9…13fae7`](https://stellar.expert/explorer/testnet/tx/cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7) | [`81a940f9…e5c6db`](https://stellar.expert/explorer/testnet/tx/81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db) |
-| 14 seconds collected, in one transaction | [`5e55ed0c…2c893b`](https://stellar.expert/explorer/testnet/tx/5e55ed0ca6f7bcdfb3905e921bb7dc479c289ff6710bd59e980bcd05572c893b) | [`9f9cd5e2…df694a`](https://stellar.expert/explorer/testnet/tx/9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a) | [`9cbb3e25…03e6d5`](https://stellar.expert/explorer/testnet/tx/9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5) |
-| Caller asked for the rest, with our service switched off | [`3014ed1e…f7045f`](https://stellar.expert/explorer/testnet/tx/3014ed1e1f54624b86e30c49048c2cc9b311f4bd612761a2605933c521f7045f) | [`6e56ae34…d777ae`](https://stellar.expert/explorer/testnet/tx/6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae) | [`9f645870…f0a755`](https://stellar.expert/explorer/testnet/tx/9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755) |
-| The rest returned to the caller | [`5bb2c6ff…ab8cdd`](https://stellar.expert/explorer/testnet/tx/5bb2c6ff694aa9a7a663e2d57f800a89e55d361bace52aa8ecec722f7cab8cdd) | [`633d43ca…5e2cfb`](https://stellar.expert/explorer/testnet/tx/633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb) | [`2fad8f3b…10680a`](https://stellar.expert/explorer/testnet/tx/2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a) |
-| The deposit | [`CCVKAJ27…YFJL7`](https://stellar.expert/explorer/testnet/contract/CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7) | [`CCHC4EWR…PMSWF`](https://stellar.expert/explorer/testnet/contract/CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF) | [`CBDOOUIG…NWYNF`](https://stellar.expert/explorer/testnet/contract/CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF) |
-| The bill | 0.0046676 USDC | 0.0389746 XLM | 0.0390474 XLM |
+| Step | Chrome visit, dollars (USDC) | Chrome visit, XLM | Headless demo, dollars (USDC) | Headless demo, XLM |
+|---|---|---|---|---|
+| Fingerprint account made, our service paid the fee | [`bee1d31b…452d55`](https://stellar.expert/explorer/testnet/tx/bee1d31b9d0e6a7d30b37c1d8caa429f078cee3c772cfe09dc93284d62452d55) | [`2233af63…84ba63`](https://stellar.expert/explorer/testnet/tx/2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63) |  |  |
+| Deposit opened | [`47ed34ef…9ae026`](https://stellar.expert/explorer/testnet/tx/47ed34efcb7b6d3064b93d5eddf029e9aa06d9bb9dcffb249e997fea7c9ae026) | [`cf9df5f9…13fae7`](https://stellar.expert/explorer/testnet/tx/cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7) | [`3660a7ce…c472e4`](https://stellar.expert/explorer/testnet/tx/3660a7ce6ac2f693620e5b0248fae5bfdaeed55a294bff0fbf68a3bd62c472e4) | [`81a940f9…e5c6db`](https://stellar.expert/explorer/testnet/tx/81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db) |
+| 14 seconds collected, in one transaction | [`5e55ed0c…2c893b`](https://stellar.expert/explorer/testnet/tx/5e55ed0ca6f7bcdfb3905e921bb7dc479c289ff6710bd59e980bcd05572c893b) | [`9f9cd5e2…df694a`](https://stellar.expert/explorer/testnet/tx/9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a) | [`bd99718c…ad5f7b`](https://stellar.expert/explorer/testnet/tx/bd99718c5628cca90e48338f962129e6a9bcd464cf0bbc2c2478d47ba8ad5f7b) | [`9cbb3e25…03e6d5`](https://stellar.expert/explorer/testnet/tx/9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5) |
+| Caller asked for the rest, with our service switched off | [`3014ed1e…f7045f`](https://stellar.expert/explorer/testnet/tx/3014ed1e1f54624b86e30c49048c2cc9b311f4bd612761a2605933c521f7045f) | [`6e56ae34…d777ae`](https://stellar.expert/explorer/testnet/tx/6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae) | [`f8edfa91…8e9ea0`](https://stellar.expert/explorer/testnet/tx/f8edfa91d4d5c1ec13f2384fa1949ca51196a3a2adbf2460629a9a938c8e9ea0) | [`9f645870…f0a755`](https://stellar.expert/explorer/testnet/tx/9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755) |
+| The rest returned to the caller | [`5bb2c6ff…ab8cdd`](https://stellar.expert/explorer/testnet/tx/5bb2c6ff694aa9a7a663e2d57f800a89e55d361bace52aa8ecec722f7cab8cdd) | [`633d43ca…5e2cfb`](https://stellar.expert/explorer/testnet/tx/633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb) | [`faea559f…6aba07`](https://stellar.expert/explorer/testnet/tx/faea559f208d99d6afe44e70ceca5410f1d75549ffb5bf9d7dcbd254326aba07) | [`2fad8f3b…10680a`](https://stellar.expert/explorer/testnet/tx/2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a) |
+| The deposit | [`CCVKAJ27…YFJL7`](https://stellar.expert/explorer/testnet/contract/CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7) | [`CCHC4EWR…PMSWF`](https://stellar.expert/explorer/testnet/contract/CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF) | [`CANKTE42…GVXNV`](https://stellar.expert/explorer/testnet/contract/CANKTE42FGTXRG62KJDABKVZIFMOHX726XTBUPMXVOWCUZSDT37GVXNV) | [`CBDOOUIG…NWYNF`](https://stellar.expert/explorer/testnet/contract/CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF) |
+| The bill | 0.0046676 USDC | 0.0389746 XLM | 0.0046676 USDC | 0.0390474 XLM |
 
 Full values, so the verify script can find them:
 
 ```
-bee1d31b9d0e6a7d30b37c1d8caa429f078cee3c772cfe09dc93284d62452d55   fingerprint account made (dollars)
-47ed34efcb7b6d3064b93d5eddf029e9aa06d9bb9dcffb249e997fea7c9ae026   deposit opened (dollars)
-5e55ed0ca6f7bcdfb3905e921bb7dc479c289ff6710bd59e980bcd05572c893b   bill collected (dollars)
-3014ed1e1f54624b86e30c49048c2cc9b311f4bd612761a2605933c521f7045f   asked for the rest (dollars)
-5bb2c6ff694aa9a7a663e2d57f800a89e55d361bace52aa8ecec722f7cab8cdd   rest returned (dollars)
-2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63   fingerprint account made (XLM)
-cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7   deposit opened (XLM)
-9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a   bill collected (XLM)
-6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae   asked for the rest (XLM)
-633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb   rest returned (XLM)
-81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db   deposit opened (demo)
-9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5   bill collected (demo)
-9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755   asked for the rest (demo)
-2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a   rest returned (demo)
-CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7           deposit (dollars)
-CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF           deposit (XLM)
-CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF           deposit (demo)
+bee1d31b9d0e6a7d30b37c1d8caa429f078cee3c772cfe09dc93284d62452d55   fingerprint account made (Chrome, dollars)
+47ed34efcb7b6d3064b93d5eddf029e9aa06d9bb9dcffb249e997fea7c9ae026   deposit opened (Chrome, dollars)
+5e55ed0ca6f7bcdfb3905e921bb7dc479c289ff6710bd59e980bcd05572c893b   bill collected (Chrome, dollars)
+3014ed1e1f54624b86e30c49048c2cc9b311f4bd612761a2605933c521f7045f   asked for the rest (Chrome, dollars)
+5bb2c6ff694aa9a7a663e2d57f800a89e55d361bace52aa8ecec722f7cab8cdd   rest returned (Chrome, dollars)
+2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63   fingerprint account made (Chrome, XLM)
+cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7   deposit opened (Chrome, XLM)
+9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a   bill collected (Chrome, XLM)
+6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae   asked for the rest (Chrome, XLM)
+633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb   rest returned (Chrome, XLM)
+3660a7ce6ac2f693620e5b0248fae5bfdaeed55a294bff0fbf68a3bd62c472e4   deposit opened (demo, dollars)
+bd99718c5628cca90e48338f962129e6a9bcd464cf0bbc2c2478d47ba8ad5f7b   bill collected (demo, dollars)
+f8edfa91d4d5c1ec13f2384fa1949ca51196a3a2adbf2460629a9a938c8e9ea0   asked for the rest (demo, dollars)
+faea559f208d99d6afe44e70ceca5410f1d75549ffb5bf9d7dcbd254326aba07   rest returned (demo, dollars)
+81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db   deposit opened (demo, XLM)
+9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5   bill collected (demo, XLM)
+9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755   asked for the rest (demo, XLM)
+2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a   rest returned (demo, XLM)
+CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7           deposit (Chrome, dollars)
+CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF           deposit (Chrome, XLM)
+CANKTE42FGTXRG62KJDABKVZIFMOHX726XTBUPMXVOWCUZSDT37GVXNV           deposit (demo, dollars)
+CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF           deposit (demo, XLM)
 aec4018844380c755946487a0b8d25b9665d17373f75a2e5731f1e0d8f7a3565   deposit contract code
 c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1   fingerprint account code
 CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA           USDC on the test network
@@ -200,6 +205,7 @@ accounts, buys its own test dollars, and offers the echo line.
 
 ```
 npm run demo                              # the whole loop without a browser
+npm run demo -- --dollars                 # the same, paid in test dollars it buys on the test market
 npm run demo -- https://your.site --record   # against a running site, and keep the run as evidence
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
