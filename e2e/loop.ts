@@ -114,13 +114,19 @@ try {
   await page.waitForTimeout(300);
   const narrowed = await page.locator('.entry').count();
   assert.ok(narrowed > 0 && narrowed < 6, `search for passport left ${narrowed} lines`);
-  await page.locator('.entry button').first().click();
-  const dialled = await page.getByLabel('Phone number with country code').inputValue();
-  assert.match(dialled, /^\+1\d{10}$/);
-  await page.getByRole('button', { name: 'Call this number' }).waitFor({ timeout: 10_000 });
-  step(`directory: ${listed} lines, search narrows to ${narrowed}, Dial puts the number on the phone`);
-  await shot('7e-dialled');
-  await fits();
+  const { typedCalls } = (await (await fetch(`${SITE}/api/config`)).json()) as { typedCalls: boolean };
+  if (typedCalls) {
+    await page.locator('.entry button').first().click();
+    const dialled = await page.getByLabel('Phone number with country code').inputValue();
+    assert.match(dialled, /^\+1\d{10}$/);
+    await page.getByRole('button', { name: 'Call this number' }).waitFor({ timeout: 10_000 });
+    step(`directory: ${listed} lines, search narrows to ${narrowed}, Dial puts the number on the phone`);
+    await shot('7e-dialled');
+    await fits();
+  } else {
+    assert.equal(await page.locator('.entry button').count(), 0, 'no Dial button when typed calls are off');
+    step(`directory: ${listed} lines, search narrows to ${narrowed}, no Dial button because typed calls are off`);
+  }
 
   await page.getByRole('link', { name: 'Money', exact: true }).click();
   await page.getByRole('button', { name: 'Make the service vanish' }).click({ timeout: 30_000 });
