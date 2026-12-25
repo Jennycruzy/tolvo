@@ -21,8 +21,31 @@ export const ECHO: Line = {
   maxSeconds: 180,
 };
 
-/** Public lines anyone may ring from the site. */
-const PUBLIC: Line[] = [];
+/**
+ * Public lines anyone may ring from the site. Both numbers are on NIST's own page, which also says callers
+ * are cut off after two minutes:
+ * https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service
+ */
+const PUBLIC: Line[] = [
+  {
+    id: 'time-colorado',
+    name: 'US time line, Colorado',
+    about: "A real phone line. The US government's clock ticks each second and a voice says the time each minute.",
+    country: 'US',
+    number: '+13034997111',
+    pricePerMinute: 20_000n,
+    maxSeconds: 120,
+  },
+  {
+    id: 'time-hawaii',
+    name: 'US time line, Hawaii',
+    about: 'A real phone line. The same clock, read out from Hawaii.',
+    country: 'US',
+    number: '+18083354363',
+    pricePerMinute: 20_000n,
+    maxSeconds: 120,
+  },
+];
 
 /** `EXTRA_LINES` adds private lines on one server, as id=number pairs separated by commas. */
 function extra(): Line[] {
