@@ -119,6 +119,8 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars }
       feePayer: config.feeKey.publicKey(),
       realCalls,
       typedCalls: realCalls && !config.typedCallsOff,
+      /** Null when there is no hourly limit. */
+      realCallsLeft: desk.status().hourLeft,
       lines: LINES.filter((line) => !line.hidden && (realCalls || line.number === null)).map((line) => ({
         id: line.id, name: line.name, about: line.about, country: line.country, real: line.number !== null,
         dollarsPerMinute: line.pricePerMinute.toString(), maxSeconds: line.maxSeconds,

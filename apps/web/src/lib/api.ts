@@ -11,6 +11,8 @@ export interface SiteConfig {
   currencies: Currency[]; recipient: string; feePayer: string;
   realCalls: boolean;
   typedCalls: boolean;
+  /** Real calls left this hour for everyone together, or null when there is no such limit. */
+  realCallsLeft: number | null;
   lines: Line[];
 }
 

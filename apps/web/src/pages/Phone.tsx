@@ -85,6 +85,11 @@ function FirstVisit() {
         <h1>Start your phone</h1>
         <p>Your fingerprint, face or device PIN makes your account. We pay the network fees, so there is nothing to set up.</p>
         <p>This is Stellar's test network. The deposit is free test money, in dollars (Circle's test USDC) or in XLM, and the call price is worked out as if it were real.</p>
+        {config?.realCalls && config.realCallsLeft !== null && (
+          <p>{config.realCallsLeft === 0
+            ? "This hour's real calls are used up, so try the echo line now. It is simulated, and the payments for it are the same."
+            : `Real calls left this hour, for everyone: ${config.realCallsLeft}. The echo line has no such limit.`}</p>
+        )}
         <p>The key that pays for each second stays in this browser. If you clear your browser data, that deposit can't pay for more calls, but your fingerprint can still take the money back.</p>
         {!address && config && (
           <button type="button" className="quiet" onClick={() => void signIn().catch((error: unknown) => setProblem(friendly(error)))}>
@@ -110,7 +115,8 @@ function Dial() {
   const [problem, setProblem] = useState<string | null>(null);
   const balance = BigInt(held?.balance ?? '0');
   const lines = config?.lines ?? [];
-  const main = lines.find((line) => line.real) ?? lines[0];
+  // With this hour's real calls used up, the echo line is the one that will answer.
+  const main = lines.find((line) => line.real && config?.realCallsLeft !== 0) ?? lines[0];
   const others = lines.filter((line) => line !== main);
   const secret = new URLSearchParams(location.search).get('line');
 

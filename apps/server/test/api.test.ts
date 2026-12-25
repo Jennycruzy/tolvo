@@ -59,6 +59,7 @@ test('the site says which network, contracts and services it relies on', async (
   assert.equal(site.recipient, config.collectKey.publicKey());
   assert.deepEqual(site.lines.map((line: { id: string; real: boolean }) => [line.id, line.real]), [['echo', false], ['time-colorado', true], ['time-hawaii', true]]);
   assert.equal(site.typedCalls, true);
+  assert.equal(site.realCallsLeft, null, 'no hourly limit was set');
   assert.equal(JSON.stringify(site).includes('4997111'), false, 'the site never needs the number itself');
   assert.equal(JSON.stringify(site).includes(config.collectKey.secret()), false);
 });
