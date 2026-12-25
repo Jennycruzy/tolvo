@@ -18,7 +18,8 @@
     "server": "node apps/server/src/main.ts",
     "start": "npm run build && npm run server",
     "demo": "node --no-warnings scripts/demo.ts",
-    "check-bill": "node --no-warnings scripts/check-bill.ts"
+    "check-bill": "node --no-warnings scripts/check-bill.ts",
+    "verify": "node --no-warnings scripts/verify.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

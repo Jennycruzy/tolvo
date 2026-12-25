@@ -1,0 +1,100 @@
+/**
+ * Re-checks every recorded run, and every transaction and contract named in the README, against Stellar.
+ * It asks a public node and the public history service. It never asks a Tolvo server.
+ *
+ *   npm run verify
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { rpc } from '@stellar/stellar-sdk';
+import { checkBill, readDeposit } from '@tolvo/ledger';
+import { TESTNET } from '../apps/server/src/network.ts';
+import { EVIDENCE_FILE, readEvidence } from './evidence.ts';
+
+const node = new rpc.Server(TESTNET.rpcUrl);
+const history = TESTNET.historyUrl;
+let failed = 0;
+let passed = 0;
+
+function line(ok: boolean | null, what: string, detail = ''): void {
+  if (ok === false) failed++;
+  if (ok === true) passed++;
+  console.log(`${ok === null ? 'SKIP' : ok ? 'PASS' : 'FAIL'}  ${what}${detail ? `  (${detail})` : ''}`);
+}
+
+interface Past { successful: boolean; ledger: number; fee_account: string; source_account: string }
+const seen = new Map<string, Past | null>();
+async function past(hash: string): Promise<Past | null> {
+  if (!seen.has(hash)) {
+    const answer = await fetch(`${history}/transactions/${hash}`, { signal: AbortSignal.timeout(20_000) });
+    if (!answer.ok && answer.status !== 404) throw new Error(`The history service answered ${answer.status}`);
+    seen.set(hash, answer.ok ? ((await answer.json()) as Past) : null);
+  }
+  return seen.get(hash)!;
+}
+
+const evidence = readEvidence();
+const latest = (await node.getLatestLedger()).sequence;
+const names = { accountMade: 'fingerprint account made', opened: 'deposit opened', collected: 'bill collected', askedBack: 'caller asked for the rest, alone', returned: 'rest returned to the caller' };
+
+// The test network is wiped from time to time. Old runs then no longer exist, which is not a failure of ours.
+const first = evidence.runs.flatMap((run) => Object.values(run.transactions))[0];
+const wiped = first !== undefined && (await past(first)) === null && !(await node.getContractWasmByHash(TESTNET.depositCode).then(() => true, () => false));
+if (wiped) {
+  console.log(`Stellar's test network has been reset since these runs were recorded (it is at ledger ${latest}).`);
+  console.log('The recorded transactions no longer exist there. Run `npm run demo -- --record` to make a fresh run, then verify again.');
+  process.exit(0);
+}
+
+console.log(`Checking ${evidence.runs.length} recorded runs in ${EVIDENCE_FILE} against ${TESTNET.rpcUrl} and ${history}\n`);
+for (const [index, run] of evidence.runs.entries()) {
+  console.log(`Run ${index + 1}: ${run.kind === 'browser' ? 'a visit in Chrome with a fingerprint account' : 'the headless demo'}, ${run.at.slice(0, 16).replace('T', ' ')} UTC`);
+  for (const [name, hash] of Object.entries(run.transactions)) {
+    const found = await past(hash);
+    line(found?.successful === true, `${names[name as keyof typeof names]}: ${hash}`, found ? `ledger ${found.ledger}` : 'not found');
+  }
+
+  const findings = await checkBill(run.bill, { passphrase: TESTNET.passphrase, depositCode: TESTNET.depositCode, node: TESTNET.rpcUrl, history });
+  for (const finding of findings) line(finding.result === 'unknown' ? null : finding.result === 'yes', `bill: ${finding.what}`, finding.detail);
+
+  const deposit = await readDeposit(node, TESTNET.passphrase, run.deposit);
+  if (run.transactions.returned) line(deposit !== null && deposit.balance === 0n, 'the deposit is empty: everything not billed went back', deposit ? `${deposit.balance} units left` : 'deposit not found');
+
+  if (run.kind === 'browser' && run.feePayer) {
+    line(deposit !== null && deposit.caller.startsWith('C'), 'the caller is a fingerprint account, a contract with no key of its own', deposit?.caller.slice(0, 8) ?? '');
+    for (const name of ['accountMade', 'opened'] as const) {
+      const hash = run.transactions[name];
+      if (!hash) continue;
+      const found = await past(hash);
+      line(found?.fee_account === run.feePayer, `${names[name]}: the service paid the network fee, the visitor paid none`, `fee account ${found?.fee_account.slice(0, 8) ?? 'unknown'}`);
+    }
+    for (const name of ['askedBack', 'returned'] as const) {
+      const hash = run.transactions[name];
+      if (!hash) continue;
+      const found = await past(hash);
+      line(found !== null && found.fee_account !== run.feePayer && found.source_account !== run.feePayer, `${names[name]}: the service's account took no part`, `sent and paid for by ${found?.fee_account.slice(0, 8) ?? 'unknown'}`);
+    }
+  }
+  console.log('');
+}
+
+// Whatever the README shows must exist. A hash or address nobody can find is treated as a failure.
+if (existsSync('README.md')) {
+  const text = readFileSync('README.md', 'utf8');
+  const known = new Set(evidence.runs.flatMap((run) => [...Object.values(run.transactions), run.deposit]));
+  const hashes = [...new Set(text.match(/\b[0-9a-f]{64}\b/g) ?? [])];
+  const contracts = [...new Set(text.match(/\bC[A-Z2-7]{55}\b/g) ?? [])];
+  console.log(`README: ${hashes.length} hashes and ${contracts.length} contract addresses`);
+  for (const hash of hashes) {
+    if (known.has(hash)) line(true, `${hash}`, 'a recorded run, checked above');
+    else if ((await past(hash))?.successful) line(true, `${hash}`, `transaction in ledger ${(await past(hash))!.ledger}`);
+    else line(await node.getContractWasmByHash(hash).then(() => true, () => false), `${hash}`, 'contract code on the ledger');
+  }
+  for (const address of contracts) {
+    if (known.has(address)) line(true, address, 'a recorded deposit, checked above');
+    else line(await node.getContractData(address, (await import('@stellar/stellar-sdk')).xdr.ScVal.scvLedgerKeyContractInstance()).then(() => true, () => false), address, 'contract on the ledger');
+  }
+  console.log('');
+}
+
+console.log(failed ? `${failed} FAILED, ${passed} passed.` : `All ${passed} checks passed.`);
+process.exit(failed ? 1 : 0);

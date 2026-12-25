@@ -1,0 +1,87 @@
+{
+  "network": "testnet",
+  "runs": [
+    {
+      "kind": "demo",
+      "at": "2026-12-25T03:43:30.239Z",
+      "site": "https://tolvo.38.49.219.205.sslip.io",
+      "deposit": "CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF",
+      "bill": {
+        "id": "b7543c74467596e3ce666ba0",
+        "line": "echo",
+        "country": "None",
+        "real": false,
+        "state": "settled",
+        "code": "PAYMENT_STOPPED",
+        "deposit": "CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF",
+        "startedAt": 1798170122042,
+        "endedAt": 1798170135746,
+        "seconds": 14,
+        "ratePerSecond": "27891",
+        "settledBefore": "0",
+        "total": "390474",
+        "charge": "390474",
+        "signature": "6e6d09d6c690acf2b43172d0d2126df05d17bed4d4479fd01a58d47fc68487d930c483c53d3facfe926b8ca423eb9b8e3801e7e179ccbdb63cceb8de22b12b01",
+        "settleHash": "9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5",
+        "price": {
+          "value": "11951678751366",
+          "at": 1798170000
+        },
+        "carrier": null,
+        "network": "testnet"
+      },
+      "transactions": {
+        "opened": "81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db",
+        "collected": "9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5",
+        "askedBack": "9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755",
+        "returned": "2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a"
+      },
+      "measured": {
+        "dropAfterStopSeconds": 3.7,
+        "refundWaitSeconds": 65
+      }
+    },
+    {
+      "kind": "browser",
+      "at": "2026-12-25T03:48:20.753Z",
+      "site": "https://tolvo.38.49.219.205.sslip.io",
+      "deposit": "CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF",
+      "bill": {
+        "id": "250aa2bb12d65f9d0e45253d",
+        "line": "echo",
+        "country": "None",
+        "real": false,
+        "state": "settled",
+        "code": "PAYMENT_STOPPED",
+        "deposit": "CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF",
+        "startedAt": 1798170399322,
+        "endedAt": 1798170413024,
+        "seconds": 14,
+        "ratePerSecond": "27839",
+        "settledBefore": "0",
+        "total": "389746",
+        "charge": "389746",
+        "signature": "55ba35590a6692e4fbcecbc8a4d86c4bd1aa515a9fbbf13116153a654a10efba8215a9f641381c52485187bcd9b9274e10b4519e835fa8477ea2c4b2e79eb50e",
+        "settleHash": "9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a",
+        "price": {
+          "value": "11973766017962",
+          "at": 1798170300
+        },
+        "carrier": null,
+        "network": "testnet"
+      },
+      "feePayer": "GAWCCFR5SD26EWASNNXF7W4HGQOGGWEX63HOF2GXXLSHXZHYE7JNXTDW",
+      "transactions": {
+        "accountMade": "2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63",
+        "opened": "cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7",
+        "collected": "9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a",
+        "askedBack": "6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae",
+        "returned": "633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb"
+      },
+      "measured": {
+        "dropAfterStopSeconds": 4.5,
+        "refundWaitSeconds": 75
+      }
+    }
+  ]
+}
