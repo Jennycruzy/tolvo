@@ -33,7 +33,9 @@ setInterval(() => void desk.settleWaiting(), 30_000).unref();
 
 const app = buildApi({ config, chain, store, desk, prices, telnyx });
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (at) => {
-  console.log(`Tolvo is on http://${config.host}:${at.port} (${config.network.name}, phone company: ${telnyx ? 'Telnyx' : 'none, echo line only'})`);
+  // Fingerprint accounts are tied to a site's name. An address made of numbers is not a name, so print localhost.
+  const name = config.host === '127.0.0.1' ? 'localhost' : config.host;
+  console.log(`Tolvo is on http://${name}:${at.port} (${config.network.name}, phone company: ${telnyx ? 'Telnyx' : 'none, echo line only'})`);
 }) as Server;
 
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 });
