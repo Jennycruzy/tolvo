@@ -1,5 +1,6 @@
 import { Keypair, Operation, TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
 import { IndexedDBStorage, SmartAccountKit } from 'smart-account-kit';
+import { patiently } from '@tolvo/ledger';
 import type { SiteConfig } from './api.ts';
 
 /** An account opened with a fingerprint, face or device PIN. It holds the money; we never can. */
@@ -63,27 +64,32 @@ export class CallerAccount {
     const funded = await fetch(`https://friendbot.stellar.org/?addr=${payer.publicKey()}`);
     if (!funded.ok) throw new Error('The test network did not give us an account to pay the fee. Try again in a minute.');
     const { func, auth } = await this.#sign(operation, payer.publicKey());
-    const source = await this.#rpc.getAccount(payer.publicKey());
+    const source = await patiently(() => this.#rpc.getAccount(payer.publicKey()));
     const draft = new TransactionBuilder(source, { fee: '1000000', networkPassphrase: this.#config.passphrase })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
       .setTimeout(60)
       .build();
-    const ready = await this.#rpc.prepareTransaction(draft);
+    const ready = await patiently(() => this.#rpc.prepareTransaction(draft));
     ready.sign(payer);
-    const sent = await this.#rpc.sendTransaction(ready);
+    // Stellar takes one signed transaction once, however often it is sent.
+    const sent = await patiently(async () => {
+      const answer = await this.#rpc.sendTransaction(ready);
+      if (answer.status === 'TRY_AGAIN_LATER') throw new Error('The network is busy. Try again in a minute.');
+      return answer;
+    });
     if (sent.status === 'ERROR') throw new Error('The network refused that request.');
-    const result = await this.#rpc.pollTransaction(sent.hash, { attempts: 40 });
+    const result = await patiently(() => this.#rpc.pollTransaction(sent.hash, { attempts: 40 }));
     if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error('The network refused that request.');
     return { hash: sent.hash };
   }
 
   async #sign(operation: xdr.Operation, sender = this.#config.feePayer): Promise<{ func: xdr.HostFunction; auth: xdr.SorobanAuthorizationEntry[] }> {
-    const source = await this.#rpc.getAccount(sender);
+    const source = await patiently(() => this.#rpc.getAccount(sender));
     const draft = new TransactionBuilder(source, { fee: '10000', networkPassphrase: this.#config.passphrase })
       .addOperation(operation)
       .setTimeout(60)
       .build();
-    const trial = await this.#rpc.simulateTransaction(draft);
+    const trial = await patiently(() => this.#rpc.simulateTransaction(draft));
     if (rpc.Api.isSimulationError(trial)) throw new Error(plainReason(trial.error));
     const auth: xdr.SorobanAuthorizationEntry[] = [];
     for (const entry of trial.result?.auth ?? []) {

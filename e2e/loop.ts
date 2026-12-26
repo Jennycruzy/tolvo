@@ -1,10 +1,13 @@
 /**
  * The whole visit in real Chrome: account, deposit, call, stop paying, check the bill, take the money back
  * with our service switched off.  node e2e/loop.ts https://site [folder for screenshots]
- * REAL=1 rings a real phone line instead of the echo line.
+ * REAL=1 rings a real phone line instead of the echo line; LINE=id picks a private line set in EXTRA_LINES.
+ * FLAKY=1 makes the public Stellar node refuse the first request of each kind while the money is taken back.
+ * TALK=20 talks for that many seconds. SOUND=file.webm keeps what the caller hears.
  */
 import assert from 'node:assert/strict';
-import { MICROPHONE, SITE, openSite } from './browser.ts';
+import { writeFileSync } from 'node:fs';
+import { MICROPHONE, SITE, keepSound, openSite } from './browser.ts';
 import { record, type Run } from '../scripts/evidence.ts';
 
 const shots = process.argv[3];
@@ -27,7 +30,8 @@ try {
   await page.waitForTimeout(1500);
   await shot('1-landing');
   await fits();
-  await page.getByRole('link', { name: 'Make a call' }).first().click();
+  if (process.env.LINE) await page.goto(`${SITE}/app?line=${process.env.LINE}`);
+  else await page.getByRole('link', { name: 'Make a call' }).first().click();
   await page.getByRole('button', { name: 'Start with $2' }).waitFor();
   await page.waitForTimeout(500);
   // Dollars are offered first where the service holds test dollars. CURRENCY=XLM picks the other one.
@@ -37,7 +41,7 @@ try {
   await shot('2-start');
   await fits();
   await page.getByRole('button', { name: 'Start with $2' }).click();
-  const ring = page.getByRole('button', { name: process.env.REAL ? 'Call the US time line' : 'Call the echo line', exact: true });
+  const ring = page.getByRole('button', { name: process.env.LINE ? 'Call the private line' : process.env.REAL ? 'Call the US time line' : 'Call the echo line', exact: true });
   await ring.waitFor({ timeout: 90_000 });
   await page.waitForTimeout(2500);
   step(`account made and $2 deposit opened in ${paidIn}`);
@@ -54,7 +58,12 @@ try {
   const note = await page.locator('.note').count();
   assert.equal(note, MICROPHONE ? 0 : 1, 'the microphone note is shown only when the microphone is off');
   if (!MICROPHONE) step('no microphone: the line still sounds, and the page says why there is no voice');
-  await page.waitForTimeout(9_000);
+  const talk = Number(process.env.TALK ?? 9) * 1000;
+  if (process.env.SOUND) {
+    const sound = await keepSound(page, talk);
+    writeFileSync(process.env.SOUND, sound);
+    step(`kept ${sound.length} bytes of what the caller heard`);
+  } else await page.waitForTimeout(talk);
   await shot('4-talking');
   await fits();
   await page.getByRole('button', { name: 'Stop paying' }).click();
@@ -132,6 +141,16 @@ try {
 
   await page.getByRole('link', { name: 'Money', exact: true }).click();
   await page.getByRole('button', { name: 'Make the service vanish' }).click({ timeout: 30_000 });
+  const refused = new Set<string>();
+  if (process.env.FLAKY) {
+    const { rpcUrl } = (await (await fetch(`${SITE}/api/config`)).json()) as { rpcUrl: string };
+    await page.route((url) => url.origin === new URL(rpcUrl).origin, async (route) => {
+      const asked = route.request().postDataJSON() as { id: number; method: string } | null;
+      if (!asked || refused.has(asked.method)) return route.continue();
+      refused.add(asked.method);
+      await route.fulfill({ json: { jsonrpc: '2.0', id: asked.id, error: { code: -32603, message: 'refused by the test' } }, headers: { 'access-control-allow-origin': '*' } });
+    });
+  }
   await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });
   await page.getByText(/Ready in about/).waitFor({ timeout: 60_000 });
   const asked = Date.now();
@@ -141,6 +160,7 @@ try {
   await page.getByRole('button', { name: 'Take my money' }).click({ timeout: 180_000 });
   await page.getByText('This deposit is empty.', { exact: false }).waitFor({ timeout: 60_000 });
   step('the rest is back with the caller');
+  if (process.env.FLAKY) step(`the node had refused once: ${[...refused].join(', ')}`);
   proof.transactions.returned = await hashIn('The rest is in your account');
   proof.measured.refundWaitSeconds = Math.round((Date.now() - asked) / 1000);
   if (process.env.RECORD && proof.bill) {

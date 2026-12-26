@@ -28,3 +28,20 @@ export async function openSite(path = '/', width = 1280): Promise<{ page: Page; 
   await page.goto(SITE + path);
   return { page, done: () => browser.close() };
 }
+
+/** Records what the page's phone is playing for this long, as WebM sound. */
+export async function keepSound(page: Page, ms: number): Promise<Buffer> {
+  const text = await page.evaluate(async (length) => {
+    const recorder = new MediaRecorder(new MediaStream((document.querySelector('audio')!.srcObject as MediaStream).getAudioTracks()));
+    const parts: Blob[] = [];
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    recorder.start();
+    await new Promise((next) => setTimeout(next, length));
+    await new Promise((stopped) => { recorder.onstop = stopped; recorder.stop(); });
+    const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+    let all = '';
+    for (const byte of bytes) all += String.fromCharCode(byte);
+    return btoa(all);
+  }, ms);
+  return Buffer.from(text, 'base64');
+}
