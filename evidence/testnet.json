@@ -257,6 +257,52 @@
       "measured": {
         "dropAfterStopSeconds": 4.1
       }
+    },
+    {
+      "kind": "browser",
+      "at": "2026-12-26T19:48:36.671Z",
+      "site": "https://tolvo.38.49.219.205.sslip.io",
+      "deposit": "CDPSZNXSRZZR3WHC7W3YOPP522SDHSJ2RWPL7456MPUJEKMWNXUUVDUI",
+      "bill": {
+        "id": "dd7f8aaf3969f8d09af954d9",
+        "line": "echo",
+        "country": "None",
+        "real": false,
+        "state": "settled",
+        "code": "PAYMENT_STOPPED",
+        "currency": "USDC",
+        "deposit": "CDPSZNXSRZZR3WHC7W3YOPP522SDHSJ2RWPL7456MPUJEKMWNXUUVDUI",
+        "startedAt": 1798314415833,
+        "endedAt": 1798314429537,
+        "seconds": 14,
+        "ratePerSecond": "3334",
+        "settledBefore": "0",
+        "total": "46676",
+        "charge": "46676",
+        "signature": "89b5969844b3e030bf0dd0e17886e75b648326dda4b67c49c729205d3217c86dbbe7acb5ab86af12da3f55f29f3f6b29fd4740e12dd97493dfc52ef3f9e01e0c",
+        "settleHash": "ba787c0b45024ca5ca6108acce3ff3a957fd84182a197928c6fe983896b513e5",
+        "price": {
+          "value": "100000000000000",
+          "at": 1798314414
+        },
+        "carrier": null,
+        "network": "testnet"
+      },
+      "feePayer": "GAWCCFR5SD26EWASNNXF7W4HGQOGGWEX63HOF2GXXLSHXZHYE7JNXTDW",
+      "transactions": {
+        "paidElsewhere": "0x0dac9603908163e00979a61b3487bdd045ffa2d4cdc23ac74eeff479629bb9c4",
+        "arrived": "de4cc6a12c9bd84b89c46911c4d9140952b9d5d85a1d54f4752d25e04f785fd7",
+        "accountMade": "e489368d427fa5a3fe146d99cc85c6de82aa37970ce67a34a6d4b3be5d5e521c",
+        "opened": "40c5317a61ea6cd1f2f90d5354a16e309840d4ed5baa5a0c43bf979d36021128",
+        "collected": "ba787c0b45024ca5ca6108acce3ff3a957fd84182a197928c6fe983896b513e5",
+        "askedBack": "68c626b06000a946daecd021bb24d284d642e2d91e0b6c02f9eadfce28a7f974",
+        "returned": "3328456cf778bbfd620ebdc7241343f5b0e5b1ad30d45d6537fc074857494bea"
+      },
+      "measured": {
+        "arrivalSeconds": 12,
+        "dropAfterStopSeconds": 4.6,
+        "refundWaitSeconds": 70
+      }
     }
   ]
 }

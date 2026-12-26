@@ -18,12 +18,13 @@ paid for ran out. Nobody at Tolvo decides that. It is the one rule the whole pro
 
 | Path | Time | What you will see |
 |---|---|---|
-| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Press **Call the US time line** and a real phone rings in Colorado: the US government's clock, ticking. Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
+| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside Wells Fargo, JetBlue or Air Canada and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
+| **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all six bills are re-checked. Our server is never asked. |
+| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all seven bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | 15 seconds | 108 tests of the money rules, the call rules and the bill check. |
+| `npm test` | 15 seconds | 117 tests of the money rules, the call rules and the bill check. |
 
 ## Check it yourself
 
@@ -53,6 +54,15 @@ the caller paid 0.008335 USDC. We have no connection with Wells Fargo.
 This visit ends at the bill: a public Stellar node refused a request when the refund was asked for, and the page gave up.
 It now asks again, and `FLAKY=1 node e2e/loop.ts` runs a whole visit in which the node
 refuses the first request of each kind while the money is taken back.
+
+### Paid from another chain
+
+This caller had no money on Stellar. They paid 2 USDC on Arc, and 12 seconds later it was in their account on Stellar, paying
+for a call by the second. They needed no XLM and paid no transfer fee. This run rang the echo line.
+
+| Paid on Arc | Arrived on Stellar | Deposit opened | Call collected | Asked for the rest | Rest returned |
+|---|---|---|---|---|---|
+| [`0x0dac9603…9bb9c4`](https://explorer.testnet.arc.io/tx/0x0dac9603908163e00979a61b3487bdd045ffa2d4cdc23ac74eeff479629bb9c4) | [`de4cc6a1…785fd7`](https://stellar.expert/explorer/testnet/tx/de4cc6a12c9bd84b89c46911c4d9140952b9d5d85a1d54f4752d25e04f785fd7) | [`40c5317a…021128`](https://stellar.expert/explorer/testnet/tx/40c5317a61ea6cd1f2f90d5354a16e309840d4ed5baa5a0c43bf979d36021128) | [`ba787c0b…b513e5`](https://stellar.expert/explorer/testnet/tx/ba787c0b45024ca5ca6108acce3ff3a957fd84182a197928c6fe983896b513e5) | [`68c626b0…a7f974`](https://stellar.expert/explorer/testnet/tx/68c626b06000a946daecd021bb24d284d642e2d91e0b6c02f9eadfce28a7f974) | [`3328456c…494bea`](https://stellar.expert/explorer/testnet/tx/3328456cf778bbfd620ebdc7241343f5b0e5b1ad30d45d6537fc074857494bea) |
 
 ### The whole loop, in dollars and in XLM
 
@@ -153,6 +163,16 @@ your browser signed, the bill can be checked without us, and what is left comes 
 
 Ringing is free. The clock starts when the far phone answers. A call nobody answers costs nothing.
 
+## Built on what Stellar shipped in 2026
+
+- **Payment channels, for a person.** The [one-way channel contract](https://github.com/stellar-experimental/one-way-channel) is what
+  Stellar's kit for machine payments (MPP) uses, so that software can pay software in tiny steps. Tolvo uses it for a person: a live phone
+  line stays up only while they keep paying, and they hold the stop button. Tolvo does not speak the MPP protocol itself.
+- **Dollars from another chain, through Circle CCTP.** A caller who holds USDC elsewhere does not have to get Stellar money first.
+  The dollars are burned on Arc and minted on Stellar into the caller's own account. We hand Circle's signed message to
+  Stellar and pay that fee, but the account is named inside the payment and we cannot change it.
+- **Smart accounts.** Smart Account Kit and OpenZeppelin's v0.8 account code turn a fingerprint into an account.
+
 ## What Stellar does here
 
 | Part | Where | Without it |
@@ -169,7 +189,7 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 ### What is ours and what is not
 
 Used unchanged: the one-way channel contract, OpenZeppelin's account code with Smart Account Kit, Reflector's price
-feed, Circle's test USDC and Telnyx's phone network. We wrote no contract of our own.
+feed, Circle's test USDC and its transfer contracts (CCTP), and Telnyx's phone network. We wrote no contract of our own.
 
 Built here: the meter that ties a live phone line to signed seconds and drops it when they run out, the gate that
 leaves a call unconnected until it is paid for, exact-second billing, the bill check that runs in the caller's
@@ -187,8 +207,9 @@ browser, the service that pays only the fees it should, the refund that needs no
 | Someone uses the browser phone without paying | Every browser call is held by the phone company until our server, having seen payment, connects it. | `hangs up a browser call that nobody paid for` |
 | Our fee account is drained | Fees are paid only for making an account, opening a deposit set up our way, and the caller's own three requests on it. | `refuses any deposit setting we did not choose` |
 | Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
-| Our service disappears | You ask the contract for the rest and take it after the wait. Five of the six recorded runs end this way (the sixth stops at the bill), and in the three Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
-| The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them; the hourly and daily caps on all real calls do. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
+| Our service disappears | You ask the contract for the rest and take it after the wait. Six of the seven recorded runs end this way (the other stops at the bill), and in the four Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
+| The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
+| Dollars paid on another chain get lost on the way | The browser keeps the payment until it is used, and the server keeps trying to deliver it after the visitor has gone. A failed step or a reload uses the same payment again. A payment not addressed through Circle's forwarder to a Stellar account is never delivered by us. | `a payment is delivered once, however many times the browser asks` · `FLAKY=1 node e2e/wallet.ts` |
 | Your dialled numbers leak | They are never stored. Limits use a keyed one-way mark. No number appears on a bill, in a log or in this repository. | `real lines are limited, and the dialled number is stored nowhere` |
 
 What you do trust us with: we hold signatures for up to five seconds past the end of your call, worth under a fifth of
@@ -219,7 +240,7 @@ npm start
 ```
 
 Open `http://localhost:8890`. With no settings at all it runs on Stellar's test network, makes and funds its own
-accounts, buys its own test dollars, and offers the echo line.
+accounts, buys its own test dollars, moves some to Arc for the other-chain button (ready after about a minute), and offers the echo line.
 
 ```
 npm run demo                              # the whole loop without a browser
@@ -228,8 +249,10 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 108 tests
+npm test                                  # 117 tests
 node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
+CURRENCY=ARC node e2e/loop.ts http://localhost:8890   # the same, paid with dollars held on Arc
+node e2e/wallet.ts http://localhost:8890  # paid from a visitor's own wallet on Arc
 node e2e/money.ts http://localhost:8890   # add to a deposit, send it all back, start again in the other currency
 ```
 
@@ -243,12 +266,13 @@ hourly cap on calls, set `REAL_CALLS_PER_HOUR` and visitors are told before they
 |---|---|
 | Accounts, deposits, signed totals, collection, refunds | Real, on Stellar's test network. Every one has a transaction you can look up. |
 | The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
-| The phone network | Real. Calls go through Telnyx to two public lines anyone may ring on the live site: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
+| The phone network | Real. Calls go through Telnyx. The live site rings three company lines from the directory, Wells Fargo, JetBlue and Air Canada, each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
+| Dollars paid on Arc | Real test USDC, moved by Circle's own contracts on both test networks. The test wallet is a throwaway key made in your browser, and we give it the test dollars. |
 | The phone company's record on a bill | Our copy of what the phone company told us. It is not signed by them, and the bill says so. |
 
 Limits: outgoing calls only, to the US and Canada. No text messages, no incoming calls, no number of your own, no
-emergency calls. Real calls cost real money while the deposits are test money, so the live site rings the two time lines and
-the echo line. Calling a number you type, or one from the directory, is built and tested and is switched off there. In your own
+emergency calls. Real calls cost real money while the deposits are test money, so the live site rings only those five
+lines and the echo line, ten real calls an hour in all. Calling a number you type, or any other in the directory, is built and tested and is switched off there. In your own
 copy with your own Telnyx key it is on, with calls of up to 90 seconds and three a day per visitor. Deposits are capped at $5.
 Fingerprint accounts run on the test network. The deposit contract and the account code are public and have not been
 audited, which is the reason for the small cap.

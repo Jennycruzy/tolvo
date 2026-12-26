@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { rpc, xdr } from '@stellar/stellar-sdk';
 import { checkBill, readDeposit } from '@tolvo/ledger';
-import { TESTNET } from '../apps/server/src/network.ts';
+import { ARC, TESTNET } from '../apps/server/src/network.ts';
 import { EVIDENCE_FILE, readEvidence } from './evidence.ts';
 
 const node = new rpc.Server(TESTNET.rpcUrl);
@@ -34,10 +34,10 @@ async function past(hash: string): Promise<Past | null> {
 
 const evidence = readEvidence();
 const latest = (await node.getLatestLedger()).sequence;
-const names = { accountMade: 'fingerprint account made', opened: 'deposit opened', collected: 'bill collected', askedBack: 'caller asked for the rest, alone', returned: 'rest returned to the caller' };
+const names = { accountMade: 'fingerprint account made', paidElsewhere: 'dollars paid on Arc', arrived: 'the same dollars arrived on Stellar', opened: 'deposit opened', collected: 'bill collected', askedBack: 'caller asked for the rest, alone', returned: 'rest returned to the caller' };
 
 // The test network is wiped from time to time. Old runs then no longer exist, which is not a failure of ours.
-const first = evidence.runs.flatMap((run) => Object.values(run.transactions))[0];
+const first = evidence.runs.map((run) => run.transactions.opened)[0];
 const wiped = first !== undefined && (await past(first)) === null && !(await node.getContractWasmByHash(TESTNET.depositCode, 'hex').then(() => true, () => false));
 if (wiped) {
   console.log(`Stellar's test network has been reset since these runs were recorded (it is at ledger ${latest}).`);
@@ -49,6 +49,12 @@ console.log(`Checking ${evidence.runs.length} recorded runs in ${EVIDENCE_FILE} 
 for (const [index, run] of evidence.runs.entries()) {
   console.log(`Run ${index + 1}: ${run.kind === 'browser' ? 'a visit in Chrome with a fingerprint account' : 'the headless demo'}${run.bill.carrier ? ', calling a real phone' : ''}, ${run.at.slice(0, 16).replace('T', ' ')} UTC`);
   for (const [name, hash] of Object.entries(run.transactions)) {
+    if (name === 'paidElsewhere') {
+      const answer = await fetch(ARC.rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [hash] }), signal: AbortSignal.timeout(20_000) });
+      const { result } = (await answer.json()) as { result: { status: string; to: string; blockNumber: string } | null };
+      line(result?.status === '0x1' && result.to.toLowerCase() === ARC.messenger.toLowerCase(), `${names[name]}: ${hash}`, result ? `Arc block ${Number(result.blockNumber)}` : 'not found');
+      continue;
+    }
     const found = await past(hash);
     line(found?.successful === true, `${names[name as keyof typeof names]}: ${hash}`, found ? `ledger ${found.ledger}` : 'not found');
   }
