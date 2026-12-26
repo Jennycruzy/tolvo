@@ -34,6 +34,9 @@ function Entry({ line, open }: { line: ListedLine; open: boolean }) {
         {notes.length > 0 && <>{notes.map((note) => note!.replace(/\.$/, '')).join('. ')}. </>}
         <a href={line.source} target="_blank" rel="noreferrer">Number on {site(line.source)}</a>
       </p>
+      {line.line && !open && <button type="button" className="plain" aria-label={`Call ${line.name}, ${line.lineFor}`} onClick={() => go(`/app?line=${line.line}`)}>
+        Call
+      </button>}
       {open && <button type="button" className="plain" aria-label={`Dial ${line.name}, ${line.lineFor}`} onClick={() => go(`/app?dial=${encodeURIComponent(line.number)}`)}>
         Dial
       </button>}

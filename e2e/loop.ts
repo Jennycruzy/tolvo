@@ -3,6 +3,7 @@
  * with our service switched off.  node e2e/loop.ts https://site [folder for screenshots]
  * REAL=1 rings a real phone line instead of the echo line; LINE=id picks a private line set in EXTRA_LINES.
  * FLAKY=1 makes the public Stellar node refuse the first request of each kind while the money is taken back.
+ * CURRENCY=ARC pays the deposit with dollars held on another chain; CURRENCY=XLM pays in XLM.
  * TALK=20 talks for that many seconds. SOUND=file.webm keeps what the caller hears.
  */
 import assert from 'node:assert/strict';
@@ -37,6 +38,7 @@ try {
   // Dollars are offered first where the service holds test dollars. CURRENCY=XLM picks the other one.
   const choices = await page.locator('input[name=currency]').count();
   if (process.env.CURRENCY === 'XLM' && choices > 0) await page.getByLabel('XLM', { exact: true }).check();
+  if (process.env.CURRENCY === 'ARC') await page.getByLabel('Dollars on another chain', { exact: false }).check();
   const paidIn = choices > 0 && process.env.CURRENCY !== 'XLM' ? 'USDC' : 'XLM';
   await shot('2-start');
   await fits();
@@ -45,6 +47,13 @@ try {
   await ring.waitFor({ timeout: 90_000 });
   await page.waitForTimeout(2500);
   step(`account made and $2 deposit opened in ${paidIn}`);
+  if (process.env.CURRENCY === 'ARC') {
+    const paid = page.locator('.paid-from');
+    step((await paid.innerText()).replace(/\s+/g, ' '));
+    const links = await paid.locator('a').evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+    [proof.transactions.paidElsewhere, proof.transactions.arrived] = links.map((link) => link.split('/').pop()!);
+    proof.measured.arrivalSeconds = Number(/(\d+) seconds later/.exec(await paid.innerText())![1]);
+  }
   assert.match(await page.locator('.window').first().innerText(), new RegExp(paidIn));
   [proof.transactions.accountMade, proof.transactions.opened] = sponsored;
   await shot('3-phone');

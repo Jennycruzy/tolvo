@@ -4,6 +4,7 @@ import { addToDeposit, closeNow, depositOnLedger, makeServiceVanish, startLeavin
 import { amount, beside, centsIn, short } from '../lib/format.ts';
 import { Link } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
+import { PaidFrom } from '../parts/PaidFrom.tsx';
 import { friendly } from './Phone.tsx';
 
 const LEDGER_SECONDS = 5;
@@ -83,6 +84,7 @@ export function Money() {
           </div>
         )}
         {empty && <button type="button" className="big" onClick={letGo}>Put in a new deposit</button>}
+        <PaidFrom />
         <p className="status" role="status">{problem ?? ''}</p>
         {done.length > 0 && (
           <ul className="done">

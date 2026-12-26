@@ -1,7 +1,9 @@
 import { isNodeRefusal } from '@tolvo/ledger';
 import { useEffect, useState } from 'react';
 import { Link } from '../lib/router.tsx';
+import { hasWallet, type Payer } from '../lib/payment.ts';
 import { useSession } from '../lib/session.tsx';
+import { PaidFrom } from '../parts/PaidFrom.tsx';
 import { amount, beside, countryName, perMinute } from '../lib/format.ts';
 import { Drums, Keypad, PayLine, Payphone, Window } from '../parts/Payphone.tsx';
 import { SAID } from '../parts/Bill.tsx';
@@ -14,6 +16,8 @@ export function Phone() {
     <div className="desk">
       <Dial />
       <aside className="side">
+        <PaidFrom />
+        <Companies />
         <h2>Your calls</h2>
         {held?.calls.length ? (
           <ul className="calls">
@@ -33,19 +37,50 @@ export function Phone() {
   );
 }
 
+/** Real company lines this server will ring. */
+function Companies() {
+  const { config, ring } = useSession();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const lines = config?.lines.filter((line) => line.company) ?? [];
+  if (lines.length === 0) return null;
+  const call = async (line: string) => {
+    setBusy(line);
+    setProblem(null);
+    await ring({ line }).catch((error: unknown) => setProblem(friendly(error)));
+    setBusy(null);
+  };
+  return (
+    <>
+      <h2>Ring a real company</h2>
+      <ul className="companies">
+        {lines.map((line) => (
+          <li key={line.id}>
+            <p><strong>{line.name}</strong><br />{line.about}</p>
+            <button type="button" className="plain" aria-label={`Call ${line.name}`} disabled={busy !== null || config?.realCallsLeft === 0} onClick={() => void call(line.id)}>{busy === line.id ? 'One moment' : 'Call'}</button>
+          </li>
+        ))}
+      </ul>
+      <p>{problem ?? "A recorded menu answers. Use the keypad to move through it, and please hang up before a person picks up unless you need one. We have no connection with these companies."}</p>
+    </>
+  );
+}
+
 function FirstVisit() {
   const { begin, config, offline, address, signIn } = useSession();
   const [cents, setCents] = useState(200);
   const [picked, setPicked] = useState<string | null>(null);
   const offered = config?.currencies ?? [];
-  const currency = offered.find((one) => one.code === picked) ?? offered[0];
+  const other = config?.otherChain ?? null;
+  const elsewhere = picked === ELSEWHERE && other !== null;
+  const currency = offered.find((one) => one.code === (elsewhere ? 'USDC' : picked)) ?? offered[0];
   const [step, setStep] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const start = async () => {
+  const start = async (from?: Payer) => {
     setProblem(null);
     try {
-      await begin(cents, currency!, setStep);
+      await begin(cents, currency!, setStep, from);
     } catch (error) {
       setProblem(friendly(error));
     } finally {
@@ -71,20 +106,30 @@ function FirstVisit() {
             <legend>Paid in</legend>
             {offered.map((one) => (
               <label key={one.code} className="coin">
-                <input type="radio" name="currency" checked={currency?.code === one.code} onChange={() => setPicked(one.code)} />
+                <input type="radio" name="currency" checked={!elsewhere && currency?.code === one.code} onChange={() => setPicked(one.code)} />
                 <span>{PAID_IN[one.code] ?? one.code}</span>
               </label>
             ))}
+            {other && (
+              <label className="coin coin-wide">
+                <input type="radio" name="currency" checked={elsewhere} onChange={() => setPicked(ELSEWHERE)} />
+                <span>Dollars on another chain ({other.name})</span>
+              </label>
+            )}
           </fieldset>
         )}
-        <button type="button" className="big" disabled={!currency || step !== null} onClick={() => void start()}>
+        <button type="button" className="big" disabled={!currency || step !== null} onClick={() => void start(elsewhere ? 'test wallet' : undefined)}>
           {step ? 'One moment' : `Start with $${cents / 100}`}
         </button>
+        {elsewhere && step === null && hasWallet() && (
+          <button type="button" className="quiet" onClick={() => void start('own wallet')}>Pay from my own wallet instead</button>
+        )}
         <p className="status" role="status">{step ?? problem ?? (offline ? "We can't reach our service right now. Try again in a minute." : '')}</p>
       </Payphone>
       <aside className="side">
         <h1>Start your phone</h1>
         <p>Your fingerprint, face or device PIN makes your account. We pay the network fees, so there is nothing to set up.</p>
+        {elsewhere && <p>Your dollars are on {other.name}, Circle's own chain, and none are on Stellar. A test wallet in this browser pays from there, Circle moves the dollars across, and they reach your account a few seconds later. You need no Stellar money and no network fee.</p>}
         <p>This is Stellar's test network. The deposit is free test money, in dollars (Circle's test USDC) or in XLM, and the call price is worked out as if it were real.</p>
         {config?.realCalls && config.realCallsLeft !== null && (
           <p>{config.realCallsLeft === 0
@@ -102,6 +147,9 @@ function FirstVisit() {
   );
 }
 
+/** Stands for dollars held on another chain in the "Paid in" choice. */
+const ELSEWHERE = 'elsewhere';
+
 const PAID_IN: Record<string, string> = { USDC: 'Dollars (USDC)', XLM: 'XLM' };
 
 /** Set once the visitor has read the rules for calling a number they typed. */
@@ -118,8 +166,9 @@ function Dial() {
   const lines = config?.lines ?? [];
   // With this hour's real calls used up, the echo line is the one that will answer.
   const main = lines.find((line) => line.real && config?.realCallsLeft !== 0) ?? lines[0];
-  const others = lines.filter((line) => line !== main);
+  const others = lines.filter((line) => line !== main && !line.company);
   const secret = new URLSearchParams(location.search).get('line');
+  const chosen = lines.find((line) => line.id === secret);
 
   const place = async (ask: { line?: string; number?: string }) => {
     setBusy(true);
@@ -169,7 +218,7 @@ function Dial() {
         </button>
       ) : main && (
         <button type="button" className="big" disabled={busy} onClick={() => void place({ line: secret ?? main.id })}>
-          {busy ? 'Getting the price' : secret ? 'Call the private line' : main.real ? 'Call the US time line' : 'Call the echo line'}
+          {busy ? 'Getting the price' : chosen ? `Call ${chosen.name}` : secret ? 'Call the private line' : main.real ? 'Call the US time line' : 'Call the echo line'}
         </button>
       )}
       {!asking && !typed && !secret && others.length > 0 && (
@@ -182,7 +231,7 @@ function Dial() {
         </div>
       )}
       <p className="status" role="status">
-        {problem ?? (typed ? !config?.typedCalls ? "Numbers you type can't be called right now. Clear the number to call a public line or the echo line." : 'US and Canada, $0.02 a minute. Test calls last up to 90 seconds.' : main ? `${main.about} ${perMinute(main.dollarsPerMinute)}.` : '')}
+        {problem ?? (typed ? !config?.typedCalls ? "Numbers you type can't be called right now. Clear the number to call a public line or the echo line." : 'US and Canada, $0.02 a minute. Test calls last up to 90 seconds.' : main ? `${(chosen ?? main).about} ${perMinute((chosen ?? main).dollarsPerMinute)}.` : '')}
       </p>
     </Payphone>
   );

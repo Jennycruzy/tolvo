@@ -1,5 +1,11 @@
 export interface Line {
-  id: string; name: string; about: string; country: string; real: boolean; dollarsPerMinute: string; maxSeconds: number;
+  id: string; name: string; about: string; country: string; real: boolean; dollarsPerMinute: string; maxSeconds: number; company: boolean;
+}
+
+/** A chain a visitor can pay dollars from, with Circle's contracts on both sides. */
+export interface OtherChain {
+  name: string; chainId: number; rpcUrl: string; explorer: string; domain: number; stellarDomain: number;
+  usdc: `0x${string}`; messenger: `0x${string}`; forwarder: string;
 }
 
 /** Something a deposit can be held in. `price` is dollars for one, times 10^14, or null when no fresh price is known. */
@@ -8,6 +14,7 @@ export interface Currency { code: string; token: string; price: { value: string;
 export interface SiteConfig {
   network: string; passphrase: string; rpcUrl: string; historyUrl: string; explorer: string;
   accountCode: string; fingerprintVerifier: string; depositCode: string; refundWait: number;
+  otherChain: OtherChain | null;
   currencies: Currency[]; recipient: string; feePayer: string;
   realCalls: boolean;
   typedCalls: boolean;
@@ -30,6 +37,8 @@ export interface ListedLine {
   name: string; group: 'banks' | 'payments' | 'government' | 'airlines' | 'study' | 'other'; lineFor: string;
   number: string; country: string; tollFree: boolean; abroad: boolean; hours: string | null; source: string;
   dollarsPerMinute: string;
+  /** Set when this line can be rung from the site right now. */
+  line: string | null;
 }
 
 export interface Directory { checkedOn: string; lines: ListedLine[] }

@@ -57,7 +57,10 @@ test('the site says which network, contracts and services it relies on', async (
   assert.equal(site.depositCode, TESTNET.depositCode);
   assert.equal(site.historyUrl, TESTNET.historyUrl);
   assert.equal(site.recipient, config.collectKey.publicKey());
-  assert.deepEqual(site.lines.map((line: { id: string; real: boolean }) => [line.id, line.real]), [['echo', false], ['time-colorado', true], ['time-hawaii', true]]);
+  assert.deepEqual(site.lines.map((line: { id: string; real: boolean }) => [line.id, line.real]), [['echo', false], ['time-colorado', true], ['time-hawaii', true], ['wells-fargo', true], ['jetblue', true], ['air-canada', true]]);
+  assert.deepEqual(site.lines.filter((line: { company: boolean }) => line.company).map((line: { maxSeconds: number }) => line.maxSeconds), [90, 90, 90]);
+  assert.equal(site.otherChain, null, 'paying from another chain is not offered without its stock');
+  assert.equal(JSON.stringify(site).includes('8257600'), false);
   assert.equal(site.typedCalls, true);
   assert.equal(site.realCallsLeft, null, 'no hourly limit was set');
   assert.equal(JSON.stringify(site).includes('4997111'), false, 'the site never needs the number itself');
@@ -219,4 +222,37 @@ test('a deposit page lists its calls and nothing about other deposits', async ()
   assert.equal(view.calls.length, 1);
   assert.equal(view.calls[0].id, quote.id);
   assert.equal((await get('/api/deposits/CAFYW3G4CBMPYXFUQRSTH4JB4QYYR7G635F7JMU3CXPSEUKYQJ72Y2UF')).status, 400);
+});
+
+test('one company line is rung at most twenty times a day, by everyone together', async () => {
+  for (let n = 0; n < 20; n++) {
+    store.addCall({
+      id: `past-${n}`, deposit: ADDRESS, line: 'jetblue', country: 'US', real: 1, rate: '1', settled_before: '0', deposited: '0',
+      max_seconds: 0, price_value: '1', price_at: 1, quoted_at: Date.now() - 7_200_000, visitor: `v${n}`, state: 'settled', seconds: 0,
+    });
+  }
+  await assert.rejects(desk.quote({ deposit: ADDRESS, line: 'jetblue' }, 'someone'), { code: 'NUMBER_LIMIT' });
+  assert.equal((await desk.quote({ deposit: ADDRESS, line: 'air-canada' }, 'someone')).maxSeconds, 90);
+});
+
+test('the directory offers a call only on lines this server rings', async () => {
+  const { lines } = await json(get('/api/directory'));
+  assert.deepEqual(lines.filter((line: { line: string | null }) => line.line).map((line: { line: string }) => line.line).sort(), ['air-canada', 'jetblue', 'wells-fargo']);
+});
+
+test('test dollars on the other chain and arrivals are refused when that chain is not offered, or for nonsense', async () => {
+  const address = '0x8d9E84A52D0E29C06325F04FA94Fbc56737Fa3ce';
+  assert.equal((await post('/api/other-chain-money', { address, cents: 200 })).status, 400);
+  assert.equal((await post('/api/arrivals', { paid: `0x${'ab'.repeat(32)}` })).status, 400);
+  const gifts: string[] = [];
+  const arrivals = { ready: true, gift: async (to: string, dollars: string) => { gifts.push(`${to} ${dollars}`); return '0x1'; } };
+  app = buildApi({ config, store, desk, chain: { network: TESTNET } as unknown as Chain, prices: { of: async () => price } as unknown as Prices, telnyx: null, dollars: { ready: true } as TestDollars, arrivals: arrivals as never });
+  assert.equal((await json(get('/api/config'))).otherChain.name, 'Arc');
+  for (const bad of [{ address: 'nobody', cents: 200 }, { address, cents: 501 }, { address, cents: 1.5 }, { address }]) {
+    assert.equal((await post('/api/other-chain-money', bad)).status, 400);
+  }
+  assert.equal((await post('/api/arrivals', { paid: 'nonsense' })).status, 400);
+  assert.equal((await post('/api/other-chain-money', { address, cents: 200 })).status, 200);
+  assert.equal((await json(post('/api/other-chain-money', { address: address.toLowerCase(), cents: 200 }))).already, true, 'one gift per address');
+  assert.deepEqual(gifts, [`${address} 2.10`]);
 });

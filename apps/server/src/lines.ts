@@ -1,3 +1,5 @@
+import { LISTED } from './directory.ts';
+
 export interface Line {
   id: string;
   name: string;
@@ -7,6 +9,8 @@ export interface Line {
   number: string | null;
   pricePerMinute: bigint;
   maxSeconds: number;
+  /** A company's own line from our directory. We have no connection with it. */
+  company?: boolean;
   /** Reachable only by someone who knows its id. */
   hidden?: boolean;
 }
@@ -47,6 +51,21 @@ const PUBLIC: Line[] = [
   },
 ];
 
+/** Long enough to hear the menu and press a key, short of reaching a person who has customers waiting. */
+const COMPANY_SECONDS = 90;
+
+/** A line from our directory that a recorded voice answers. Each was rung once and listened to before it was added. */
+function company(id: string, name: string, number: string, about: string): Line {
+  if (!LISTED.some((line) => line.name === name && line.number === number)) throw new Error(`${name} is not in the directory`);
+  return { id, name, about, country: number.startsWith('+1514') ? 'CA' : 'US', number, pricePerMinute: 20_000n, maxSeconds: COMPANY_SECONDS, company: true };
+}
+
+const COMPANIES: Line[] = [
+  company('wells-fargo', 'Wells Fargo', '+19258257600', 'Credit cards, from outside the US.'),
+  company('jetblue', 'JetBlue', '+18014492525', 'Reservations, from countries with no local number.'),
+  company('air-canada', 'Air Canada', '+15143933333', 'Flights and reservations.'),
+];
+
 /** `EXTRA_LINES` adds private lines on one server, as id=number pairs separated by commas. */
 function extra(): Line[] {
   return (process.env.EXTRA_LINES ?? '')
@@ -65,7 +84,7 @@ function extra(): Line[] {
     }));
 }
 
-export const LINES: Line[] = [ECHO, ...PUBLIC, ...extra()];
+export const LINES: Line[] = [ECHO, ...PUBLIC, ...COMPANIES, ...extra()];
 
 export function findLine(id: string): Line | undefined {
   return LINES.find((line) => line.id === id);

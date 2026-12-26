@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS test_money (account TEXT PRIMARY KEY, visitor TEXT NO
 CREATE TABLE IF NOT EXISTS test_gifts (
   account TEXT NOT NULL, currency TEXT NOT NULL, visitor TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (account, currency)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS arrivals (
+  paid TEXT PRIMARY KEY, at INTEGER NOT NULL, hash TEXT, account TEXT, amount TEXT
+) STRICT;
 CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 `;
 
@@ -146,6 +149,11 @@ export class Store {
       .get(mark, since) as { count: number; last: number | null };
   }
 
+  callsToLine(line: string, since: number): number {
+    const row = this.db.prepare("SELECT count(*) AS n FROM calls WHERE line = ? AND quoted_at >= ? AND state <> 'quoted'").get(line, since);
+    return (row as { n: number }).n;
+  }
+
   block(mark: string, at: number): void {
     this.db.prepare('INSERT OR IGNORE INTO blocked (mark, at) VALUES (?, ?)').run(mark, at);
   }
@@ -191,6 +199,27 @@ export class Store {
 
   takeBackTestMoney(account: string, currency: string): void {
     this.db.prepare('DELETE FROM test_gifts WHERE account = ? AND currency = ?').run(account, currency);
+  }
+
+  /** A payment made on another chain, by its transaction there. `hash` is set once it has reached Stellar. */
+  arrival(paid: string): { hash: string | null; account: string | null; amount: string | null } | undefined {
+    return this.db.prepare('SELECT hash, account, amount FROM arrivals WHERE paid = ?').get(paid) as ReturnType<Store['arrival']>;
+  }
+
+  addArrival(paid: string, at: number): void {
+    this.db.prepare('INSERT OR IGNORE INTO arrivals (paid, at) VALUES (?, ?)').run(paid, at);
+  }
+
+  finishArrival(paid: string, { hash, account, amount }: { hash: string; account: string; amount: string }): void {
+    this.db.prepare('UPDATE arrivals SET hash = ?, account = ?, amount = ? WHERE paid = ?').run(hash, account, amount, paid);
+  }
+
+  dropArrival(paid: string): void {
+    this.db.prepare('DELETE FROM arrivals WHERE paid = ? AND hash IS NULL').run(paid);
+  }
+
+  waitingArrivals(since: number): { paid: string }[] {
+    return this.db.prepare('SELECT paid FROM arrivals WHERE hash IS NULL AND at >= ? ORDER BY at LIMIT 20').all(since) as { paid: string }[];
   }
 
   testMoneyBy(visitor: string, since: number): number {

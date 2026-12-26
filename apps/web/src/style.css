@@ -97,6 +97,10 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
 
 /* App pages */
 .desk { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 520px); gap: clamp(32px, 5vw, 80px); justify-content: center; align-items: start; padding: clamp(24px, 4vw, 52px) 20px 80px; }
+.coin-wide { grid-column: 1 / -1; }
+.companies { width: 100%; border-top: 2px solid var(--ink); }
+.companies li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--ink); }
+.companies .plain { flex: 0 0 auto; min-width: 84px; min-height: 46px; }
 .side { display: grid; gap: 18px; justify-items: start; align-content: start; padding-top: 8px; }
 .side p, .panel p { max-width: 58ch; }
 .sheet { display: grid; gap: 18px; justify-items: start; max-width: 620px; margin: 0 auto; padding: 72px 20px; }
@@ -163,6 +167,7 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
 .ink h2 { color: var(--field); max-width: 16ch; margin-left: 0; }
 @media (min-width: 1320px) { .ink h2 { margin-left: calc((100% - 1240px) / 2); } }
 .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px clamp(32px, 6vw, 96px); margin-top: clamp(32px, 4vw, 56px); font-size: 18px; }
+@media (min-width: 900px) { .steps-three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .steps strong { display: block; font-size: 22px; line-height: 1.25; margin-bottom: 6px; }
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 28px clamp(32px, 6vw, 96px); max-width: none; padding-inline: max(clamp(20px, 3vw, 40px), calc((100vw - 1240px) / 2)); }
 .split > * { max-width: none; margin: 0; }

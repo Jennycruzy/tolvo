@@ -10,12 +10,12 @@ export interface Run {
   site: string;
   deposit: string;
   /** Transactions of this run, by what they did. */
-  transactions: Partial<Record<'accountMade' | 'opened' | 'collected' | 'askedBack' | 'returned', string>>;
+  transactions: Partial<Record<'accountMade' | 'paidElsewhere' | 'arrived' | 'opened' | 'collected' | 'askedBack' | 'returned', string>>;
   /** The bill exactly as the service handed it out. */
   bill: Bill;
   /** The service's account that paid the network fees while a browser visitor signed up and put money in. */
   feePayer?: string;
-  measured: { dropAfterStopSeconds?: number; refundWaitSeconds?: number };
+  measured: { arrivalSeconds?: number; dropAfterStopSeconds?: number; refundWaitSeconds?: number };
 }
 
 export interface Evidence {

@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import { serve } from '@hono/node-server';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { buildApi } from './api.ts';
+import { Arrivals } from './arrivals.ts';
 import { Chain } from './chain.ts';
 import { Refusal } from './codes.ts';
 import { config } from './config.ts';
@@ -36,10 +37,15 @@ for (const key of [config.feeKey, config.collectKey]) {
 }
 await dollars.stock();
 setInterval(() => void dollars.stock(), 3_600_000).unref();
+// Not awaited: a visitor can call at once, and pay from the other chain as soon as its stock is there.
+const arrivals = new Arrivals(chain, store, config.feeKey);
+void arrivals.stock();
+setInterval(() => void arrivals.stock(), 600_000).unref();
+setInterval(() => void arrivals.finishWaiting(), 30_000).unref();
 await desk.recover();
 setInterval(() => void desk.settleWaiting(), 30_000).unref();
 
-const app = buildApi({ config, chain, store, desk, prices, telnyx, dollars });
+const app = buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals });
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (at) => {
   // Fingerprint accounts are tied to a site's name. An address made of numbers is not a name, so print localhost.
   const name = config.host === '127.0.0.1' ? 'localhost' : config.host;

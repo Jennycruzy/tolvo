@@ -22,6 +22,8 @@ const TYPED_CALL_SECONDS = 90;
 const TYPED_CALLS_PER_DAY = 3;
 /** One number can be rung this often a day, by everyone together, and not twice within the gap. */
 const CALLS_PER_NUMBER_PER_DAY = 4;
+/** A company's line is a shared one, and a test site must not lean on it. */
+const CALLS_PER_COMPANY_PER_DAY = 20;
 const GAP_PER_NUMBER_MS = 120_000;
 /** Typed numbers may use this share of the day's money. The rest is kept for the public lines. */
 const TYPED_SHARE = 0.6;
@@ -140,6 +142,7 @@ export class Desk implements PhoneEvents {
     const real = target.number !== null;
     const mark = line || !target.number ? null : this.markOf(target.number);
     if (real) this.#allowReal(visitor, target.id);
+    if (line?.company && this.#store.callsToLine(line.id, Date.now() - DAY_MS) >= CALLS_PER_COMPANY_PER_DAY) throw new Refusal('NUMBER_LIMIT');
     // A company line in our directory is there to be rung by many people; a private number is not.
     if (mark && !isListed(target.number!)) this.#allowNumber(mark);
 

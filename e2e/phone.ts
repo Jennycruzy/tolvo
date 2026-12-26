@@ -45,7 +45,8 @@ if (answered) {
       levels.push(Math.sqrt(wave.reduce((sum, value) => sum + value * value, 0) / wave.length));
       await new Promise((next) => setTimeout(next, 50));
     }
-    await new Promise((stopped) => { recorder.onstop = stopped; recorder.stop(); });
+    // A line the other side has hung up has already stopped the recorder.
+    if (recorder.state !== 'inactive') await new Promise((stopped) => { recorder.onstop = stopped; recorder.stop(); });
     const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
     let text = '';
     for (const byte of bytes) text += String.fromCharCode(byte);

@@ -10,6 +10,7 @@
     "@tolvo/meter": "*",
     "hono": "^4.10.0",
     "libphonenumber-js": "^1.12.0",
+    "viem": "^2.58.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {

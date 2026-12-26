@@ -4,6 +4,7 @@ import { api, ApiError, type Currency, type DepositView, type Quote, type SiteCo
 import { Call, type CallView } from './call.ts';
 import { forgetDeposit, openDeposit, rememberedDeposit, type OpenDeposit } from './deposit.ts';
 import { centsIn } from './format.ts';
+import { forgetPayment, keepPayment, rememberedPayment, type Payer, type Payment } from './payment.ts';
 
 export interface Session {
   config: SiteConfig | null;
@@ -17,7 +18,9 @@ export interface Session {
   call: Call | null;
   callView: CallView | null;
   /** Makes an account if there is none, then opens a deposit. `step` reports progress in plain words. */
-  begin(cents: number, currency: Currency, step: (text: string) => void): Promise<void>;
+  begin(cents: number, currency: Currency, step: (text: string) => void, from?: Payer): Promise<void>;
+  /** The payment on another chain this deposit came from, if it did. */
+  payment: Payment | null;
   signIn(): Promise<void>;
   refresh(): Promise<void>;
   ring(ask: { line?: string; number?: string }): Promise<void>;
@@ -37,6 +40,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [held, setHeld] = useState<DepositView | null>(null);
   const [call, setCall] = useState<Call | null>(null);
   const [callView, setCallView] = useState<CallView | null>(null);
+  const [payment, setPayment] = useState<Payment | null>(rememberedPayment);
   const sound = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
@@ -70,19 +74,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Session>(() => ({
     config, offline, account, address, deposit, held, currency, call, callView, refresh,
-    async begin(cents, chosen, step) {
+    payment,
+    async begin(cents, chosen, step, from) {
       if (!config || !account) throw new ApiError('OFFLINE', "We can't reach our service. Try again in a minute.");
       if (!chosen.price) throw new ApiError('PRICE_TOO_OLD', "We couldn't get a fresh price. Try again in a minute.");
-      let mine = address;
+      // A quick press after a reload can come before the account is picked up again. Never make a second one.
+      let mine = address ?? await account.restore().catch(() => null);
+      if (mine) setAddress(mine);
       if (!mine) {
         step('Making your account. Your device will ask for your fingerprint, face or PIN.');
         mine = await account.create();
         setAddress(mine);
       }
-      step('Putting free test money in your account.');
-      await api('/test-money', { account: mine, currency: chosen.code });
+      let used: Payment | null = null;
+      const wanted = centsIn(cents, chosen.price);
+      if (from) {
+        // Loaded only now: nobody else needs the other chain's code.
+        const { payFrom } = await import('./otherchain.ts');
+        used = await payFrom(from, config.otherChain!, mine, wanted, step);
+        setPayment(used);
+      } else {
+        step('Putting free test money in your account.');
+        await api('/test-money', { account: mine, currency: chosen.code });
+        forgetPayment();
+        setPayment(null);
+      }
       step('Moving your deposit. Approve it once more on your device.');
-      const opened = await openDeposit(account, config, centsIn(cents, chosen.price), chosen);
+      const opened = await openDeposit(account, config, wanted, chosen);
+      if (used) setPayment(keepPayment({ ...used, deposit: opened.address }));
       setDeposit(opened);
     },
     async signIn() {
@@ -103,7 +122,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setDeposit(null);
       setHeld(null);
     },
-  }), [config, offline, account, address, deposit, held, currency, call, callView, refresh]);
+  }), [config, offline, account, address, deposit, held, currency, call, callView, payment, refresh]);
 
   return (
     <Context value={value}>

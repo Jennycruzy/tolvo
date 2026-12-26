@@ -3,13 +3,15 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Contract, Keypair, Address, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { isAddress, type Hex } from 'viem';
 import { HTTPException } from 'hono/http-exception';
+import type { Arrivals } from './arrivals.ts';
 import { hostCall, type Chain, ChainError } from './chain.ts';
 import { Refusal } from './codes.ts';
 import type { Config } from './config.ts';
 import { centsToUnits, type Desk } from './desk.ts';
 import type { TestDollars } from './dollars.ts';
-import { currencyOf, type Currency } from './network.ts';
+import { ARC, currencyOf, type Currency } from './network.ts';
 import { NotSponsored, readSponsored } from './fees.ts';
 import { CHECKED_ON, LISTED, isListed } from './directory.ts';
 import { LINES } from './lines.ts';
@@ -27,6 +29,8 @@ interface Parts {
   telnyx: TelnyxLine | null;
   /** Absent where test dollars are not offered: deposits are then in XLM only. */
   dollars?: TestDollars;
+  /** Absent where paying from another chain is not offered. */
+  arrivals?: Arrivals;
 }
 
 /** Counts requests per visitor and minute. */
@@ -61,7 +65,7 @@ function receipt(row: CallRow, chain: Chain, store: Store) {
   };
 }
 
-export function buildApi({ config, chain, store, desk, prices, telnyx, dollars }: Parts): Hono {
+export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals }: Parts): Hono {
   const app = new Hono();
   const pace = new Pace();
   const { network } = config;
@@ -115,6 +119,8 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars }
       currencies: (await currencies()).map(({ code, token, price }) => ({
         code, token, price: price && { value: price.value.toString(), at: price.at },
       })),
+      /** Another chain a visitor can pay dollars from, or null while that is not possible. */
+      otherChain: dollars?.ready && arrivals?.ready ? ARC : null,
       recipient: config.collectKey.publicKey(),
       feePayer: config.feeKey.publicKey(),
       realCalls,
@@ -124,6 +130,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars }
       lines: LINES.filter((line) => !line.hidden && (realCalls || line.number === null)).map((line) => ({
         id: line.id, name: line.name, about: line.about, country: line.country, real: line.number !== null,
         dollarsPerMinute: line.pricePerMinute.toString(), maxSeconds: line.maxSeconds,
+        company: line.company ?? false,
       })),
     });
   });
@@ -178,6 +185,33 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars }
       store.takeBackTestMoney(account, currency);
       throw error;
     }
+  });
+
+  // Test dollars on the other chain, for a visitor who has none there. One gift per address.
+  app.post('/api/other-chain-money', async (c) => {
+    const who = visitor(c);
+    pace.check(who, 'other-chain-money', 4);
+    const { address, cents } = await read<{ address?: string; cents?: number }>(c);
+    if (!arrivals?.ready || !isAddress(address ?? '') || !Number.isInteger(cents) || cents! < 100 || cents! > config.maxDepositCents) {
+      throw new Refusal('BAD_REQUEST');
+    }
+    if (store.testMoneyBy(who, Date.now() - 86_400_000) >= 40) throw new Refusal('TOO_MANY');
+    if (!store.giveTestMoney(address!.toLowerCase(), 'ARC', who, Date.now())) return c.json({ hash: null, already: true });
+    try {
+      // Dollars also pay the network fee there, so a little more than the deposit goes over.
+      return c.json({ hash: await arrivals.gift(address as Hex, ((cents! + 10) / 100).toFixed(2)), already: false });
+    } catch (error) {
+      store.takeBackTestMoney(address!.toLowerCase(), 'ARC');
+      throw error;
+    }
+  });
+
+  // The browser names its payment on the other chain and asks until the money is on Stellar.
+  app.post('/api/arrivals', async (c) => {
+    pace.check(visitor(c), 'arrivals', 60);
+    const { paid } = await read<{ paid?: string }>(c);
+    if (!arrivals || !/^0x[0-9a-f]{64}$/.test(paid ?? '')) throw new Refusal('BAD_REQUEST');
+    return c.json(await arrivals.check(paid!));
   });
 
   app.get('/api/deposits/:address', async (c) => {
@@ -240,7 +274,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars }
     checkedOn: CHECKED_ON,
     lines: LISTED.map((line) => {
       const { country, pricePerMinute } = readNumber(line.number);
-      return { ...line, country, dollarsPerMinute: pricePerMinute.toString() };
+      return { ...line, country, dollarsPerMinute: pricePerMinute.toString(), line: LINES.find((one) => !one.hidden && one.number === line.number)?.id ?? null };
     }),
   };
   app.get('/api/directory', (c) => {
