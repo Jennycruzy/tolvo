@@ -64,7 +64,7 @@ export function Landing() {
           <div>
             <p>Say you're a designer in another country and you're paid in digital dollars. Your payment account gets locked, and the only way to fix it is a US phone line that won't pick up from abroad.</p>
             <p>You open a page, dial, wait on hold and get it sorted. You pay from the dollars you already hold, for the minutes you were on the line, not for a pack of calling credit you'll never finish.</p>
-            <p><Link href="/app/directory">The directory</Link> lists 57 bank, tax, airline and exam lines people abroad have to ring, each with the official page its number came from. Three of them ring from this site today: Wells Fargo, JetBlue and Air Canada. Forty minutes on hold costs $0.80.</p>
+            <p><Link href="/app/directory">The directory</Link> lists 57 bank, tax, airline and exam lines people abroad have to ring, each with the official page its number came from. Ten of them ring from this site today, Bank of America, Western Union and JetBlue among them. Forty minutes on hold costs $0.80.</p>
           </div>
         </section>
 
@@ -91,7 +91,7 @@ export function Landing() {
             <li>It can't reach emergency services. Use a normal phone.</li>
             <li>It doesn't receive calls or send texts.</li>
             <li>It won't ring a number that asked not to be rung. <Link href="/app/never-call">Take your number off our reach.</Link></li>
-            <li>It runs on Stellar's test network, with free test money. Real calls still cost us, so for now this site rings three company lines, two US government time lines and a simulated echo line, a few times an hour.</li>
+            <li>It runs on Stellar's test network, with free test money. Real calls still cost us, so for now this site rings ten company lines, two US government time lines and a simulated echo line, a few times an hour.</li>
             <li>The deposit contract is public code that hasn't been audited, so deposits are capped at $5.</li>
           </ul>
         </section>

@@ -1,4 +1,5 @@
 import { LISTED } from './directory.ts';
+import { readNumber } from './numbers.ts';
 
 export interface Line {
   id: string;
@@ -57,13 +58,20 @@ const COMPANY_SECONDS = 90;
 /** A line from our directory that a recorded voice answers. Each was rung once and listened to before it was added. */
 function company(id: string, name: string, number: string, about: string): Line {
   if (!LISTED.some((line) => line.name === name && line.number === number)) throw new Error(`${name} is not in the directory`);
-  return { id, name, about, country: number.startsWith('+1514') ? 'CA' : 'US', number, pricePerMinute: 20_000n, maxSeconds: COMPANY_SECONDS, company: true };
+  return { id, name, about, country: readNumber(number).country, number, pricePerMinute: 20_000n, maxSeconds: COMPANY_SECONDS, company: true };
 }
 
 const COMPANIES: Line[] = [
   company('wells-fargo', 'Wells Fargo', '+19258257600', 'Credit cards, from outside the US.'),
+  company('bank-of-america', 'Bank of America', '+13157244022', 'Bank accounts and debit cards, from outside the US.'),
   company('jetblue', 'JetBlue', '+18014492525', 'Reservations, from countries with no local number.'),
   company('air-canada', 'Air Canada', '+15143933333', 'Flights and reservations.'),
+  company('western-union', 'Western Union', '+17209459350', 'Online money transfers.'),
+  company('xoom', 'Xoom', '+14153954225', 'Money transfers.'),
+  company('worldremit', 'WorldRemit', '+12065800383', 'Money transfers.'),
+  company('college-board', 'College Board', '+12127138000', 'SAT, AP and CSS Profile, international callers.'),
+  company('rbc', 'RBC Royal Bank', '+15068642275', 'Telephone banking, from outside North America.'),
+  company('scotiabank', 'Scotiabank', '+14167017200', 'Account access, from outside Canada and the US.'),
 ];
 
 /** `EXTRA_LINES` adds private lines on one server, as id=number pairs separated by commas. */

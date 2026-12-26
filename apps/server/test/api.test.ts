@@ -44,6 +44,7 @@ beforeEach(async () => {
   await desk.acceptDeposit(ADDRESS);
 });
 
+const COMPANIES = ['wells-fargo', 'bank-of-america', 'jetblue', 'air-canada', 'western-union', 'xoom', 'worldremit', 'college-board', 'rbc', 'scotiabank'];
 let visitors = 0;
 const from = () => ({ 'x-real-ip': `10.0.0.${++visitors}` });
 const get = (path: string, headers = from()) => app.request(path, { headers });
@@ -57,8 +58,8 @@ test('the site says which network, contracts and services it relies on', async (
   assert.equal(site.depositCode, TESTNET.depositCode);
   assert.equal(site.historyUrl, TESTNET.historyUrl);
   assert.equal(site.recipient, config.collectKey.publicKey());
-  assert.deepEqual(site.lines.map((line: { id: string; real: boolean }) => [line.id, line.real]), [['echo', false], ['time-colorado', true], ['time-hawaii', true], ['wells-fargo', true], ['jetblue', true], ['air-canada', true]]);
-  assert.deepEqual(site.lines.filter((line: { company: boolean }) => line.company).map((line: { maxSeconds: number }) => line.maxSeconds), [90, 90, 90]);
+  assert.deepEqual(site.lines.map((line: { id: string; real: boolean }) => [line.id, line.real]), [['echo', false], ['time-colorado', true], ['time-hawaii', true], ...COMPANIES.map((id) => [id, true])]);
+  assert.deepEqual(site.lines.filter((line: { company: boolean }) => line.company).map((line: { maxSeconds: number }) => line.maxSeconds), COMPANIES.map(() => 90));
   assert.equal(site.otherChain, null, 'paying from another chain is not offered without its stock');
   assert.equal(JSON.stringify(site).includes('8257600'), false);
   assert.equal(site.typedCalls, true);
@@ -237,7 +238,7 @@ test('one company line is rung at most twenty times a day, by everyone together'
 
 test('the directory offers a call only on lines this server rings', async () => {
   const { lines } = await json(get('/api/directory'));
-  assert.deepEqual(lines.filter((line: { line: string | null }) => line.line).map((line: { line: string }) => line.line).sort(), ['air-canada', 'jetblue', 'wells-fargo']);
+  assert.deepEqual(lines.filter((line: { line: string | null }) => line.line).map((line: { line: string }) => line.line).sort(), [...COMPANIES].sort());
 });
 
 test('test dollars on the other chain and arrivals are refused when that chain is not offered, or for nonsense', async () => {
