@@ -3,8 +3,6 @@ import { divideUp, UNITS_PER_TOKEN } from '@tolvo/meter';
 import { Refusal } from './codes.ts';
 import type { Chain } from './chain.ts';
 
-/** Reflector's public price feed for tokens outside Stellar (testnet). */
-const FEED = 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63';
 const FEED_UNIT = 100_000_000_000_000n;
 const OLDEST_SECONDS = 600;
 
@@ -46,7 +44,7 @@ export class Prices {
 
   async #read(): Promise<Price> {
     const asset = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Other'), xdr.ScVal.scvSymbol('XLM')]);
-    const answer = (await this.#chain.view(new Contract(FEED).call('lastprice', asset))) as {
+    const answer = (await this.#chain.view(new Contract(this.#chain.network.priceFeed).call('lastprice', asset))) as {
       price: bigint;
       timestamp: bigint;
     } | null;

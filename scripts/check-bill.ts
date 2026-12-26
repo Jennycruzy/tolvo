@@ -9,7 +9,7 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { checkBill, type Bill } from '@tolvo/ledger';
-import { TESTNET } from '../apps/server/src/network.ts';
+import { MAINNET, TESTNET } from '../apps/server/src/network.ts';
 
 const { values, positionals } = parseArgs({
   args: process.argv.slice(2),
@@ -31,12 +31,13 @@ async function load(where: string): Promise<Bill> {
 }
 
 const bill = await load(from);
-const node = values.node ?? TESTNET.rpcUrl;
-const history = values.history ?? TESTNET.historyUrl;
+const network = (bill as { network?: string }).network === 'mainnet' ? MAINNET : TESTNET;
+const node = values.node ?? network.rpcUrl;
+const history = values.history ?? network.historyUrl;
 console.log(`Bill ${bill.id}: ${bill.seconds ?? 0} seconds, deposit ${bill.deposit}`);
 console.log(`Asking ${node} and ${history}\n`);
 
-const findings = await checkBill(bill, { passphrase: TESTNET.passphrase, depositCode: TESTNET.depositCode, node, history });
+const findings = await checkBill(bill, { passphrase: network.passphrase, depositCode: network.depositCode, node, history });
 const mark = { yes: 'YES       ', no: 'NO        ', unknown: "CAN'T TELL" };
 for (const finding of findings) console.log(`${mark[finding.result]}  ${finding.what}\n            ${finding.detail}`);
 const wrong = findings.filter((finding) => finding.result === 'no').length;

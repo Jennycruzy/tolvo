@@ -68,8 +68,11 @@ function Companies() {
 
 function FirstVisit() {
   const { begin, config, offline, address, signIn } = useSession();
-  const [cents, setCents] = useState(200);
+  const [coin, setCents] = useState<number | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  // Smaller coins where the money is the visitor's own.
+  const coins = config && !config.friendbotUrl ? [25, 50, 100] : [100, 200, 500];
+  const cents = coin ?? coins[1]!;
   const offered = config?.currencies ?? [];
   const other = config?.otherChain ?? null;
   const elsewhere = picked === ELSEWHERE && other !== null;
@@ -94,10 +97,10 @@ function FirstVisit() {
         <Window top={<span>Put in a deposit to start</span>} main={<Drums seconds={0} />} bottom={<span>Nothing paid yet</span>} />
         <fieldset className="coins" disabled={step !== null}>
           <legend>Deposit</legend>
-          {[100, 200, 500].map((value) => (
+          {coins.map((value) => (
             <label key={value} className="coin">
               <input type="radio" name="coins" checked={cents === value} onChange={() => setCents(value)} />
-              <span>${value / 100}</span>
+              <span>{inDollars(value)}</span>
             </label>
           ))}
         </fieldset>
@@ -119,7 +122,7 @@ function FirstVisit() {
           </fieldset>
         )}
         <button type="button" className="big" disabled={!currency || step !== null} onClick={() => void start(elsewhere ? 'test wallet' : undefined)}>
-          {step ? 'One moment' : `Start with $${cents / 100}`}
+          {step ? 'One moment' : `Start with ${inDollars(cents)}`}
         </button>
         {elsewhere && step === null && hasWallet() && (
           <button type="button" className="quiet" onClick={() => void start('own wallet')}>Pay from my own wallet instead</button>
@@ -130,7 +133,8 @@ function FirstVisit() {
         <h1>Start your phone</h1>
         <p>Your fingerprint, face or device PIN makes your account. We pay the network fees, so there is nothing to set up.</p>
         {elsewhere && <p>Your dollars are on {other.name}, Circle's own chain, and none are on Stellar. A test wallet in this browser pays from there, Circle moves the dollars across, and they reach your account a few seconds later. You need no Stellar money and no network fee.</p>}
-        <p>This is Stellar's test network. The deposit is free test money, in dollars (Circle's test USDC) or in XLM, and the call price is worked out as if it were real.</p>
+        {config && !config.friendbotUrl && <p>Money is real here. You send your own XLM to your account, and what you don't use comes back to it.</p>}
+        {config?.friendbotUrl && <p>This is Stellar's test network. The deposit is free test money, in dollars (Circle's test USDC) or in XLM, and the call price is worked out as if it were real.</p>}
         {config?.realCalls && config.realCallsLeft !== null && (
           <p>{config.realCallsLeft === 0
             ? "This hour's real calls are used up, so try the echo line now. It is simulated, and the payments for it are the same."
@@ -149,6 +153,8 @@ function FirstVisit() {
 
 /** Stands for dollars held on another chain in the "Paid in" choice. */
 const ELSEWHERE = 'elsewhere';
+
+const inDollars = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
 
 const PAID_IN: Record<string, string> = { USDC: 'Dollars (USDC)', XLM: 'XLM' };
 

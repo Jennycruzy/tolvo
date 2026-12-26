@@ -3,11 +3,20 @@ import { Asset, Networks } from '@stellar/stellar-sdk';
 /** Circle's test dollars on Stellar's test network. */
 export const TEST_DOLLARS = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
 
+export type Currency = 'XLM' | 'USDC';
+
+export interface Network {
+  name: string; passphrase: string; rpcUrl: string; friendbotUrl: string | null; historyUrl: string; explorer: string;
+  accountCode: string; fingerprintVerifier: string; depositCode: string; refundWait: number; priceFeed: string;
+  tokens: Record<Currency, string>;
+}
+
 /** Public addresses and code hashes this app relies on. */
-export const TESTNET = {
+export const TESTNET: Network = {
   name: 'testnet',
   passphrase: Networks.TESTNET,
   rpcUrl: 'https://soroban-testnet.stellar.org',
+  /** Makes free test accounts. Null where money is real. */
   friendbotUrl: 'https://friendbot.stellar.org',
   /** Keeps every past transaction; a node keeps about a week. */
   historyUrl: 'https://horizon-testnet.stellar.org',
@@ -19,8 +28,32 @@ export const TESTNET = {
   depositCode: 'aec4018844380c755946487a0b8d25b9665d17373f75a2e5731f1e0d8f7a3565',
   /** Ledgers between asking for a refund alone and being able to take it: about a minute. */
   refundWait: 12,
+  /** Reflector's public price feed for tokens outside Stellar. */
+  priceFeed: 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63',
   tokens: { XLM: Asset.native().contractId(Networks.TESTNET), USDC: TEST_DOLLARS.contractId(Networks.TESTNET) },
-} as const;
+};
+
+/** Stellar's main network, where money is real: no free accounts, no test money, and the same contract code. */
+export const MAINNET: Network = {
+  ...TESTNET,
+  name: 'mainnet',
+  passphrase: Networks.PUBLIC,
+  rpcUrl: 'https://mainnet.sorobanrpc.com',
+  friendbotUrl: null,
+  historyUrl: 'https://horizon.stellar.org',
+  explorer: 'https://stellar.expert/explorer/public',
+  fingerprintVerifier: process.env.FINGERPRINT_VERIFIER ?? '',
+  priceFeed: 'CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN',
+  tokens: {
+    XLM: Asset.native().contractId(Networks.PUBLIC),
+    USDC: new Asset('USDC', 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN').contractId(Networks.PUBLIC),
+  },
+};
+
+/** The test network with the main network's rules, for trying a real-money run without real money. */
+export const REHEARSAL: Network = {
+  ...TESTNET, friendbotUrl: null, fingerprintVerifier: process.env.FINGERPRINT_VERIFIER ?? TESTNET.fingerprintVerifier,
+};
 
 /**
  * Circle's own route for dollars between Arc's test network and Stellar's. Addresses are from
@@ -44,8 +77,6 @@ export const ARC = {
   attestations: 'https://iris-api-sandbox.circle.com',
 } as const;
 
-export type Network = typeof TESTNET;
-export type Currency = keyof Network['tokens'];
 
 /** The name of the currency a token address stands for, if it is one we know. */
 export function currencyOf(network: Network, token: string): Currency | null {

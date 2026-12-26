@@ -3,6 +3,9 @@ import { IndexedDBStorage, SmartAccountKit } from 'smart-account-kit';
 import { patiently } from '@tolvo/ledger';
 import type { SiteConfig } from './api.ts';
 
+/** Where a visitor on the main network can keep the key of the ordinary account that pays for leaving without us. */
+const OWN_PAYER = 'tolvo:fee-payer';
+
 /** An account opened with a fingerprint, face or device PIN. It holds the money; we never can. */
 export class CallerAccount {
   readonly #kit: SmartAccountKit;
@@ -57,12 +60,10 @@ export class CallerAccount {
 
   /**
    * Sends a request without our service. A fingerprint account cannot pay a network fee itself, so a
-   * throwaway account pays: free test money here, any funded account on the main network.
+   * throwaway account pays on the test network, and the visitor's own funded account on the main network.
    */
   async sendAlone(operation: xdr.Operation): Promise<{ hash: string }> {
-    const payer = Keypair.random();
-    const funded = await fetch(`https://friendbot.stellar.org/?addr=${payer.publicKey()}`);
-    if (!funded.ok) throw new Error('The test network did not give us an account to pay the fee. Try again in a minute.');
+    const payer = await this.#feePayer();
     const { func, auth } = await this.#sign(operation, payer.publicKey());
     const source = await patiently(() => this.#rpc.getAccount(payer.publicKey()));
     const draft = new TransactionBuilder(source, { fee: '1000000', networkPassphrase: this.#config.passphrase })
@@ -81,6 +82,19 @@ export class CallerAccount {
     const result = await patiently(() => this.#rpc.pollTransaction(sent.hash, { attempts: 40 }));
     if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error('The network refused that request.');
     return { hash: sent.hash };
+  }
+
+  async #feePayer(): Promise<Keypair> {
+    const { friendbotUrl } = this.#config;
+    if (!friendbotUrl) {
+      const own = localStorage.getItem(OWN_PAYER);
+      if (!own) throw new Error('Taking the money back alone needs any Stellar account with a little XLM to pay the network fee.');
+      return Keypair.fromSecret(own);
+    }
+    const payer = Keypair.random();
+    const funded = await fetch(`${friendbotUrl}?addr=${payer.publicKey()}`);
+    if (!funded.ok) throw new Error('The test network did not give us an account to pay the fee. Try again in a minute.');
+    return payer;
   }
 
   async #sign(operation: xdr.Operation, sender = this.#config.feePayer): Promise<{ func: xdr.HostFunction; auth: xdr.SorobanAuthorizationEntry[] }> {

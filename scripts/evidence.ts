@@ -1,6 +1,6 @@
 /** Runs of the whole loop that anyone can check again with `npm run verify`. */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import type { Bill } from '@tolvo/ledger';
 
 export interface Run {
@@ -26,8 +26,10 @@ export interface Evidence {
 export const EVIDENCE_FILE = 'evidence/testnet.json';
 
 export function readEvidence(file = EVIDENCE_FILE): Evidence {
-  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Evidence) : { network: 'testnet', runs: [] };
+  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Evidence) : { network: basename(file, '.json'), runs: [] };
 }
+
+export const evidenceFile = (network: string) => `evidence/${network}.json`;
 
 export function record(run: Run, file = EVIDENCE_FILE): void {
   const evidence = readEvidence(file);

@@ -112,6 +112,8 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       rpcUrl: network.rpcUrl,
       historyUrl: network.historyUrl,
       explorer: network.explorer,
+      /** Null where money is real: accounts are then not free and nothing is given away. */
+      friendbotUrl: network.friendbotUrl,
       accountCode: network.accountCode,
       fingerprintVerifier: network.fingerprintVerifier,
       depositCode: network.depositCode,
@@ -166,7 +168,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
   app.post('/api/test-money', async (c) => {
     const who = visitor(c);
     const { account, currency = 'XLM' } = await read<{ account?: string; currency?: string }>(c);
-    if (!account || !/^C[A-Z2-7]{55}$/.test(account)) throw new Refusal('BAD_REQUEST');
+    if (!network.friendbotUrl || !account || !/^C[A-Z2-7]{55}$/.test(account)) throw new Refusal('BAD_REQUEST');
     if (currency !== 'XLM' && !(currency === 'USDC' && dollars?.ready)) throw new Refusal('BAD_REQUEST');
     if (store.testMoneyBy(who, Date.now() - 86_400_000) >= 40) throw new Refusal('TOO_MANY');
     if (!store.giveTestMoney(account, currency, who, Date.now())) return c.json({ hash: null, already: true });

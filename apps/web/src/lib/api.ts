@@ -12,7 +12,7 @@ export interface OtherChain {
 export interface Currency { code: string; token: string; price: { value: string; at: number } | null }
 
 export interface SiteConfig {
-  network: string; passphrase: string; rpcUrl: string; historyUrl: string; explorer: string;
+  network: string; passphrase: string; rpcUrl: string; historyUrl: string; explorer: string; friendbotUrl: string | null;
   accountCode: string; fingerprintVerifier: string; depositCode: string; refundWait: number;
   otherChain: OtherChain | null;
   currencies: Currency[]; recipient: string; feePayer: string;

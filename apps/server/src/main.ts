@@ -33,15 +33,22 @@ desk.usePhones({ echo: new EchoLine(desk), real: telnyx });
 
 for (const key of [config.feeKey, config.collectKey]) {
   const missing = await chain.rpc.getAccount(key.publicKey()).then(() => false, () => true);
-  if (missing) await fetch(`${config.network.friendbotUrl}?addr=${key.publicKey()}`);
+  if (missing && !config.network.friendbotUrl) throw new Error(`Account ${key.publicKey()} has no money on this network`);
+  if (missing) await fetch(`${config.network.friendbotUrl!}?addr=${key.publicKey()}`);
 }
-await dollars.stock();
-setInterval(() => void dollars.stock(), 3_600_000).unref();
+// Test dollars, here and on the other chain, exist only where accounts are free.
+const free = config.network.friendbotUrl !== null;
+if (free) {
+  await dollars.stock();
+  setInterval(() => void dollars.stock(), 3_600_000).unref();
+}
 // Not awaited: a visitor can call at once, and pay from the other chain as soon as its stock is there.
 const arrivals = new Arrivals(chain, store, config.feeKey);
-void arrivals.stock();
-setInterval(() => void arrivals.stock(), 600_000).unref();
-setInterval(() => void arrivals.finishWaiting(), 30_000).unref();
+if (free) {
+  void arrivals.stock();
+  setInterval(() => void arrivals.stock(), 600_000).unref();
+  setInterval(() => void arrivals.finishWaiting(), 30_000).unref();
+}
 await desk.recover();
 setInterval(() => void desk.settleWaiting(), 30_000).unref();
 

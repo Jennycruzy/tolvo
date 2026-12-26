@@ -3,7 +3,9 @@ import { CallerAccount } from './account.ts';
 import { api, ApiError, type Currency, type DepositView, type Quote, type SiteConfig } from './api.ts';
 import { Call, type CallView } from './call.ts';
 import { forgetDeposit, openDeposit, rememberedDeposit, type OpenDeposit } from './deposit.ts';
-import { centsIn } from './format.ts';
+import { rpc } from '@stellar/stellar-sdk';
+import { readBalance } from '@tolvo/ledger';
+import { amount, centsIn } from './format.ts';
 import { forgetPayment, keepPayment, rememberedPayment, type Payer, type Payment } from './payment.ts';
 
 export interface Session {
@@ -93,6 +95,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const { payFrom } = await import('./otherchain.ts');
         used = await payFrom(from, config.otherChain!, mine, wanted, step);
         setPayment(used);
+      } else if (!config.friendbotUrl) {
+        // Money is real here, so it has to come from the visitor.
+        const has = await readBalance(new rpc.Server(config.rpcUrl), config.passphrase, chosen.token, mine);
+        if (has < wanted) throw new ApiError('ACCOUNT_LOW', `Your account is ready. Send it ${amount(wanted - has, chosen.code)} at ${mine}, then press Start again.`);
       } else {
         step('Putting free test money in your account.');
         await api('/test-money', { account: mine, currency: chosen.code });

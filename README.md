@@ -19,7 +19,7 @@ makes sure we can never collect more than you signed. It is the one rule the who
 
 | Path | Time | What you will see |
 |---|---|---|
-| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside Wells Fargo, JetBlue or Air Canada and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
+| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
 | `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all seven bills are re-checked. Our server is never asked. |
@@ -261,18 +261,22 @@ For real phone calls, copy `.env.example` to `.env`, add a Telnyx key, and run `
 creates the phone connection with calls held by default and prints the two values to add. If your Telnyx account has an
 hourly cap on calls, set `REAL_CALLS_PER_HOUR` and visitors are told before they pay.
 
+To run where money is real, set `STELLAR_NETWORK=mainnet` with your own two funded keys and run `node scripts/network-setup.ts`. It
+says what the network is missing and what that costs, and does it with `--pay`. Nothing is given away there: visitors send
+their own XLM. `STELLAR_NETWORK=rehearsal` is the test network with those same rules, and `e2e/real-money.ts` is the visit in Chrome.
+
 ## What is real and what is simulated
 
 | | |
 |---|---|
 | Accounts, deposits, signed totals, collection, refunds | Real, on Stellar's test network. Every one has a transaction you can look up. |
 | The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
-| The phone network | Real. Calls go through Telnyx. The live site rings three company lines from the directory, Wells Fargo, JetBlue and Air Canada, each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
+| The phone network | Real. Calls go through Telnyx. The live site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
 | Dollars paid on Arc | Real test USDC, moved by Circle's own contracts on both test networks. The test wallet is a throwaway key made in your browser, and we give it the test dollars. |
 | The phone company's record on a bill | Our copy of what the phone company told us. It is not signed by them, and the bill says so. |
 
 Limits: outgoing calls only, to the US and Canada. No text messages, no incoming calls, no number of your own, no
-emergency calls. Real calls cost real money while the deposits are test money, so the live site rings only those five
+emergency calls. Real calls cost real money while the deposits are test money, so the live site rings only those twelve
 lines and the echo line, ten real calls an hour in all. Calling a number you type, or any other in the directory, is built and tested and is switched off there. In your own
 copy with your own Telnyx key it is on, with calls of up to 90 seconds and three a day per visitor. Deposits are capped at $5.
 Fingerprint accounts run on the test network. The deposit contract and the account code are public and have not been

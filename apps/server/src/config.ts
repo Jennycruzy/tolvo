@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Keypair } from '@stellar/stellar-sdk';
 import { parseAmount } from '@tolvo/meter';
-import { TESTNET } from './network.ts';
+import { MAINNET, REHEARSAL, TESTNET } from './network.ts';
 
 const env = process.env;
 
@@ -11,8 +11,13 @@ function key(name: string): Keypair {
   return secret ? Keypair.fromSecret(secret) : Keypair.random();
 }
 
+const network = { mainnet: MAINNET, rehearsal: REHEARSAL, testnet: TESTNET }[env.STELLAR_NETWORK || 'testnet'];
+if (!network) throw new Error('STELLAR_NETWORK has to be testnet, rehearsal or mainnet');
+// Throwaway keys would lose real money at the next restart.
+if (!network.friendbotUrl && !(env.COLLECT_KEY && env.FEE_KEY)) throw new Error('Set COLLECT_KEY and FEE_KEY: money is real on this network');
+
 export const config = {
-  network: TESTNET,
+  network,
   port: Number(env.PORT ?? 8890),
   host: env.HOST ?? '127.0.0.1',
   databasePath: env.DATABASE_PATH ?? 'data/tolvo.sqlite',
