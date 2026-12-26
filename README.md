@@ -11,7 +11,8 @@ the line drops. Whatever you did not use never left your control, and you can ta
 ![The call screen a few seconds after Stop paying was pressed](docs/img/stopped-paying.png)
 
 Press **Stop paying** during a call and the line dies about four seconds later, because the seconds you had already
-paid for ran out. Nobody at Tolvo decides that. It is the one rule the whole product is built on:
+paid for ran out. Our server hangs up at that moment, and the contract on Stellar
+makes sure we can never collect more than you signed. It is the one rule the whole product is built on:
 **seconds talked never pass seconds paid.**
 
 ## Judges: start here
