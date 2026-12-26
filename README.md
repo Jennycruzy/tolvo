@@ -20,10 +20,10 @@ paid for ran out. Nobody at Tolvo decides that. It is the one rule the whole pro
 |---|---|---|
 | **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Press **Call the US time line** and a real phone rings in Colorado: the US government's clock, ticking. Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all five bills are re-checked. Our server is never asked. |
+| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all six bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | 15 seconds | 105 tests of the money rules, the call rules and the bill check. |
+| `npm test` | 15 seconds | 108 tests of the money rules, the call rules and the bill check. |
 
 ## Check it yourself
 
@@ -38,6 +38,21 @@ transaction collected 0.0046676 USDC. Then the visitor took the rest back with o
 | [`58264e0a…283eab`](https://stellar.expert/explorer/testnet/tx/58264e0a432dc0c28868aafc8c610d5cd87d67959d5a317aa6feed3865283eab) | [`45b19d5a…b76a2d`](https://stellar.expert/explorer/testnet/tx/45b19d5a3d7e104a668a8259c43537a3b23b876cbef2762f6d9c8ff39ab76a2d) | [`98c7aa98…29715e`](https://stellar.expert/explorer/testnet/tx/98c7aa984c6da9dc4fbbb99c94f4a9b75c891dc9c07bc12c773f9a197229715e) | [`e6cc08af…db893f`](https://stellar.expert/explorer/testnet/tx/e6cc08af78f22ba63bdc10bff440bb5c3248205f813ae33c94f4df7d60db893f) | [`65bc5d00…44f2fe`](https://stellar.expert/explorer/testnet/tx/65bc5d009ea1c0d91fb43810353b9df8644bfe8397716f9249f370ff6944f2fe) |
 
 ![The bill for a call to a real phone line, with seven checks, each answered Yes](docs/img/real-call-bill.png)
+
+### A call to a real company line
+
+The same page then rang a line from our directory: Wells Fargo's number for credit card customers outside the US. A
+recorded voice answered with "Thank you for calling Wells Fargo" and read out its menu. Then the browser stopped paying,
+and the line dropped 4.1 seconds later. We billed 25 seconds, the phone company recorded 25, and
+the caller paid 0.008335 USDC. We have no connection with Wells Fargo.
+
+| Account made | Deposit opened | Call collected |
+|---|---|---|
+| [`4d8bfd65…1c7d9c`](https://stellar.expert/explorer/testnet/tx/4d8bfd65f360a034f396762ca23d9d44fffa4610be310c31fb6c7275ec1c7d9c) | [`9a158a96…fc7d31`](https://stellar.expert/explorer/testnet/tx/9a158a9672dd8e5d76c0cff19aefadc724ae4b4d02d3309f1f774f32dffc7d31) | [`19407e8c…9c0914`](https://stellar.expert/explorer/testnet/tx/19407e8cb17714cd1a1676f6734e8b93eece796b9b9504a9c0685b036c9c0914) |
+
+This visit ends at the bill: a public Stellar node refused a request when the refund was asked for, and the page gave up.
+It now asks again, and `FLAKY=1 node e2e/loop.ts` runs a whole visit in which the node
+refuses the first request of each kind while the money is taken back.
 
 ### The whole loop, in dollars and in XLM
 
@@ -172,7 +187,7 @@ browser, the service that pays only the fees it should, the refund that needs no
 | Someone uses the browser phone without paying | Every browser call is held by the phone company until our server, having seen payment, connects it. | `hangs up a browser call that nobody paid for` |
 | Our fee account is drained | Fees are paid only for making an account, opening a deposit set up our way, and the caller's own three requests on it. | `refuses any deposit setting we did not choose` |
 | Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
-| Our service disappears | You ask the contract for the rest and take it after the wait. All five recorded runs end this way, and in the three Chrome runs `npm run verify` confirms that our service's account took no part. | `npm run verify` |
+| Our service disappears | You ask the contract for the rest and take it after the wait. Five of the six recorded runs end this way (the sixth stops at the bill), and in the three Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
 | The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them; the hourly and daily caps on all real calls do. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
 | Your dialled numbers leak | They are never stored. Limits use a keyed one-way mark. No number appears on a bill, in a log or in this repository. | `real lines are limited, and the dialled number is stored nowhere` |
 
@@ -213,7 +228,7 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 105 tests
+npm test                                  # 108 tests
 node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
 node e2e/money.ts http://localhost:8890   # add to a deposit, send it all back, start again in the other currency
 ```
