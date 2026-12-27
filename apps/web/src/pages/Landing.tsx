@@ -106,7 +106,7 @@ export function Landing() {
             <li>It can't reach emergency services. Use a normal phone.</li>
             <li>It doesn't receive calls or send texts.</li>
             <li>It won't ring a number that asked not to be rung. <Link href="/app/never-call">Take your number off our reach.</Link></li>
-            <li>It runs on Stellar's test network, with free test money. Real calls still cost us, so for now this site rings ten company lines, two US government time lines and a simulated echo line, a few times an hour.</li>
+            <li>This site gives you free test money, and rings ten company lines, two US government time lines and a simulated echo line, a few times an hour. <a href="/real">With your own USDC or XLM</a> you can dial any line in the directory and talk for ten minutes.</li>
             <li>The contracts that hold the money are public code that hasn't been audited, so nobody can put in more than $5.</li>
           </ul>
         </section>

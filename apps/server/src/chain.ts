@@ -23,6 +23,9 @@ export class ChainError extends Error {
   }
 }
 
+/** About one ledger. */
+const BUSY_WAIT_MS = 4_000;
+
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
@@ -123,7 +126,13 @@ export class Chain {
 
   async #confirm(ready: Transaction): Promise<Sent> {
     const fee = BigInt(ready.fee);
-    const sent = await this.rpc.sendTransaction(ready);
+    let sent = await this.rpc.sendTransaction(ready);
+    // The main network's nodes ask for a moment's patience now and then. Stellar takes one signed transaction once,
+    // so sending the very same one again is safe.
+    for (let tries = 0; sent.status === 'TRY_AGAIN_LATER' && tries < 8; tries++) {
+      await sleep(BUSY_WAIT_MS);
+      sent = await this.rpc.sendTransaction(ready);
+    }
     if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
       throw new ChainError('failed', `Network did not take the transaction (${sent.status})`);
     }

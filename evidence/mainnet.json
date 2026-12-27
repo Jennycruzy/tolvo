@@ -1,0 +1,58 @@
+{
+  "network": "mainnet",
+  "runs": [
+    {
+      "kind": "browser",
+      "at": "2026-12-27T19:31:51.302Z",
+      "site": "https://tolvo-real.38.49.219.205.sslip.io",
+      "deposit": "CCSMXW2LNQZOGQWFX7K5MQ7HGZF2H6GHHTLWBM7WYJYECYCZY762LBZW",
+      "bill": {
+        "id": "d9fa8c27f31a727a766eb815",
+        "line": "jetblue",
+        "country": "US",
+        "real": true,
+        "state": "settled",
+        "code": "PAYMENT_STOPPED",
+        "currency": "XLM",
+        "deposit": "CCSMXW2LNQZOGQWFX7K5MQ7HGZF2H6GHHTLWBM7WYJYECYCZY762LBZW",
+        "startedAt": 1798399791600,
+        "endedAt": 1798399816301,
+        "seconds": 25,
+        "ratePerSecond": "28941",
+        "settledBefore": "0",
+        "total": "723525",
+        "charge": "723525",
+        "signature": "4794560b765c07bcf88b475949cdd78cc9edc07f81e47ad9d60c14fe676751fa36e1ff57daaa11fea174bcb3abe490450f56a4f07a1a6786ca65ed00aab6ac01",
+        "settleHash": "aacae025333a998c6a5e6a5ceb0c6b52e0f9f9292f9a11b5c7171a9782fc9271",
+        "price": {
+          "value": "11518004379657",
+          "at": 1798399500
+        },
+        "carrier": {
+          "seconds": 25,
+          "billedSeconds": 60,
+          "cost": "0.0080",
+          "notice": {
+            "body": "{\n  \"data\": {\n    \"event_type\": \"call.cost\",\n    \"id\": \"826c666a-bd64-4161-b4ba-9d32f0a575fd\",\n    \"occurred_at\": \"2026-12-27T19:30:16.712057Z\",\n    \"payload\": {\n      \"billed_duration_secs\": 60,\n      \"billing_group_id\": null,\n      \"call_control_id\": \"v3:vcoptnerP1N0kIzowZytdlcEfFPARoK9tuhpy8rJAH3oES-MjjBelQ\",\n      \"call_leg_id\": \"e0d3167d-022b-11f2-8256-02420a0ddb1f\",\n      \"call_session_id\": \"e074e83a-022b-11f2-adb1-02420a0dd81f\",\n      \"client_state\": \"cGhvbmU6ZDlmYThjMjdmMzFhNzI3YTc2NmViODE1\",\n      \"connection_id\": \"3124370664044102752\",\n      \"cost_parts\": [\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"sip-trunking\",\n          \"cost\": \"0.0050\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.005\"\n        },\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"call-control\",\n          \"cost\": \"0.0020\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.00200\"\n        }\n      ],\n      \"flow_destination\": \"non_telnyx_pstn_number\",\n      \"status\": \"success\",\n      \"total_cost\": \"0.0070\"\n    },\n    \"record_type\": \"event\"\n  },\n  \"meta\": {\n    \"attempt\": 1,\n    \"delivered_to\": \"https://tolvo-real.38.49.219.205.sslip.io/api/telnyx\"\n  }\n}",
+            "timestamp": "1798399816",
+            "signature": "7NnzjZykKA9yG10lfM+1BFGde0lB8ZmlOaiYS3WgNXpVgXTWZVGoN+h/IkkjFF9gZ6Kfg+CjOeGPUZh18HXFDg=="
+          }
+        },
+        "network": "mainnet",
+        "collect": null
+      },
+      "feePayer": "GCFREWTDAMRWGD4U5O5FLNASFWKHTM6CJQ6H3HJBXJQB733XDG7WSOMZ",
+      "transactions": {
+        "accountMade": "d0f96b73486952b2e02f1a92800355a1273fec9703e7c7135405a971386dd7aa",
+        "opened": "3ee45aef4d8ff850a963fe01455a38e4a80f7f513b994c0a8c23547ee6d06cd3",
+        "collected": "aacae025333a998c6a5e6a5ceb0c6b52e0f9f9292f9a11b5c7171a9782fc9271",
+        "askedBack": "dfc8d91375b310d1f30a9b14664787be1302cbbd1cc05f8d47460ad3666a16a7",
+        "returned": "39b807848569090873f665eaf145a656736934637dfe37d91a77c2d6b5afba8e"
+      },
+      "measured": {
+        "dropAfterStopSeconds": 4.3,
+        "refundWaitSeconds": 70
+      }
+    }
+  ]
+}

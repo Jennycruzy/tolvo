@@ -35,6 +35,9 @@ const proof: Pick<Run, 'transactions' | 'measured'> = { transactions: {}, measur
 try {
   await page.evaluate((secret) => localStorage.setItem('tolvo:fee-payer', secret), visitor.secret());
   await page.getByLabel('$0.25', { exact: true }).check({ timeout: 20_000 });
+  // Where dollars are taken too, they are offered first. This visitor holds XLM.
+  const xlm = page.getByLabel('XLM', { exact: true });
+  if (await xlm.count()) await xlm.check();
   const start = page.getByRole('button', { name: 'Start with $0.25' });
   await start.click();
   const ask = await page.locator('.status', { hasText: 'Your account is ready' }).textContent({ timeout: 90_000 });

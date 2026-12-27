@@ -92,7 +92,7 @@ for (const [index, run] of evidence.runs.entries()) {
 // Calls a company paid for, through Tolvo's own contract.
 if (NETWORK.collect) {
   const { contract, code } = NETWORK.collect;
-  const runs = readCollect();
+  const runs = readCollect(NETWORK.name);
   console.log(`Tolvo's own contract, and ${runs.length} calls it paid for`);
   line((await readCode(node, contract)) === code, 'the contract runs the code this repository builds', `code ${code.slice(0, 12)}…, rebuild it with: stellar contract build --locked`);
   const did = { opened: 'money put behind the line', setAside: 'the most this call could cost set aside, before it rang', stopped: 'the company stopped the line', collected: 'the seconds talked collected' };
@@ -117,9 +117,10 @@ if (NETWORK.collect) {
 // Whatever the README shows must exist. A hash or address nobody can find is treated as a failure.
 if (NETWORK === TESTNET && existsSync('README.md')) {
   const text = readFileSync('README.md', 'utf8');
-  const known = new Set([...evidence.runs, ...readEvidence(evidenceFile('mainnet')).runs].flatMap((run) => [...Object.values(run.transactions), run.deposit]).concat(readCollect().flatMap((run) => Object.values(run.transactions))));
+  const known = new Set([...evidence.runs, ...readEvidence(evidenceFile('mainnet')).runs].flatMap((run) => [...Object.values(run.transactions), run.deposit]).concat(['testnet', 'mainnet'].flatMap(readCollect).flatMap((run) => Object.values(run.transactions))));
   const hashes = [...new Set(text.match(/\b[0-9a-f]{64}\b/g) ?? [])];
-  const contracts = [...new Set(text.match(/\bC[A-Z2-7]{55}\b/g) ?? [])];
+  // Main network contracts named in the README are checked in the main network's own half.
+  const contracts = [...new Set(text.match(/\bC[A-Z2-7]{55}\b/g) ?? [])].filter((address) => address !== MAINNET.collect!.contract && address !== MAINNET.fingerprintVerifier);
   console.log(`README: ${hashes.length} hashes and ${contracts.length} contract addresses`);
   for (const hash of hashes) {
     if (known.has(hash)) line(true, `${hash}`, 'a recorded run, checked above');

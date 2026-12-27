@@ -285,6 +285,21 @@ test('our own lines get test money once, and more only when it runs low', async 
   assert.throws(() => collect.invite('jetblue', pass), refused('POOL_UNKNOWN'));
 });
 
+test('where money is real our own lines hold less of it, in XLM', async () => {
+  const { ECHO } = await import('../src/lines.ts');
+  const small = new Collect({ network: TESTNET, rpc: {}, send: async (operation: xdr.Operation) => {
+    const body = operation.body as unknown as { invokeHostFunctionOp: { hostFunction: { invokeContract: xdr.InvokeContractArgs } } };
+    const args = body.invokeHostFunctionOp.hostFunction.invokeContract.args.map((value) => scValToNative(value) as unknown);
+    sent.push({ fn: 'open', args });
+    return { hash: 'h', ledger: 1, returned: 9 };
+  } } as unknown as Chain, new Store(':memory:'), {
+    collectKey, sponsorKey, secret: 'test', price: async () => DOLLAR, accepts: () => true, ownToken: TESTNET.tokens.XLM, ownPool: 200_000n,
+  });
+  await small.stock([ECHO]);
+  assert.equal(sent[0]!.args[1], TESTNET.tokens.XLM);
+  assert.equal(sent[0]!.args[6], 2_000_000n, 'twenty cents, not fifty');
+});
+
 test('two companies opening a line at the same moment both get one', async () => {
   mock.timers.reset();
   let sends = 0;

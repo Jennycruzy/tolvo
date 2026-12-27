@@ -6,7 +6,7 @@
  *   3. Someone opens the company's link in a browser that has never been here.
  *   node e2e/collect.ts https://site [folder for screenshots]
  * LINE="JetBlue" rings that line free in part 1. The default is the simulated echo line.
- * RECORD=1 writes both calls to evidence/testnet.json for `npm run verify`.
+ * RECORD=1 writes the calls to evidence/collect.json, or collect-mainnet.json, for `npm run verify`.
  */
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
@@ -43,10 +43,14 @@ async function checkBill(page: Page, least: number): Promise<CollectRun['bill']>
   return page.evaluate(async (id) => (await fetch(`/api/calls/${id}`)).json(), new URL(page.url()).pathname.split('/').pop());
 }
 
+const networkOf = (page: Page): Promise<string> => page.evaluate(async () => (await (await fetch('/api/config')).json()).network);
+
 async function free(): Promise<void> {
   const { page, done } = await openSite('/', width);
   try {
-    await page.getByRole('link', { name: 'Call a company free' }).first().click();
+    // The real-money site opens at the phone, without the front page.
+    const front = page.getByRole('link', { name: 'Call a company free' }).first();
+    if (!new URL(page.url()).pathname.startsWith('/app')) await front.click();
     const button = page.getByRole('button', { name: `Call ${LINE} free` });
     await button.waitFor({ timeout: 60_000 });
     await shot(page, 'c1-free-lines');
@@ -68,7 +72,7 @@ async function free(): Promise<void> {
     const bill = await checkBill(page, LINE === 'Echo line' ? 6 : 7);
     await shot(page, 'c4-free-bill');
     await fits(page);
-    if (process.env.RECORD) recordCollect({ kind: 'free call', at: new Date().toISOString(), site: SITE, bill, transactions: { setAside: bill.collect!.startHash!, collected: bill.settleHash! }, measured: { answeredAfterPressSeconds: Math.round(wait * 10) / 10 } });
+    if (process.env.RECORD) recordCollect({ kind: 'free call', at: new Date().toISOString(), site: SITE, bill, transactions: { setAside: bill.collect!.startHash!, collected: bill.settleHash! }, measured: { answeredAfterPressSeconds: Math.round(wait * 10) / 10 } }, await networkOf(page));
   } catch (error) {
     await shot(page, 'c-failed-free');
     throw error;
@@ -116,7 +120,7 @@ async function company(): Promise<void> {
     const [opened, stopped] = [await hash('Money put behind'), await hash('Line stopped')];
     await own.locator('.done li', { hasText: 'The company stopped the line' }).locator('a').click();
     const bill = await checkBill(page, 6);
-    if (process.env.RECORD) recordCollect({ kind: 'company', at: new Date().toISOString(), site: SITE, bill, transactions: { opened, setAside: bill.collect!.startHash!, stopped, collected: bill.settleHash! }, measured: { dropAfterStopSeconds: Math.round(drop * 10) / 10 } });
+    if (process.env.RECORD) recordCollect({ kind: 'company', at: new Date().toISOString(), site: SITE, bill, transactions: { opened, setAside: bill.collect!.startHash!, stopped, collected: bill.settleHash! }, measured: { dropAfterStopSeconds: Math.round(drop * 10) / 10 } }, await networkOf(page));
 
     // The link still opens, in a browser that has never been here, and says the line is stopped.
     const other = await openSite(link.slice(new URL(link).origin.length), width);

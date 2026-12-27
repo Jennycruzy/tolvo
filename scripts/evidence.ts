@@ -50,12 +50,13 @@ export interface CollectRun {
   measured: { answeredAfterPressSeconds?: number; dropAfterStopSeconds?: number };
 }
 
-export const COLLECT_FILE = 'evidence/collect.json';
+const collectFile = (network: string) => network === 'mainnet' ? 'evidence/collect-mainnet.json' : 'evidence/collect.json';
 
-export function readCollect(): CollectRun[] {
-  return existsSync(COLLECT_FILE) ? (JSON.parse(readFileSync(COLLECT_FILE, 'utf8')) as { runs: CollectRun[] }).runs : [];
+export function readCollect(network: string): CollectRun[] {
+  const file = collectFile(network);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { runs: CollectRun[] }).runs : [];
 }
 
-export function recordCollect(run: CollectRun): void {
-  writeFileSync(COLLECT_FILE, `${JSON.stringify({ runs: [...readCollect(), run] }, null, 2)}\n`);
+export function recordCollect(run: CollectRun, network: string): void {
+  writeFileSync(collectFile(network), `${JSON.stringify({ runs: [...readCollect(network), run] }, null, 2)}\n`);
 }

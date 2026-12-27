@@ -28,6 +28,7 @@ const collect = config.network.collect ? new Collect(chain, store, {
   collectKey: config.collectKey, sponsorKey: config.feeKey, secret: config.numberHashKey, price: (token) => prices.of(token), accepts,
   // Where money is real, the account that funds our lines holds only XLM.
   ownToken: free ? tokens.USDC : tokens.XLM,
+  ownPool: free ? undefined : 200_000n,
 }) : undefined;
 const desk = new Desk(chain, store, (token) => prices.of(token), {
   collectKey: config.collectKey,

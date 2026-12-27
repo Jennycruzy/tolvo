@@ -60,7 +60,7 @@ const { data: made } = oldConnection
   : await telnyx<{ data: { id: string; outbound: { call_parking_enabled: boolean } } }>('POST', '/credential_connections', {
       ...connection,
       // Required by Telnyx, never used: browsers sign in with short-lived tokens.
-      user_name: `${NAME}${randomBytes(6).toString('hex')}`,
+      user_name: `${NAME.replace(/[^a-z0-9]/gi, '')}${randomBytes(6).toString('hex')}`,
       password: randomBytes(24).toString('hex'),
     });
 if (!made.outbound.call_parking_enabled) throw new Error('Calls are not being held. Do not go live like this.');

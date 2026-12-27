@@ -50,18 +50,19 @@ export const MAINNET: Network = {
   ...TESTNET,
   name: 'mainnet',
   passphrase: Networks.PUBLIC,
-  rpcUrl: 'https://mainnet.sorobanrpc.com',
+  /** Any public node will do. The browser uses the same one, and a bill can be checked against any other. */
+  rpcUrl: process.env.RPC_URL || 'https://mainnet.sorobanrpc.com',
   friendbotUrl: null,
   historyUrl: 'https://horizon.stellar.org',
   explorer: 'https://stellar.expert/explorer/public',
-  fingerprintVerifier: process.env.FINGERPRINT_VERIFIER ?? '',
+  fingerprintVerifier: process.env.FINGERPRINT_VERIFIER || 'CCLA3LADZQQOLQKU64J3WQPNSRNHMGLGEDSORU6CQGFYZBKUUPCF72X6',
   priceFeed: 'CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN',
   tokens: {
     XLM: Asset.native().contractId(Networks.PUBLIC),
     USDC: REAL_DOLLARS.contractId(Networks.PUBLIC),
   },
   dollar: REAL_DOLLARS,
-  collect: process.env.COLLECT_CONTRACT ? { contract: process.env.COLLECT_CONTRACT, code: TESTNET.collect!.code } : null,
+  collect: { contract: process.env.COLLECT_CONTRACT || 'CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T', code: TESTNET.collect!.code },
 };
 
 /** The test network with the main network's rules, for trying a real-money run without real money. */

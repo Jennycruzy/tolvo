@@ -13,9 +13,8 @@ import type { CallRow, Store } from './store.ts';
 const PASS_LIVES_SECONDS = 3_600;
 /** Too short to be worth ringing for. */
 const SHORTEST_CALL = 20;
-/** What we keep behind each of our own lines, in micro-dollars, and when we add to it. */
+/** What we keep behind each of our own lines, in micro-dollars, unless told otherwise. We add to it below three tenths. */
 const OWN_POOL = 500_000n;
-const OWN_POOL_LOW = 150_000n;
 
 /** How a pool is written wherever a deposit's address would be. */
 export const poolName = (contract: string, pool: number) => `${contract}:${pool}`;
@@ -36,6 +35,8 @@ export interface CollectSettings {
   accepts: (token: string) => boolean;
   /** What our own pools are held in. Dollars unless said otherwise. */
   ownToken?: string;
+  /** How much we keep behind each of our own lines, in micro-dollars. */
+  ownPool?: bigint;
   now?: () => number;
 }
 
@@ -161,16 +162,17 @@ export class Collect {
   async stock(lines: Line[]): Promise<void> {
     const { sponsorKey, collectKey } = this.#settings;
     const token = this.#settings.ownToken ?? this.#chain.network.tokens.USDC;
+    const most = this.#settings.ownPool ?? OWN_POOL;
     for (const line of lines) {
       try {
         const worth = await this.#settings.price(token);
-        const full = microDollarsToUnits(OWN_POOL, worth);
+        const full = microDollarsToUnits(most, worth);
         const key = this.#keyFor(line.id);
         const own = this.#store.ownPool(line.id);
         const pool = own?.pass_key === key.publicKey() ? await this.read(own.pool) : null;
         const sponsor = new Address(sponsorKey.publicKey()).toScVal();
         if (own && pool && pool.stoppedAt === null) {
-          if (pool.free + pool.held >= microDollarsToUnits(OWN_POOL_LOW, worth)) continue;
+          if (pool.free + pool.held >= microDollarsToUnits(most * 3n / 10n, worth)) continue;
           await this.#send('fund', [u32(own.pool), sponsor, i128(full - pool.free)], sponsorKey);
           continue;
         }
