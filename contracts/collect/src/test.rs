@@ -2,7 +2,7 @@ extern crate std;
 
 use ed25519_dalek::{Signer, SigningKey};
 use soroban_sdk::{
-    testutils::{Address as _, AuthorizedFunction, Ledger as _},
+    testutils::{Address as _, AuthorizedFunction, EnvTestConfig, Ledger as _},
     token::{StellarAssetClient, TokenClient},
     Address, BytesN, Env, String,
 };
@@ -47,7 +47,10 @@ fn sign(env: &Env, key: &SigningKey, message: &Bytes) -> BytesN<64> {
 
 impl World {
     fn new() -> World {
-        let env = Env::default();
+        let env = Env::new_with_config(EnvTestConfig {
+            // One file per world would be tens of thousands of files.
+            capture_snapshot_at_drop: false,
+        });
         env.mock_all_auths();
         env.ledger().set_timestamp(NOON);
         let line = CollectClient::new(&env, &env.register(Collect, ()));
@@ -606,4 +609,265 @@ fn money_always_adds_up() {
         assert_eq!(put_in, taken + w.state().paid);
         assert_eq!(w.in_contract(), 0);
     }
+}
+
+/// How far the two searches below go. `SOAK=6 cargo test --release` looks much further than CI does.
+fn effort(usual: usize) -> usize {
+    std::env::var("SOAK")
+        .ok()
+        .and_then(|more| more.parse().ok())
+        .unwrap_or(usual)
+}
+
+impl World {
+    /// A second company's pool in the same contract, for the same token.
+    fn next_door(&self) -> World {
+        let pool_key = key(2);
+        let sponsor = Address::generate(&self.env);
+        StellarAssetClient::new(&self.env, &self.token.address).mint(&sponsor, &(PUT_IN * 10));
+        let pool = self.line.open(
+            &sponsor,
+            &self.token.address,
+            &self.collector,
+            &public(&self.env, &pool_key),
+            &String::from_str(&self.env, "echo"),
+            &PRICE,
+            &PUT_IN,
+        );
+        World {
+            env: self.env.clone(),
+            line: CollectClient::new(&self.env, &self.line.address),
+            token: TokenClient::new(&self.env, &self.token.address),
+            sponsor,
+            collector: self.collector.clone(),
+            pool_key,
+            pool,
+        }
+    }
+}
+
+/// Every possible order of the nine things that can happen to a line, a few steps deep: not a sample, all of them.
+#[test]
+fn no_order_of_events_breaks_the_rules() {
+    const EVENTS: usize = 9;
+    let depth = effort(4) as u32;
+    let mut paid_for = 0;
+    for path in 0..EVENTS.pow(depth) {
+        let w = World::new();
+        w.env.cost_estimate().budget().reset_unlimited();
+        let caller = w.invite(7, 25);
+        let opened = w.env.ledger().timestamp();
+        let (mut taken, mut calls, mut collected) = (0, 0u32, 0u32);
+        let mut stopped_after = None;
+        let mut rest = path;
+        for _ in 0..depth {
+            let before = w.state();
+            let holder = w.line.pass(&w.pool, &caller.pass);
+            match rest % EVENTS {
+                0 => calls += u32::from(w.start(&caller, 10).is_ok()),
+                1 => w.wait(6),
+                2 => w.wait(400),
+                3 => collected += u32::from(w.collect(&caller, holder.calls, 5).is_ok()),
+                4 => {
+                    // One second more than was set aside is never paid.
+                    assert!(w.collect(&caller, holder.calls, 11).is_err());
+                }
+                5 => {
+                    let _ = w.line.try_release(&w.pool, &caller.pass, &w.collector);
+                }
+                6 => {
+                    let early = holder.started_at.is_some_and(|at| {
+                        w.env.ledger().timestamp() < at.min(before.stopped_at.unwrap_or(at)) + 300
+                    });
+                    let done = w.line.try_release(&w.pool, &caller.pass, &w.sponsor);
+                    assert!(!(early && done.is_ok()), "path {path}");
+                }
+                7 => {
+                    if let Ok(back) = flat(w.line.try_stop(&w.pool)) {
+                        taken += back;
+                        stopped_after = Some(w.env.ledger().timestamp() - opened);
+                    }
+                }
+                _ => {
+                    taken += flat(w.line.try_withdraw(&w.pool, &1_000_000))
+                        .map(|()| 1_000_000)
+                        .unwrap_or(0);
+                }
+            }
+            rest /= EVENTS;
+            let now = w.state();
+            assert!(now.free >= 0 && now.held >= 0, "path {path}");
+            assert_eq!(
+                PUT_IN,
+                now.paid + taken + now.free + now.held,
+                "path {path}"
+            );
+            assert_eq!(w.in_contract(), now.free + now.held, "path {path}");
+            assert!(collected <= calls, "path {path}: a call was paid twice");
+            assert_eq!(now.paid, PRICE * 5 * i128::from(collected), "path {path}");
+            let clock = stopped_after.unwrap_or(w.env.ledger().timestamp() - opened);
+            assert!(now.paid <= PRICE * i128::from(clock), "path {path}");
+        }
+        paid_for += collected;
+    }
+    assert!(paid_for > 0, "no path ever paid for a call");
+}
+
+/// Two companies share the contract, the token, the phone service and the same callers. Someone keeps every
+/// signature ever made and tries each one everywhere.
+#[test]
+fn a_signature_pays_once_and_only_where_it_was_meant() {
+    struct Kept {
+        pool: u32,
+        pass: usize,
+        call: u32,
+        seconds: u32,
+        signature: BytesN<64>,
+    }
+    for seed in 1..=effort(6) as u64 {
+        let first = World::new();
+        first.env.cost_estimate().budget().reset_unlimited();
+        let pools = [first.next_door(), first];
+        let callers: Vec<Vec<Caller>> = pools
+            .iter()
+            .map(|w| (0..3).map(|n| w.invite(30 + n, 50_000)).collect())
+            .collect();
+        let mut kept: Vec<Kept> = Vec::new();
+        let mut state = seed;
+        let mut roll = |below: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % below
+        };
+        let (mut paid, mut refused) = (0, 0);
+        for _ in 0..250 {
+            let (at, who) = (roll(2) as usize, roll(3) as usize);
+            let (w, caller) = (&pools[at], &callers[at][who]);
+            let holder = w.line.pass(&w.pool, &caller.pass);
+            match roll(4) {
+                0 => {
+                    let seconds = 1 + roll(60) as u32;
+                    if let Ok(call) = w.start(caller, seconds) {
+                        let seconds = 1 + roll(u64::from(seconds)) as u32;
+                        let signature = w.talked(caller, call, seconds);
+                        kept.push(Kept {
+                            pool: w.pool,
+                            pass: who,
+                            call,
+                            seconds,
+                            signature,
+                        });
+                    }
+                    // An invitation from one company never opens the other's line.
+                    let other = &callers[1 - at][who];
+                    let stolen = w.line.try_start(
+                        &w.pool,
+                        &other.pass,
+                        &other.seconds,
+                        &other.expires,
+                        &other.invitation,
+                        &1,
+                    );
+                    assert!(stolen.is_err(), "seed {seed}");
+                }
+                1 => w.wait(roll(40)),
+                _ if kept.is_empty() => {}
+                _ => {
+                    let one = &kept[roll(kept.len() as u64) as usize];
+                    // Now and then the thief also lies about the seconds.
+                    let seconds = one.seconds + u32::from(roll(4) == 0);
+                    let clock = holder
+                        .started_at
+                        .map_or(0, |at| w.env.ledger().timestamp() - at);
+                    let meant = one.pool == w.pool
+                        && one.pass == who
+                        && one.call == holder.calls
+                        && one.seconds == seconds
+                        && holder.started_at.is_some()
+                        && u64::from(seconds) <= clock;
+                    let got = w
+                        .line
+                        .try_collect(&w.pool, &caller.pass, &seconds, &one.signature)
+                        .is_ok();
+                    assert_eq!(got, meant, "seed {seed}");
+                    if got {
+                        paid += 1;
+                    } else {
+                        refused += 1;
+                    }
+                }
+            }
+            let states = [pools[0].state(), pools[1].state()];
+            for now in &states {
+                assert_eq!(PUT_IN, now.paid + now.free + now.held, "seed {seed}");
+            }
+            let inside: i128 = states.iter().map(|now| now.free + now.held).sum();
+            assert_eq!(pools[0].in_contract(), inside, "seed {seed}");
+        }
+        assert!(paid > 0 && refused > 0, "seed {seed} tried too little");
+    }
+}
+
+/// A price nobody could pay stops calls from starting. It never locks the money behind the line.
+#[test]
+fn an_absurd_price_harms_nobody() {
+    for price in [i128::MAX, i128::MAX / 3_600 + 1, PUT_IN + 1] {
+        let mut w = World::new();
+        w.pool = w.line.open(
+            &w.sponsor,
+            &w.token.address,
+            &w.collector,
+            &public(&w.env, &w.pool_key),
+            &String::from_str(&w.env, "echo"),
+            &price,
+            &PUT_IN,
+        );
+        let caller = w.invite(8, LONGEST_CALL);
+        let before = w.state();
+        for seconds in [1, 2, LONGEST_CALL] {
+            let started = w.line.try_start(
+                &w.pool,
+                &caller.pass,
+                &caller.seconds,
+                &caller.expires,
+                &caller.invitation,
+                &seconds,
+            );
+            assert!(started.is_err());
+        }
+        assert_eq!(w.state(), before);
+        assert_eq!(w.line.stop(&w.pool), PUT_IN);
+    }
+}
+
+/// A call on a line with a hundred behind it costs the network what a call on a new line does, so a busy
+/// line never becomes too dear to collect.
+#[test]
+fn a_busy_line_costs_no_more_to_run() {
+    let busy = World::new();
+    let one_call = |w: &World, caller: &Caller| {
+        let call = w.start(caller, 30).unwrap();
+        w.wait(20);
+        let signature = w.talked(caller, call, 10);
+        w.line.collect(&w.pool, &caller.pass, &10, &signature);
+        let used = w.env.cost_estimate().resources();
+        (used.instructions, used.write_bytes)
+    };
+    let caller = busy.invite(9, 100_000);
+    for _ in 0..100 {
+        one_call(&busy, &caller);
+    }
+    // Both are measured in the same world: the test world itself slows a little with every step taken in it.
+    let quiet = busy.next_door();
+    let newcomer = quiet.invite(10, 100_000);
+    one_call(&quiet, &newcomer);
+    let (new, new_bytes) = one_call(&quiet, &newcomer);
+    let (old, old_bytes) = one_call(&busy, &caller);
+    std::println!("new line {new}/{new_bytes}, busy line {old}/{old_bytes}");
+    assert!(old <= new + new / 50, "{new} became {old}");
+    assert!(
+        old_bytes <= new_bytes + 16,
+        "{new_bytes} became {old_bytes}"
+    );
 }
