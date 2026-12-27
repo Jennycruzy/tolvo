@@ -183,6 +183,10 @@ each compare their own against it.
 During a call the server reads the pool every two seconds. When it sees a stop it hangs up, collects no second past the
 stop, and sends the rest home. An invitation link keeps the pass after the `#`, which browsers never send to a server.
 
+Pools are numbered in order, and a transaction names the records it will touch before it runs. Two `open`s in the same few
+seconds therefore expect the same number, and the second one fails with nothing moved. `againIfBeaten` in
+[`chain.ts`](../apps/server/src/chain.ts) sends it again after a random wait.
+
 A pool's record is paid up for thirty days whenever it is used. If it ever runs out, Stellar archives it and
 restores it unchanged for the next transaction that needs it.
 
@@ -193,6 +197,11 @@ echo line and Telnyx. For Telnyx, browser calls arrive on a connection that park
 until our server transfers them, so a stolen phone login cannot ring anyone. Webhooks are accepted only with a valid
 ed25519 signature and a timestamp inside five minutes. The phone company's own record of seconds, billed seconds and
 cost is stored beside ours and printed on the bill.
+
+The `call.cost` webhook for the phone's side is kept byte for byte with its timestamp and signature, and goes out with the bill.
+[`carrier.ts`](../packages/ledger/src/carrier.ts) checks it in the browser: Telnyx's key is written in the code, `client_state`
+must name this bill, and our seconds must fit in the minutes charged. A signed body can't have a part removed, so a
+webhook with a phone number anywhere in it is never kept (`#namesNobody` in `telnyx.ts`); in practice that means only `call.cost` is.
 
 ## Limits that protect other people
 

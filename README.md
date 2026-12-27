@@ -30,7 +30,7 @@ makes sure we can never collect more than you signed. It is the one rule the who
 | `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all seven bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | 15 seconds | 136 tests of the money rules, the call rules and the bill check. |
+| `npm test` | 15 seconds | 143 tests of the money rules, the call rules and the bill check. |
 
 ## Check it yourself
 
@@ -102,7 +102,8 @@ dropped old transactions. If the test network is reset, it says so instead of fa
 ![A phone bill with six checks, each answered Yes](docs/img/bill-check.png)
 
 Each call ends with a bill. **Check this bill** runs in your own browser against a Stellar node you can change. It
-never asks our server. It answers six questions, and for a real call a seventh: whether our seconds match the phone company's record.
+never asks our server. It answers six questions, and two more for a real call: whether our seconds
+match the phone company's record, and whether the phone company itself signed a charge for this call.
 
 1. Does the deposit run the public deposit code?
 2. Is the total the price per second times the seconds?
@@ -110,6 +111,12 @@ never asks our server. It answers six questions, and for a real call a seventh: 
 4. Does Stellar show this amount as collected?
 5. Did the transaction go through?
 6. Did that transaction move exactly this amount, to the only address this deposit can pay?
+
+**The phone company's signature.** Telnyx signs the charge it sends us when a call ends. That message names this bill, the
+seconds it charged for and what they cost, and it travels with the bill exactly as it arrived. Your browser checks the signature
+against [the key Telnyx gives our account](packages/ledger/src/carrier.ts), so a call or its charge can't be made up without Telnyx's own private key. Telnyx
+charges by the started minute, so its signature proves the minute and our own record gives the second. Its other messages carry
+phone numbers, so those are never kept.
 
 **Save this bill** downloads it as a file. `npm run check-bill -- saved-bill.json` gives the same answers from this
 code, with our site switched off. A bill padded by a single second fails three of the six checks, and a
@@ -140,15 +147,25 @@ and the stop as part of the payment rule.
 
 It lives at `CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6` on the test network. To compare it with this repository, run
 `stellar contract build --locked` in `contracts/collect` (Stellar CLI 30.1.0) and check the file's SHA-256 against the `code` in
-[`network.ts`](apps/server/src/network.ts); `npm run verify` checks that same hash on Stellar. The 22 contract tests include thousands of random steps after which the money must still
-add up exactly. No company has signed up: the test money behind the lines on the site is ours.
+[`network.ts`](apps/server/src/network.ts); `npm run verify` checks that same hash on Stellar. The 26 contract tests include every possible order of nine events four steps deep (6,561 of them),
+a thief who keeps every signature ever made and tries each one everywhere, and thousands of random steps after which the money must still
+add up exactly.
 
-Two recorded calls on the live site, which `npm run verify` checks again:
+`npm run soak` does the same to the deployed contract, on Stellar's own clock. In the [recorded run](evidence/soak.json), five lines worked at
+once took 50 calls and 155 attempts to cheat: seconds that had not passed, someone else's signature, an old signature again, money already set
+aside. All 155 were refused, and Stellar matched a separate count after each of the 110 steps. The soak also found a fault, now fixed: two
+lines opened within the same few seconds were promised the same number and the second one failed. It is now sent again and gets the next.
+
+ No company has signed up: the test money behind the lines on the site is ours.
+
+Four recorded calls on the live site, which `npm run verify` checks again:
 
 | | Set aside before ringing | Stopped | Collected | Measured |
 |---|---|---|---|---|
 | A caller with no account rings a real phone, the US time line, free | [`b4215812…`](https://stellar.expert/explorer/testnet/tx/b4215812ee4bed68c76f2f210c399cd159660606729965266aec7a3892a2bcdd) | | [`19ea8b8a…`](https://stellar.expert/explorer/testnet/tx/19ea8b8a0264f71a58461023bc6ce96e4de987fef4464d317fa53e0eff5bf15b) | Answered 13 s after the first press |
 | A company stops its line during a call | [`2bc9bbe4…`](https://stellar.expert/explorer/testnet/tx/2bc9bbe4b8d1628d7612dddc65fa631bc207fc4deae704358d3f6f2c32c6e8f5) | [`8ff842ba…`](https://stellar.expert/explorer/testnet/tx/8ff842ba3aca872aad59f594142a39975db779a3479a8a224b37a75b96a92b75) | [`0130670d…`](https://stellar.expert/explorer/testnet/tx/0130670d37ca08b4a04546204562ed3b717b83fb4a3d21299b9295625c23df74) | The caller's line dropped 5.9 s after the stop was pressed |
+| The time line again, with the phone company's signature on the bill | [`9822742e…`](https://stellar.expert/explorer/testnet/tx/9822742e64e57ee293c52d4e2ce4106a5c1c92c866dc401ce9e8788230d49105) | | [`276fe488…`](https://stellar.expert/explorer/testnet/tx/276fe488c3007c0a3f313c68f2e4d8049e0f0b6e550176001493956e5cccf2eb) | 13 seconds by our count and by theirs, eight checks answered Yes |
+| A company stops its line again | [`d46fa188…`](https://stellar.expert/explorer/testnet/tx/d46fa1888c053adc9f4d91ad289f24640707b64fb43df2e67813eaffcc448eab) | [`37271ce4…`](https://stellar.expert/explorer/testnet/tx/37271ce463bd28592885bc9e077249d9e6d8f0124a52273fa1de372f4476df04) | [`e59477c5…`](https://stellar.expert/explorer/testnet/tx/e59477c5e30ec0ebe1bccbe7eb748baab0372d246710d63105c6f69fb1abc972) | Dropped 6.0 s after the stop |
 
 ## Who it is for
 
@@ -245,6 +262,7 @@ browser, the service that pays only the fees it should, the refund that needs no
 | You talk without paying | The line is not connected until five seconds are paid for, and it drops when talked reaches paid. | `nothing rings until five seconds are paid for` · `talked never passes paid, and the charge is always rate times seconds` |
 | You take the deposit back in the middle of a call | The server re-reads the deposit every ten seconds during a call. When it sees the deposit closing it ends the call and collects the seconds used, well inside the waiting time. | `taking the money back mid-call ends the call and still collects it` |
 | Someone opens a look-alike deposit | The code and every setting are read from Stellar before a call is priced. | `refuses look-alike deposits` |
+| We invent a real call, or change what it cost us | The phone company's signed charge names the bill, and the check refuses a changed, borrowed or home-made one. | `a changed, borrowed or home-made charge is refused` |
 | Someone forges a message from the phone company | Messages count only with the phone company's signature and a fresh time. | `accepts only fresh messages signed by the phone company` |
 | A company is billed for a call that was over, or never happened | The contract compares the seconds with its own clock and with the moment the company stopped the line. A call nobody answers is released at once. | `a_call_can_never_cost_more_than_the_clock_allows` · `seconds after the stop are never billed, even if the caller signed them` |
 | Someone uses the browser phone without paying | Every browser call is held by the phone company until our server, having seen payment, connects it. | `hangs up a browser call that nobody paid for` |
@@ -292,8 +310,10 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 136 tests
-(cd contracts/collect && cargo test)      # 22 tests of our own contract (needs Rust)
+npm test                                  # 143 tests
+(cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
+npm run soak                              # work the deployed contract hard on the test network, about two minutes
+node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
 node e2e/collect.ts http://localhost:8890 # call free, then be the company, in Chrome
 node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
 CURRENCY=ARC node e2e/loop.ts http://localhost:8890   # the same, paid with dollars held on Arc
@@ -318,7 +338,7 @@ their own XLM. `STELLAR_NETWORK=rehearsal` is the test network with those same r
 | The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
 | The phone network | Real. Calls go through Telnyx. The live site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
 | Dollars paid on Arc | Real test USDC, moved by Circle's own contracts on both test networks. The test wallet is a throwaway key made in your browser, and we give it the test dollars. |
-| The phone company's record on a bill | Our copy of what the phone company told us. It is not signed by them, and the bill says so. |
+| The phone company's record on a bill | Its charge for the call is signed by Telnyx and checked in your browser. The exact second it recorded is our copy. Calls made before 27 December carry only the copy. |
 
 Limits: outgoing calls only, to the US and Canada. No text messages, no incoming calls, no number of your own, no
 emergency calls. Real calls cost real money while the deposits are test money, so the live site rings only those twelve
@@ -336,7 +356,7 @@ packages/meter     the money rules: one signed total per second, the cut-off, th
 packages/ledger    read a deposit from Stellar and check a bill, in a browser or in Node
 apps/server        prices, call rules, limits, fees, the phone company, the status and directory
 apps/web           the phone, the bill, the money page, the directory
-scripts            demo, verify, check-bill, measure, phone connection setup
+scripts            demo, verify, check-bill, soak, measure, phone connection setup
 e2e                the whole loop in a real Chrome, at desktop and phone widths
 evidence           recorded runs
 ```
