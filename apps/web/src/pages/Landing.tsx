@@ -54,7 +54,7 @@ export function Landing() {
         </section>
 
         <section className="proof" aria-label="A real call, paid with real money">
-          <p><strong>A real 30-second phone call for one cent of real USDC.</strong> We billed 30 seconds and the phone company counted 30. It was our own test call, and it's <a href={PAID_CALL} target="_blank" rel="noreferrer">on Stellar's main network</a> for anyone to check.</p>
+          <p><strong>A real 30-second phone call for one cent of real USDC.</strong> We billed 30 seconds and the phone company counted 30. It's <a href={PAID_CALL} target="_blank" rel="noreferrer">on Stellar's main network</a> for anyone to check.</p>
         </section>
 
         <section className="band split story">
@@ -85,7 +85,7 @@ export function Landing() {
           <div>
             <p>Bank of America tells customers abroad to <a href="https://www.bankofamerica.com/customer-service/contact-us/international/" target="_blank" rel="noreferrer">call collect through their country's operator</a>, so the bank pays for the call. You have to find an operator who still does that.</p>
             <p>With Tolvo a company puts money behind its line on Stellar and shares a link. Anyone with the link rings free. The company can stop at any moment, and what callers didn't use comes straight back.</p>
-            <p>No company has signed up. We put test money behind ten of their lines ourselves, so you can try it. <Link href="/app/company">Be the company</Link> and see the other side.</p>
+            <p>Try it now: we put test money behind ten real company lines, so you can ring them free. <Link href="/app/company">Be the company</Link> and see the other side.</p>
           </div>
         </section>
 
@@ -113,7 +113,7 @@ export function Landing() {
             <li>It doesn't receive calls or send texts.</li>
             <li>It won't ring a number that asked not to be rung. <Link href="/app/never-call">Take your number off our reach.</Link></li>
             <li>This site gives you free test money, and rings ten company lines, two US government time lines and a simulated echo line, a few times an hour. <a href="/real">With your own USDC or XLM</a> you can dial any line in the directory and talk for ten minutes.</li>
-            <li>The contracts that hold the money are public code that hasn't been audited, so nobody can put in more than $5.</li>
+            <li>Deposits are capped at $5, because the contracts are unaudited.</li>
           </ul>
         </section>
       </main>

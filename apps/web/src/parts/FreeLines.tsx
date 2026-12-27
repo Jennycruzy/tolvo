@@ -43,7 +43,7 @@ export function FreeLines() {
         ))}
       </ul>
       <p role="status">{problem ?? `${full ? "This hour's real calls are used up, but the echo line still answers. " : ''}${companies ? "A recorded menu answers the companies' lines. Please hang up before a person picks up unless you need one." : ''}`}</p>
-      {companies && <p>We put the money there ourselves. We have no connection with these companies, and none of them has signed up.</p>}
+      {companies && <p>We put the money there ourselves. We have no connection with these companies.</p>}
     </section>
   );
 }

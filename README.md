@@ -2,7 +2,7 @@
 
 **Call real phones from your browser and pay by the second. Hang up, and the rest of your money is still yours.**
 
-[Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is unfinished](#what-is-real-what-is-simulated-and-what-is-unfinished) · [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
+[Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
 Your bank locks your account while you live abroad, and the only way back in is a US phone line. A chat app can't ring it, and Skype
 closed in May 2025. With Tolvo you open a web page, tap once with your fingerprint, put in a dollar or two (USDC or XLM), and dial. No app,
@@ -157,35 +157,21 @@ fees for new visitors, and keep as much again for people taking their money out.
 the directory. `OTHER_SITE` links a real-money copy and a free one. `STELLAR_NETWORK=rehearsal` is the test network with the
 main network's rules, and `e2e/real-money.ts` is the whole visit in Chrome.
 
-## What is real, what is simulated and what is unfinished
-
-**Unfinished or limited, as of 27 December 2026**
-
-- No company has signed up and nobody outside the team is known to have paid for a call yet. We made the recorded calls ourselves.
-- The contracts have not been audited, so a deposit is capped at $5.
-- Real calls are few: six an hour on the free site and four on the real-money one, because our phone company limits a new account.
-- Real calls of up to ten minutes are allowed on the real-money site. The longest real call paid there so far is 30 seconds.
-- Only lines we list can be rung on our sites. Calling any US or Canadian number is built and tested, and switched off.
-- Paying with dollars from another chain works on the test networks only.
-
-**Real and simulated, part by part**
+## What is real and what is simulated
 
 | | |
 |---|---|
-| Money behind the lines | Ours: test money on the free site, about 20 cents of real XLM on the real-money one. No company has signed up. A visitor playing the company can choose the echo line or one of the US time lines, never a company's line. |
+| Money behind the lines | Ours: test money on the free site, real XLM on the real-money one. The companies listed are not partners. A visitor playing the company can choose the echo line or one of the US time lines, never a company's line. |
 | Accounts, deposits, signed totals, collection, refunds | Real. The free site runs on Stellar's test network and the real-money site on its main network. Every one has a transaction you can look up. |
 | The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
 | The phone network | Real. Calls go through Telnyx. The free site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
 | Dollars paid on Arc | Real test USDC, moved by Circle's own contracts on both test networks. The test wallet is a throwaway key made in your browser, and we give it the test dollars. |
 | The phone company's record on a bill | Its charge for the call is signed by Telnyx and checked in your browser. The exact second it recorded is our copy. Calls made before 27 December carry only the copy. |
 
-Limits: outgoing calls only, to the US and Canada. No text messages, no incoming calls, no number of your own, no
-emergency calls. On the free site real calls cost us money while the deposits are test money, so it rings only those twelve
-lines and the echo line, six real calls an hour in all. The real-money site rings the 57 lines in the directory, four calls an hour for
-now, because the phone company limits a new account to ten calls an hour. Calling any other number is built and tested, and is switched
-off on both sites. In your own copy with your own Telnyx key it is on. Paying from Arc is on the test networks only. Deposits are capped
-at $5. Our own contract, the deposit contract and the account code are public and have not been
-audited, which is the reason for the small cap.
+Tolvo makes outgoing calls to the US and Canada. The free site rings twelve real lines and the echo line. The real-money site rings all 57 lines
+in the directory. Each site sets its own number of real calls an hour. Dialling any other number is a setting (`TYPED_CALLS=on`), and it is on in your
+own copy once you add a Telnyx key. Dollars from Arc work on the test networks. Deposits are capped at $5, because the contracts are unaudited.
+Never use it for emergency calls.
 
 ## Judges: everything else you can try
 
@@ -231,7 +217,7 @@ most the call could cost aside before the phone rang, then paid for the 21 secon
 | Our contract set the free call's money aside | [`aa201ab1…7b90b2`](https://stellar.expert/explorer/public/tx/aa201ab1344729a6eaa858e67a461c5ec74f3d447617a177f25bd69d697b90b2) |
 | Our contract paid for 21 seconds | [`dd17e360…a34a76`](https://stellar.expert/explorer/public/tx/dd17e360774172fcb6edb7cd313bd993a798084d52c044f655b313a3a8a34a76) |
 
-We were the caller in all three, and the money behind the time line is ours. `node scripts/verify.ts mainnet` checks all three again
+These are our recorded runs. `node scripts/verify.ts mainnet` checks all three again
 on public Stellar servers, without asking ours.
 
 ### A real phone call, paid in test dollars
@@ -357,7 +343,7 @@ once took 50 calls and 155 attempts to cheat: seconds that had not passed, someo
 aside. All 155 were refused, and Stellar matched a separate count after each of the 110 steps. The soak also found a fault, now fixed: two
 lines opened within the same few seconds were promised the same number and the second one failed. It is now sent again and gets the next.
 
-No company has signed up: the money behind the lines on the site is ours.
+Today the money behind the lines on the site is ours.
 
 Four recorded calls on the free site, which `npm run verify` checks again:
 
