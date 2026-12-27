@@ -2,7 +2,7 @@
 
 **Call real phones from your browser and pay by the second. Hang up, and the rest of your money is still yours.**
 
-[Live site](https://tolvo.38.49.219.205.sslip.io) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json)
+[Live site](https://tolvo.38.49.219.205.sslip.io) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
 **Or someone else pays.** A company puts money behind its phone line, shares a link, and anyone with that link rings free,
 with no account. That runs on [our own Stellar contract](contracts/collect/src/lib.rs).
@@ -31,6 +31,7 @@ makes sure we can never collect more than you signed. It is the one rule the who
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
 | `npm test` | 15 seconds | 143 tests of the money rules, the call rules and the bill check. |
+| [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
 
 ## Check it yourself
 
