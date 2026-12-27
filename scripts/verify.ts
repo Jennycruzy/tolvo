@@ -94,7 +94,7 @@ if (NETWORK.collect) {
   const { contract, code } = NETWORK.collect;
   const runs = readCollect();
   console.log(`Tolvo's own contract, and ${runs.length} calls it paid for`);
-  line((await readCode(node, contract)) === code, 'the contract runs the code this repository builds', `code ${code.slice(0, 12)}…, built and compared again in CI`);
+  line((await readCode(node, contract)) === code, 'the contract runs the code this repository builds', `code ${code.slice(0, 12)}…, rebuild it with: stellar contract build --locked`);
   const did = { opened: 'money put behind the line', setAside: 'the most this call could cost set aside, before it rang', stopped: 'the company stopped the line', collected: 'the seconds talked collected' };
   for (const run of runs) {
     console.log(`\n${run.kind === 'company' ? 'A company stops its line during a call' : 'A caller with no account rings free'}${run.bill.carrier ? ', calling a real phone' : ''}, ${run.at.slice(0, 16).replace('T', ' ')} UTC`);

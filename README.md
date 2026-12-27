@@ -138,9 +138,17 @@ silence, up to that pass's seconds and no faster than the clock. The company cho
 One pool paying many people is an old idea on other networks. What we built is this use of it, with the clock
 and the stop as part of the payment rule.
 
-It lives at `CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6` on the test network. CI rebuilds the code and
-compares it with the deployed hash, and 22 contract tests include thousands of random steps after which the money must still
+It lives at `CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6` on the test network. To compare it with this repository, run
+`stellar contract build --locked` in `contracts/collect` (Stellar CLI 30.1.0) and check the file's SHA-256 against the `code` in
+[`network.ts`](apps/server/src/network.ts); `npm run verify` checks that same hash on Stellar. The 22 contract tests include thousands of random steps after which the money must still
 add up exactly. No company has signed up: the test money behind the lines on the site is ours.
+
+Two recorded calls on the live site, which `npm run verify` checks again:
+
+| | Set aside before ringing | Stopped | Collected | Measured |
+|---|---|---|---|---|
+| A caller with no account rings a real phone, the US time line, free | [`b4215812…`](https://stellar.expert/explorer/testnet/tx/b4215812ee4bed68c76f2f210c399cd159660606729965266aec7a3892a2bcdd) | | [`19ea8b8a…`](https://stellar.expert/explorer/testnet/tx/19ea8b8a0264f71a58461023bc6ce96e4de987fef4464d317fa53e0eff5bf15b) | Answered 13 s after the first press |
+| A company stops its line during a call | [`2bc9bbe4…`](https://stellar.expert/explorer/testnet/tx/2bc9bbe4b8d1628d7612dddc65fa631bc207fc4deae704358d3f6f2c32c6e8f5) | [`8ff842ba…`](https://stellar.expert/explorer/testnet/tx/8ff842ba3aca872aad59f594142a39975db779a3479a8a224b37a75b96a92b75) | [`0130670d…`](https://stellar.expert/explorer/testnet/tx/0130670d37ca08b4a04546204562ed3b717b83fb4a3d21299b9295625c23df74) | The caller's line dropped 5.9 s after the stop was pressed |
 
 ## Who it is for
 

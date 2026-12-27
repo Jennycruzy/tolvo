@@ -1,0 +1,98 @@
+{
+  "runs": [
+    {
+      "kind": "free call",
+      "at": "2026-12-27T06:46:53.057Z",
+      "site": "https://tolvo.38.49.219.205.sslip.io",
+      "bill": {
+        "id": "cdcdff27949ead5f2e480ee4",
+        "line": "time-colorado",
+        "country": "US",
+        "real": true,
+        "state": "settled",
+        "code": "YOU_HUNG_UP",
+        "currency": "USDC",
+        "deposit": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6:8",
+        "startedAt": 1798353993190,
+        "endedAt": 1798354005811,
+        "seconds": 13,
+        "ratePerSecond": "3334",
+        "settledBefore": "0",
+        "total": "43342",
+        "charge": "43342",
+        "signature": "4d5d055bc853bd703df879bd157460fbc3dd62021c9a83a88a4d1a81679cf0d890f923981e54484684b0db3c40ae57fae0ecba24cf24eff1301f5d9a69a66d0f",
+        "settleHash": "19ea8b8a0264f71a58461023bc6ce96e4de987fef4464d317fa53e0eff5bf15b",
+        "price": {
+          "value": "100000000000000",
+          "at": 1798353980
+        },
+        "carrier": {
+          "seconds": 13,
+          "billedSeconds": 60,
+          "cost": "0.0074"
+        },
+        "network": "testnet",
+        "collect": {
+          "contract": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6",
+          "pool": 8,
+          "pass": "GBVMJJNMRGAWL7WMNGOOFFJACVANPC5G23M4MWF7BJDLRT4CQLKLEELE",
+          "call": 1,
+          "startHash": "b4215812ee4bed68c76f2f210c399cd159660606729965266aec7a3892a2bcdd"
+        }
+      },
+      "transactions": {
+        "setAside": "b4215812ee4bed68c76f2f210c399cd159660606729965266aec7a3892a2bcdd",
+        "collected": "19ea8b8a0264f71a58461023bc6ce96e4de987fef4464d317fa53e0eff5bf15b"
+      },
+      "measured": {
+        "answeredAfterPressSeconds": 13
+      }
+    },
+    {
+      "kind": "company",
+      "at": "2026-12-27T06:47:22.560Z",
+      "site": "https://tolvo.38.49.219.205.sslip.io",
+      "bill": {
+        "id": "365548ee0e947e49661a7c82",
+        "line": "echo",
+        "country": "None",
+        "real": false,
+        "state": "settled",
+        "code": "LINE_STOPPED",
+        "currency": "USDC",
+        "deposit": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6:17",
+        "startedAt": 1798354017264,
+        "endedAt": 1798354031327,
+        "seconds": 15,
+        "ratePerSecond": "3334",
+        "settledBefore": "0",
+        "total": "50010",
+        "charge": "50010",
+        "signature": "85b3400e19d8b7939a5751de8201b272539350e548f2811966f325d7dde62feed82b2710f94791c3e98d7e87b9a0920d9bb1598a989f018a80fea49321643004",
+        "settleHash": "0130670d37ca08b4a04546204562ed3b717b83fb4a3d21299b9295625c23df74",
+        "price": {
+          "value": "100000000000000",
+          "at": 1798354006
+        },
+        "carrier": null,
+        "network": "testnet",
+        "collect": {
+          "contract": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6",
+          "pool": 17,
+          "pass": "GC4HSMMWOM5XPMWCHH5DR6HZE5S5IQBOGAFV7ESN6HEBERYQWWM7F2O5",
+          "call": 1,
+          "startHash": "2bc9bbe4b8d1628d7612dddc65fa631bc207fc4deae704358d3f6f2c32c6e8f5"
+        }
+      },
+      "transactions": {
+        "opened": "865dbc64270a01a94cfb8d791086feea81494944700ca758442f2e22b48d35d0",
+        "setAside": "2bc9bbe4b8d1628d7612dddc65fa631bc207fc4deae704358d3f6f2c32c6e8f5",
+        "stopped": "8ff842ba3aca872aad59f594142a39975db779a3479a8a224b37a75b96a92b75",
+        "collected": "0130670d37ca08b4a04546204562ed3b717b83fb4a3d21299b9295625c23df74"
+      },
+      "measured": {
+        "dropAfterStopSeconds": 5.9
+      }
+    }
+  ]
+}
