@@ -159,6 +159,33 @@ state shows the amount collected, and Horizon's operation record for the transac
 deposit to the recipient and its amount. If neither source can be reached, the check answers "unknown" for that line
 instead of "yes".
 
+## When a company pays
+
+[`contracts/collect`](../contracts/collect/src/lib.rs) is a Soroban contract of our own. It has no owner and no admin key, and
+its code can't be changed after it is deployed.
+
+| Step | Who approves it | What happens |
+|---|---|---|
+| `open` | the sponsor | Money moves into the contract. Price per second, collector, line and pass key are fixed. |
+| a pass | nobody on the network | The pool's key signs the pass's public key, its total seconds and its end time. |
+| `start` | the collector | Checks the pass, then moves price × seconds from free to held. The phone is dialled only after this succeeds. |
+| each second | the pass's key | Signs the pass, the call's number and the seconds so far. Nothing goes to the network. |
+| `collect` | the collector | Pays price × seconds if they were signed, held, passed on the ledger's clock, and passed before any stop. The rest is free again. |
+| `release` | the collector at once, anyone after the grace time | Frees a call that costs nothing. |
+| `stop` | the sponsor | Final. Returns all free money in the same transaction. |
+| `give_back` | anyone | Sends a stopped pool's remaining free money to its sponsor, the only place it can go. |
+
+The clock works because `start` lands before the phone rings and `collect` after the call ends, so an honest call always
+fits between them. Both signed messages name the network, the contract and the pool, so neither works anywhere else.
+[`contracts/collect/messages.txt`](../contracts/collect/messages.txt) holds both as bytes, and the Rust and TypeScript tests
+each compare their own against it.
+
+During a call the server reads the pool every two seconds. When it sees a stop it hangs up, collects no second past the
+stop, and sends the rest home. An invitation link keeps the pass after the `#`, which browsers never send to a server.
+
+A pool's record is paid up for thirty days whenever it is used. If it ever runs out, Stellar archives it and
+restores it unchanged for the next transaction that needs it.
+
 ## The phone company
 
 [`apps/server/src/phone/phone.ts`](../apps/server/src/phone/phone.ts) is a small interface with two versions: the

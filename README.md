@@ -4,6 +4,9 @@
 
 [Live site](https://tolvo.38.49.219.205.sslip.io) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json)
 
+**Or someone else pays.** A company puts money behind its phone line, shares a link, and anyone with that link rings free,
+with no account. That runs on [our own Stellar contract](contracts/collect/src/lib.rs).
+
 You open a web page, tap once with your fingerprint, put in a dollar or two (in USDC or XLM), and dial. There is no app, no card, no
 email and no password. While you talk, your browser pays for one more second, every second. When the payments stop,
 the line drops. Whatever you did not use never left your control, and you can take it back even if we are gone.
@@ -19,13 +22,15 @@ makes sure we can never collect more than you signed. It is the one rule the who
 
 | Path | Time | What you will see |
 |---|---|---|
-| **[Open the live site](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
+| **[Call a company free](https://tolvo.38.49.219.205.sslip.io/app)** in any browser | 30 seconds, no account | Press **Call free** beside a line. The most the call can cost is set aside on Stellar, then the phone rings. Hang up, open the bill and check it. |
+| **[Be the company](https://tolvo.38.49.219.205.sslip.io/app/company)** in Chrome | 1 minute | Put $2 of test money behind a line. Ring it as your own caller, on the same screen, then press **Stop the line** while the call is going. The caller's line dies and the rest of the money comes straight back. |
+| **[Pay for your own call](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
 | `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all seven bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | 15 seconds | 117 tests of the money rules, the call rules and the bill check. |
+| `npm test` | 15 seconds | 136 tests of the money rules, the call rules and the bill check. |
 
 ## Check it yourself
 
@@ -110,6 +115,33 @@ never asks our server. It answers six questions, and for a real call a seventh: 
 code, with our site switched off. A bill padded by a single second fails three of the six checks, and a
 bill that names one currency when another moved fails the last.
 
+## Collect calls, on our own contract
+
+Bank of America [tells customers abroad](https://www.bankofamerica.com/customer-service/contact-us/international/) to
+call collect through their own country's operator, so that the bank pays. In our recordings, the greetings of
+Wells Fargo, Bank of America, RBC and Scotiabank all say they accept collect calls.
+
+[`contracts/collect`](contracts/collect/src/lib.rs) does the same job without the operator. A company (or anyone) opens a
+pool for one line at a price per second that can never change, and gives out **passes**. A pass is a signature,
+so making one is free and touches no network. The caller's browser holds the pass's key and signs each second of the call.
+
+| The worry | What the contract does |
+|---|---|
+| Too many calls promise more than the pool holds | `start` sets a call's largest possible price aside before the phone rings, or refuses |
+| The phone service bills too much | `collect` takes seconds, not an amount. They must be signed by the caller, set aside, and **already passed on Stellar's own clock** |
+| The company wants out | `stop` returns all free money in the same transaction, and no second after it is ever paid for |
+| The phone service goes silent | Five minutes after a call's last possible second, anyone can free its money. The company needs nobody's help |
+| A pass is passed around | One call at a time, a limit on its total seconds, and an end date |
+
+What it can't do: a contract can't hear a phone call. A caller working together with the phone service could bill
+silence, up to that pass's seconds and no faster than the clock. The company chooses who gets passes and how long they are.
+One pool paying many people is an old idea on other networks. What we built is this use of it, with the clock
+and the stop as part of the payment rule.
+
+It lives at `CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6` on the test network. CI rebuilds the code and
+compares it with the deployed hash, and 22 contract tests include thousands of random steps after which the money must still
+add up exactly. No company has signed up: the test money behind the lines on the site is ours.
+
 ## Who it is for
 
 A freelancer outside the US, paid in digital dollars, who has to ring a US or Canadian company: the bank that locked
@@ -179,10 +211,11 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | Part | Where | Without it |
 |---|---|---|
 | **Deposit contract.** A one-way payment channel: it pays one fixed address, only up to a total signed by the caller's key, and gives the rest back to the caller after a wait, with no help from us. We use the public code from `stellar-experimental/one-way-channel` unchanged, and refuse any deposit running other code. | Opened in [`apps/web/src/lib/deposit.ts`](apps/web/src/lib/deposit.ts), read in [`packages/ledger/src/deposit.ts`](packages/ledger/src/deposit.ts), collected in [`apps/server/src/chain.ts`](apps/server/src/chain.ts) | We would hold your money, and you would have to trust us to give it back. |
+| **Collect-calls contract, our own.** One pool pays for many callers. It sets each call's largest price aside first, then pays only for seconds that were signed and that Stellar's clock has seen pass. | [`contracts/collect`](contracts/collect/src/lib.rs), [`packages/collect`](packages/collect/src), [`apps/server/src/collect.ts`](apps/server/src/collect.ts) | A company would have to prepay us and trust our bill, and could stop paying only by asking us. |
 | **Dollars on Stellar.** A deposit can be held in USDC, Circle's dollar token on Stellar. The deposit contract takes any Stellar token, so a dollar deposit pays $0.0003334 a second with no exchange rate anywhere. A fresh copy of the service buys its own test dollars on the test network's market. | [`apps/server/src/dollars.ts`](apps/server/src/dollars.ts), [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | Someone paid in dollars would have to buy another coin first, and carry its price swings while on hold. |
 | **Signed running totals.** Each second the browser signs the 192 bytes the contract itself checks. Signing takes about a millisecond and costs nothing. | [`packages/meter`](packages/meter/src) | Paying by the second would mean a transaction every second. A ten-minute call would need 600. This needs one. |
 | **Fingerprint accounts.** The account is a contract on Stellar whose key is a passkey, made with Smart Account Kit and OpenZeppelin's account code. | [`apps/web/src/lib/account.ts`](apps/web/src/lib/account.ts) | A wallet install and a recovery phrase before the first call. |
-| **Fees paid for the caller.** Our server pays the network fee for exactly five kinds of request and refuses everything else. | [`apps/server/src/fees.ts`](apps/server/src/fees.ts) | A new caller would have to buy XLM before they could deposit. |
+| **Fees paid for the caller.** Our server pays the network fee for exactly eight kinds of request (five about an account and its deposit, three about a company's line) and refuses everything else. | [`apps/server/src/fees.ts`](apps/server/src/fees.ts) | A new caller would have to buy XLM before they could deposit. |
 | **Price feed.** For deposits in XLM, the price is read from Reflector's feed on Stellar. A price older than ten minutes starts no call. | [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | The dollar price would be our word. |
 | **Fast, cheap finality.** A call is collected in one transaction a few seconds after it ends. The refund wait is twelve ledgers on the test network. | [`scripts/demo.ts`](scripts/demo.ts) | A two-cent call would cost more to collect than it earned. |
 | **Public history.** The bill check looks the transaction up on a node and, when the node has dropped it, in Stellar's public history. | [`packages/ledger/src/check.ts`](packages/ledger/src/check.ts) | A bill could be checked for a week, then never again. |
@@ -190,9 +223,9 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 ### What is ours and what is not
 
 Used unchanged: the one-way channel contract, OpenZeppelin's account code with Smart Account Kit, Reflector's price
-feed, Circle's test USDC and its transfer contracts (CCTP), and Telnyx's phone network. We wrote no contract of our own.
+feed, Circle's test USDC and its transfer contracts (CCTP), and Telnyx's phone network.
 
-Built here: the meter that ties a live phone line to signed seconds and drops it when they run out, the gate that
+Built here: the [collect-calls contract](contracts/collect/src/lib.rs), the meter that ties a live phone line to signed seconds and drops it when they run out, the gate that
 leaves a call unconnected until it is paid for, exact-second billing, the bill check that runs in the caller's
 browser, the service that pays only the fees it should, the refund that needs nothing from us, and the phone itself.
 
@@ -205,8 +238,9 @@ browser, the service that pays only the fees it should, the refund that needs no
 | You take the deposit back in the middle of a call | The server re-reads the deposit every ten seconds during a call. When it sees the deposit closing it ends the call and collects the seconds used, well inside the waiting time. | `taking the money back mid-call ends the call and still collects it` |
 | Someone opens a look-alike deposit | The code and every setting are read from Stellar before a call is priced. | `refuses look-alike deposits` |
 | Someone forges a message from the phone company | Messages count only with the phone company's signature and a fresh time. | `accepts only fresh messages signed by the phone company` |
+| A company is billed for a call that was over, or never happened | The contract compares the seconds with its own clock and with the moment the company stopped the line. A call nobody answers is released at once. | `a_call_can_never_cost_more_than_the_clock_allows` · `seconds after the stop are never billed, even if the caller signed them` |
 | Someone uses the browser phone without paying | Every browser call is held by the phone company until our server, having seen payment, connects it. | `hangs up a browser call that nobody paid for` |
-| Our fee account is drained | Fees are paid only for making an account, opening a deposit set up our way, and the caller's own three requests on it. | `refuses any deposit setting we did not choose` |
+| Our fee account is drained | Fees are paid only for making an account, opening a deposit or a company's line set up our way, and the owner's own few requests on it. | `refuses any deposit setting we did not choose` |
 | Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
 | Our service disappears | You ask the contract for the rest and take it after the wait. Six of the seven recorded runs end this way (the other stops at the bill), and in the four Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
 | The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
@@ -250,7 +284,9 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 117 tests
+npm test                                  # 136 tests
+(cd contracts/collect && cargo test)      # 22 tests of our own contract (needs Rust)
+node e2e/collect.ts http://localhost:8890 # call free, then be the company, in Chrome
 node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
 CURRENCY=ARC node e2e/loop.ts http://localhost:8890   # the same, paid with dollars held on Arc
 node e2e/wallet.ts http://localhost:8890  # paid from a visitor's own wallet on Arc
@@ -269,6 +305,7 @@ their own XLM. `STELLAR_NETWORK=rehearsal` is the test network with those same r
 
 | | |
 |---|---|
+| Money behind the lines | Test money, and ours. No company has signed up. A visitor playing the company can choose the echo line or one of the US time lines, never a company's line. |
 | Accounts, deposits, signed totals, collection, refunds | Real, on Stellar's test network. Every one has a transaction you can look up. |
 | The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
 | The phone network | Real. Calls go through Telnyx. The live site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
@@ -279,12 +316,14 @@ Limits: outgoing calls only, to the US and Canada. No text messages, no incoming
 emergency calls. Real calls cost real money while the deposits are test money, so the live site rings only those twelve
 lines and the echo line, ten real calls an hour in all. Calling a number you type, or any other in the directory, is built and tested and is switched off there. In your own
 copy with your own Telnyx key it is on, with calls of up to 90 seconds and three a day per visitor. Deposits are capped at $5.
-Fingerprint accounts run on the test network. The deposit contract and the account code are public and have not been
+Fingerprint accounts run on the test network. Our own contract, the deposit contract and the account code are public and have not been
 audited, which is the reason for the small cap.
 
 ## Layout
 
 ```
+contracts/collect  our own contract: a company pays for the people who call it
+packages/collect   passes, signed seconds, and the check of a bill a company paid
 packages/meter     the money rules: one signed total per second, the cut-off, the exact bill
 packages/ledger    read a deposit from Stellar and check a bill, in a browser or in Node
 apps/server        prices, call rules, limits, fees, the phone company, the status and directory
