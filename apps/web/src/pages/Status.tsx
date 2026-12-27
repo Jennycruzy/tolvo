@@ -67,7 +67,7 @@ export function Status() {
       </section>
       <aside className="side">
         <h2>Why there are limits</h2>
-        <p>Real calls cost us real money while the deposits here are test money. So real calls run on two lines, with a few calls an hour and a daily budget. When any of these runs out, the echo line still shows the whole loop: paying by the second, the cut-off, the bill and the refund.</p>
+        <p>Every call costs us money with the phone company{status?.network === 'mainnet' ? '' : ', while the deposits here are test money'}. So real calls run on two lines, with a few calls an hour and a daily budget. When any of these runs out, the echo line still shows the whole loop: paying by the second, the cut-off, the bill and the refund.</p>
         <p>This page asks our service, so it can only tell you what we say. A bill is different: <Link href="/app">make a call</Link>, open its bill and check it against Stellar without us.</p>
         <p>This page updates every 15 seconds.</p>
       </aside>

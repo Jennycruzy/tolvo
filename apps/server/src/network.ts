@@ -3,12 +3,17 @@ import { Asset, Networks } from '@stellar/stellar-sdk';
 /** Circle's test dollars on Stellar's test network. */
 export const TEST_DOLLARS = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
 
+/** Circle's dollars on the main network. */
+const REAL_DOLLARS = new Asset('USDC', 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN');
+
 export type Currency = 'XLM' | 'USDC';
 
 export interface Network {
   name: string; passphrase: string; rpcUrl: string; friendbotUrl: string | null; historyUrl: string; explorer: string;
   accountCode: string; fingerprintVerifier: string; depositCode: string; refundWait: number; priceFeed: string;
   tokens: Record<Currency, string>;
+  /** The dollars above as an ordinary asset, which an ordinary account has to accept before it can hold them. */
+  dollar: Asset;
   /** Our own contract, for calls a company pays for (contracts/collect). Null where it is not deployed. */
   collect: { contract: string; code: string } | null;
 }
@@ -33,6 +38,7 @@ export const TESTNET: Network = {
   /** Reflector's public price feed for tokens outside Stellar. */
   priceFeed: 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63',
   tokens: { XLM: Asset.native().contractId(Networks.TESTNET), USDC: TEST_DOLLARS.contractId(Networks.TESTNET) },
+  dollar: TEST_DOLLARS,
   collect: {
     contract: 'CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6',
     code: '132f413770f04c053c7d589aeeab3795fc39fd16529bbba8ea75f30e500fb3d4',
@@ -52,9 +58,10 @@ export const MAINNET: Network = {
   priceFeed: 'CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN',
   tokens: {
     XLM: Asset.native().contractId(Networks.PUBLIC),
-    USDC: new Asset('USDC', 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN').contractId(Networks.PUBLIC),
+    USDC: REAL_DOLLARS.contractId(Networks.PUBLIC),
   },
-  collect: null,
+  dollar: REAL_DOLLARS,
+  collect: process.env.COLLECT_CONTRACT ? { contract: process.env.COLLECT_CONTRACT, code: TESTNET.collect!.code } : null,
 };
 
 /** The test network with the main network's rules, for trying a real-money run without real money. */

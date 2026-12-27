@@ -30,7 +30,7 @@ makes sure we can never collect more than you signed. It is the one rule the who
 | `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all seven bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | 15 seconds | 143 tests of the money rules, the call rules and the bill check. |
+| `npm test` | 15 seconds | 151 tests of the money rules, the call rules and the bill check. |
 | [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
 
 ## Check it yourself
@@ -268,6 +268,7 @@ browser, the service that pays only the fees it should, the refund that needs no
 | A company is billed for a call that was over, or never happened | The contract compares the seconds with its own clock and with the moment the company stopped the line. A call nobody answers is released at once. | `a_call_can_never_cost_more_than_the_clock_allows` · `seconds after the stop are never billed, even if the caller signed them` |
 | Someone uses the browser phone without paying | Every browser call is held by the phone company until our server, having seen payment, connects it. | `hangs up a browser call that nobody paid for` |
 | Our fee account is drained | Fees are paid only for making an account, opening a deposit or a company's line set up our way, and the owner's own few requests on it. | `refuses any deposit setting we did not choose` |
+| Someone makes accounts all day at our cost, where fees are real money | Three accounts a day for one visitor, and a daily ceiling for everyone. Above it new visitors wait, and taking money out still works. | `where fees are real money, a day has a ceiling, and taking money out still works above it` |
 | Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
 | Our service disappears | You ask the contract for the rest and take it after the wait. Six of the seven recorded runs end this way (the other stops at the bill), and in the four Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
 | The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
@@ -311,7 +312,7 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 143 tests
+npm test                                  # 151 tests
 (cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
 npm run soak                              # work the deployed contract hard on the test network, about two minutes
 node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
@@ -327,8 +328,12 @@ creates the phone connection with calls held by default and prints the two value
 hourly cap on calls, set `REAL_CALLS_PER_HOUR` and visitors are told before they pay.
 
 To run where money is real, set `STELLAR_NETWORK=mainnet` with your own two funded keys and run `node scripts/network-setup.ts`. It
-says what the network is missing and what that costs, and does it with `--pay`. Nothing is given away there: visitors send
-their own XLM. `STELLAR_NETWORK=rehearsal` is the test network with those same rules, and `e2e/real-money.ts` is the visit in Chrome.
+says what the network is missing and what that costs, and does it with `--pay`; `--collect` adds our own contract. Nothing
+is given away there: visitors send their own USDC or XLM, and the Money page sends what is left to any Stellar address.
+Calls can last ten minutes instead of 90 seconds, for the wait on hold. We pay at most `DAILY_FEES_XLM` (5) a day in network
+fees for new visitors, and keep as much again for people taking their money out. `TYPED_CALLS=listed` opens only the numbers in
+the directory. `OTHER_SITE` links a real-money copy and a free one. `STELLAR_NETWORK=rehearsal` is the test network with the
+main network's rules, and `e2e/real-money.ts` is the whole visit in Chrome.
 
 ## What is real and what is simulated
 

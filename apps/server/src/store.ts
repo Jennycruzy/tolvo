@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS arrivals (
   paid TEXT PRIMARY KEY, at INTEGER NOT NULL, hash TEXT, account TEXT, amount TEXT
 ) STRICT;
 CREATE TABLE IF NOT EXISTS own_pools (line TEXT PRIMARY KEY, pool INTEGER NOT NULL, pass_key TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS accounts (address TEXT PRIMARY KEY) STRICT;
+CREATE TABLE IF NOT EXISTS fees_paid (at INTEGER NOT NULL, visitor TEXT NOT NULL, kind TEXT NOT NULL, units INTEGER NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 `;
 
@@ -169,6 +171,27 @@ export class Store {
 
   setOwnPool(line: string, pool: number, passKey: string): void {
     this.db.prepare('INSERT OR REPLACE INTO own_pools (line, pool, pass_key) VALUES (?, ?, ?)').run(line, pool, passKey);
+  }
+
+  addFee(at: number, visitor: string, kind: string, units: bigint): void {
+    this.db.prepare('INSERT INTO fees_paid (at, visitor, kind, units) VALUES (?, ?, ?, ?)').run(at, visitor, kind, units);
+  }
+
+  /** What we paid the network for visitors since a moment, and how many accounts one of them made. */
+  feesSince(since: number, visitor: string): { units: bigint; accounts: number } {
+    const row = this.db
+      .prepare("SELECT coalesce(sum(units), 0) AS units, coalesce(sum(kind = 'make_account' AND visitor = ?), 0) AS accounts FROM fees_paid WHERE at >= ?")
+      .get(visitor, since) as { units: number; accounts: number };
+    return { units: BigInt(row.units), accounts: row.accounts };
+  }
+
+  addAccount(address: string): void {
+    this.db.prepare('INSERT OR IGNORE INTO accounts (address) VALUES (?)').run(address);
+  }
+
+  /** True if this account was made here or opened a deposit here. */
+  isCaller(account: string): boolean {
+    return this.db.prepare('SELECT 1 FROM accounts WHERE address = ?1 UNION SELECT 1 FROM deposits WHERE caller = ?1 LIMIT 1').get(account) !== undefined;
   }
 
   block(mark: string, at: number): void {

@@ -8,6 +8,8 @@ export interface Sent {
   hash: string;
   ledger: number;
   returned: unknown;
+  /** The most this could cost in network fees, in units of XLM. The network often gives part of it back. */
+  fee: bigint;
 }
 
 export class ChainError extends Error {
@@ -120,6 +122,7 @@ export class Chain {
   }
 
   async #confirm(ready: Transaction): Promise<Sent> {
+    const fee = BigInt(ready.fee);
     const sent = await this.rpc.sendTransaction(ready);
     if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
       throw new ChainError('failed', `Network did not take the transaction (${sent.status})`);
@@ -130,6 +133,7 @@ export class Chain {
       if (seen.status === rpc.Api.GetTransactionStatus.SUCCESS) {
         return {
           hash: sent.hash,
+          fee,
           ledger: seen.ledger,
           returned: seen.returnValue ? scValToNative(seen.returnValue) : undefined,
         };

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link, usePath } from './lib/router.tsx';
-import { SessionProvider } from './lib/session.tsx';
+import { SessionProvider, useSession } from './lib/session.tsx';
 import { Company } from './pages/Company.tsx';
 import { Directory } from './pages/Directory.tsx';
 import { FreeCall } from './pages/FreeCall.tsx';
@@ -24,6 +24,19 @@ function Page({ path }: { path: string }) {
   return <div className="sheet"><h1>There's nothing at this address</h1><Link className="button" href="/app">Go to the phone</Link></div>;
 }
 
+/** Says which kind of money this site takes, and leads to the other one. */
+function WhichMoney() {
+  const { config } = useSession();
+  if (!config || (config.friendbotUrl && !config.otherSite)) return null;
+  const real = !config.friendbotUrl;
+  return (
+    <p className={`which-money${real ? ' real' : ''}`}>
+      <strong>{real ? 'Real money' : 'Free test money'}</strong>
+      {config.otherSite && <a href={`${config.otherSite}/app`}>{real ? 'Try it with free test money' : 'Use real money'}</a>}
+    </p>
+  );
+}
+
 export function App() {
   const path = usePath();
   useEffect(() => {
@@ -36,6 +49,7 @@ export function App() {
         <Link href="/" className="logo">Tolvo</Link>
         <nav aria-label="Main"><Link href="/app">Phone</Link><Link href="/app/company">Companies</Link><Link href="/app/directory">Directory</Link><Link href="/app/money">Money</Link><Link href="/app/status">Status</Link></nav>
       </header>
+      <WhichMoney />
       <main><Page path={path} /></main>
     </SessionProvider>
   );

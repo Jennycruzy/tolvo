@@ -3,8 +3,10 @@ import { IndexedDBStorage, SmartAccountKit } from 'smart-account-kit';
 import { patiently } from '@tolvo/ledger';
 import type { SiteConfig } from './api.ts';
 
-/** Where a visitor on the main network can keep the key of the ordinary account that pays for leaving without us. */
+/** Where money is real, the key of a small ordinary account in this browser that pays the network fee for leaving without us. */
 const OWN_PAYER = 'tolvo:fee-payer';
+
+export const hasFeeAccount = () => localStorage.getItem(OWN_PAYER) !== null;
 
 /** An account opened with a fingerprint, face or device PIN. It holds the money; we never can. */
 export class CallerAccount {
@@ -60,7 +62,8 @@ export class CallerAccount {
 
   /**
    * Sends a request without our service. A fingerprint account cannot pay a network fee itself, so a
-   * throwaway account pays on the test network, and the visitor's own funded account on the main network.
+   * throwaway account pays on the test network. Where money is real, the visitor sends a little XLM to an account this
+   * browser keeps for that.
    */
   async sendAlone(operation: xdr.Operation): Promise<{ hash: string }> {
     const payer = await this.#feePayer();
@@ -84,12 +87,37 @@ export class CallerAccount {
     return { hash: sent.hash };
   }
 
+  /** Closes the small account that paid for leaving, and sends what is left in it to the visitor's wallet. */
+  async closeFeeAccount(to: string): Promise<{ hash: string }> {
+    const own = Keypair.fromSecret(localStorage.getItem(OWN_PAYER)!);
+    const source = await patiently(() => this.#rpc.getAccount(own.publicKey()));
+    const ready = new TransactionBuilder(source, { fee: '10000', networkPassphrase: this.#config.passphrase })
+      .addOperation(Operation.accountMerge({ destination: to }))
+      .setTimeout(60)
+      .build();
+    ready.sign(own);
+    const sent = await patiently(() => this.#rpc.sendTransaction(ready));
+    const result = await patiently(() => this.#rpc.pollTransaction(sent.hash, { attempts: 40 }));
+    if (result.status !== rpc.Api.GetTransactionStatus.SUCCESS) throw new Error('The network refused that request. Nothing was moved.');
+    localStorage.removeItem(OWN_PAYER);
+    return { hash: sent.hash };
+  }
+
   async #feePayer(): Promise<Keypair> {
     const { friendbotUrl } = this.#config;
     if (!friendbotUrl) {
-      const own = localStorage.getItem(OWN_PAYER);
-      if (!own) throw new Error('Taking the money back alone needs any Stellar account with a little XLM to pay the network fee.');
-      return Keypair.fromSecret(own);
+      const kept = localStorage.getItem(OWN_PAYER);
+      const own = kept ? Keypair.fromSecret(kept) : Keypair.random();
+      if (!kept) localStorage.setItem(OWN_PAYER, own.secret());
+      // Only a clear "not there" may ask for money. A node that fails to answer is a different problem.
+      const there = await patiently(() => this.#rpc.getAccount(own.publicKey()).then(() => true, (error: unknown) => {
+        if (error instanceof Error && /not found/i.test(error.message)) return false;
+        throw error;
+      }));
+      if (!there) {
+        throw new Error(`Without us, someone has to pay Stellar's own fee. Send 2 XLM to ${own.publicKey()} from any wallet or exchange, then press the button again.`);
+      }
+      return own;
     }
     const payer = Keypair.random();
     const funded = await fetch(`${friendbotUrl}?addr=${payer.publicKey()}`);

@@ -133,9 +133,10 @@ function FirstVisit() {
       <aside className="side side-first">
         <FreeLines />
         <h1>{config?.collect?.freeLines.length ? 'Or pay for your own calls' : 'Start your phone'}</h1>
+        {config && !config.friendbotUrl && <p className="note">The contracts that hold the money are public code that hasn't been audited, so deposits stop at $5. Put in only what you mean to spend.</p>}
         <p>Your fingerprint, face or device PIN makes your account. We pay the network fees, so there is nothing to set up.</p>
         {elsewhere && <p>Your dollars are on {other.name}, Circle's own chain, and none are on Stellar. A test wallet in this browser pays from there, Circle moves the dollars across, and they reach your account a few seconds later. You need no Stellar money and no network fee.</p>}
-        {config && !config.friendbotUrl && <p>Money is real here. You send your own XLM to your account, and what you don't use comes back to it.</p>}
+        {config && !config.friendbotUrl && <p>Money is real here. Start makes your account and shows its address. Send it your own dollars (USDC) or XLM, and press Start again. What you don't use comes back, and the Money page sends it on to your wallet.</p>}
         {config?.friendbotUrl && <p>This is Stellar's test network. The deposit is free test money, in dollars (Circle's test USDC) or in XLM, and the call price is worked out as if it were real.</p>}
         {config?.realCalls && config.realCallsLeft !== null && (
           <p>{config.realCallsLeft === 0
@@ -221,7 +222,7 @@ function Dial() {
           </div>
         </div>
       ) : typed.replace(/\D/g, '').length > 3 ? (
-        <button type="button" className="big" disabled={busy || !config?.typedCalls} onClick={() => (localStorage.getItem(AGREED) ? void place({ number: typed }) : setAsking(true))}>
+        <button type="button" className="big" disabled={busy || !config || config.typedCalls === 'off'} onClick={() => (localStorage.getItem(AGREED) ? void place({ number: typed }) : setAsking(true))}>
           {busy ? 'Getting the price' : 'Call this number'}
         </button>
       ) : main && (
@@ -239,7 +240,7 @@ function Dial() {
         </div>
       )}
       <p className="status" role="status">
-        {problem ?? (typed ? !config?.typedCalls ? "Numbers you type can't be called right now. Clear the number to call a public line or the echo line." : 'US and Canada, $0.02 a minute. Test calls last up to 90 seconds.' : main ? `${(chosen ?? main).about} ${perMinute((chosen ?? main).dollarsPerMinute)}.` : '')}
+        {problem ?? (typed ? !config || config.typedCalls === 'off' ? "Numbers you type can't be called right now. Clear the number to call a public line or the echo line." : 'US and Canada, $0.02 a minute. ' + (config.longestCall >= 120 ? `A call can last ${Math.floor(config.longestCall / 60)} minutes.` : `Test calls last up to ${config.longestCall} seconds.`) : main ? `${(chosen ?? main).about} ${perMinute((chosen ?? main).dollarsPerMinute)}.` : '')}
       </p>
     </Payphone>
   );

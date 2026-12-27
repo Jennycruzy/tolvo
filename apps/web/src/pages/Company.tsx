@@ -17,7 +17,7 @@ export function Company() {
   const { config } = useSession();
   const [own, setOwn] = useState<OwnPool | null>(rememberedPool);
   if (config && !config.collect) {
-    return <div className="sheet"><h1>Not on this network yet</h1><p>Paying for your callers works on Stellar's test network for now.</p><Link className="button" href="/app">Go to the phone</Link></div>;
+    return <div className="sheet"><h1>Not on this network yet</h1><p>Paying for your callers works on {config.otherSite ? <a href={`${config.otherSite}/app/company`}>our free test site</a> : "Stellar's test network"} for now.</p><Link className="button" href="/app">Go to the phone</Link></div>;
   }
   return own ? <Running own={own} again={() => { forgetPool(); setOwn(null); }} /> : <Open opened={setOwn} />;
 }
@@ -35,7 +35,7 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
     setProblem(null);
     try {
       const currency = config!.currencies.find(({ code }) => code === config!.collect!.currency)!;
-      await ready(currency, setStep);
+      await ready(currency, setStep, cents);
       setStep('Putting the money behind the line. Approve it once more on your device.');
       opened(await openPool(account!, config!, line!, cents, currency));
     } catch (error) {
@@ -74,7 +74,7 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
         <h2>Collect calls, without the operator</h2>
         <p>Banks tell customers abroad to call collect, so the bank pays. That means finding an operator in your own country who still connects such calls.</p>
         <p>Here a company puts money behind its line and gives out links. Anyone with a link rings free from a browser, on the company's existing number.</p>
-        <p>Try it as the company. The money is free test money, and what callers don't use comes back when you stop the line.</p>
+        <p>Try it as the company. {config?.friendbotUrl ? 'The money is free test money, and what' : 'The money is your own, and what'} callers don't use comes back when you stop the line.</p>
         <p>A real company would use its own number. In this test you choose between lines that nobody minds being rung.</p>
       </aside>
     </div>

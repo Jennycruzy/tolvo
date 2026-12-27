@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { Keypair } from '@stellar/stellar-sdk';
+import { Address, Contract, Keypair, Operation, nativeToScVal, type xdr } from '@stellar/stellar-sdk';
 import type { Deposit } from '@tolvo/ledger';
 import { buildApi } from '../src/api.ts';
 import type { Chain } from '../src/chain.ts';
-import { config } from '../src/config.ts';
+import { config, type Config } from '../src/config.ts';
 import { Desk } from '../src/desk.ts';
 import { TESTNET } from '../src/network.ts';
 import type { PhoneCompany } from '../src/phone/phone.ts';
@@ -20,7 +20,8 @@ const price = { value: 12_000_000_000_000n, at: Math.floor(Date.now() / 1000) };
 let store: Store;
 let desk: Desk;
 let app: ReturnType<typeof buildApi>;
-let build: (dollars?: TestDollars) => ReturnType<typeof buildApi>;
+let build: (dollars?: TestDollars, over?: Partial<Config>) => ReturnType<typeof buildApi>;
+let made: { returned: unknown; fee: bigint };
 let phoneHealth: { up: boolean; credit: string | null } | null;
 
 beforeEach(async () => {
@@ -28,7 +29,8 @@ beforeEach(async () => {
     address: ADDRESS, codeHash: TESTNET.depositCode, token: TESTNET.tokens.XLM, caller: ADDRESS, payerKey: payerKey.publicKey(),
     recipient: config.collectKey.publicKey(), refundWait: TESTNET.refundWait, settled: 0n, balance: 100_000_000n, closesAt: null,
   };
-  const chain = { network: TESTNET, ledger: async () => 6_400_000, readDeposit: async (address: string) => (address === ADDRESS ? { ...deposit } : null) } as unknown as Chain;
+  const chain = { network: TESTNET, ledger: async () => 6_400_000, readDeposit: async (address: string) => (address === ADDRESS ? { ...deposit } : null),
+    send: async () => ({ hash: 'hash', ledger: 1, ...made }) } as unknown as Chain;
   const dollar = { value: 100_000_000_000_000n, at: price.at };
   const prices = { xlm: async () => price, of: async (token: string) => (token === TESTNET.tokens.USDC ? dollar : price) } as unknown as Prices;
   store = new Store(':memory:');
@@ -39,7 +41,7 @@ beforeEach(async () => {
   desk.usePhones({ echo: phone(false), real: phone(true) });
   phoneHealth = null;
   const telnyx = { accepts: () => false, health: async () => phoneHealth } as unknown as TelnyxLine;
-  build = (dollars?: TestDollars) => buildApi({ config, chain, store, desk, prices, telnyx, dollars });
+  build = (dollars, over) => buildApi({ config: { ...config, ...over }, chain, store, desk, prices, telnyx, dollars });
   app = build();
   await desk.acceptDeposit(ADDRESS);
 });
@@ -62,7 +64,9 @@ test('the site says which network, contracts and services it relies on', async (
   assert.deepEqual(site.lines.filter((line: { company: boolean }) => line.company).map((line: { maxSeconds: number }) => line.maxSeconds), COMPANIES.map(() => 90));
   assert.equal(site.otherChain, null, 'paying from another chain is not offered without its stock');
   assert.equal(JSON.stringify(site).includes('8257600'), false);
-  assert.equal(site.typedCalls, true);
+  assert.equal(site.typedCalls, 'on');
+  assert.equal(site.longestCall, 90);
+  assert.equal(site.otherSite, null);
   assert.equal(site.realCallsLeft, null, 'no hourly limit was set');
   assert.equal(JSON.stringify(site).includes('4997111'), false, 'the site never needs the number itself');
   assert.equal(JSON.stringify(site).includes(config.collectKey.secret()), false);
@@ -256,4 +260,53 @@ test('test dollars on the other chain and arrivals are refused when that chain i
   assert.equal((await post('/api/other-chain-money', { address, cents: 200 })).status, 200);
   assert.equal((await json(post('/api/other-chain-money', { address: address.toLowerCase(), cents: 200 }))).already, true, 'one gift per address');
   assert.deepEqual(gifts, [`${address} 2.10`]);
+});
+
+const asFees = (operation: xdr.Operation) => {
+  const { body } = operation;
+  assert.ok(body.type === 'invokeHostFunction');
+  return { func: body.invokeHostFunctionOp.hostFunction.toXdr('base64'), auth: [] };
+};
+const newAccount = () => asFees(Operation.createCustomContract({ address: new Address(ADDRESS), wasmHash: Buffer.from(TESTNET.accountCode, 'hex'), salt: Buffer.alloc(32) }));
+const sendOut = (from: string) => asFees(new Contract(TESTNET.tokens.XLM).call(
+  'transfer', new Address(from).toScVal(), new Address(payerKey.publicKey()).toScVal(), nativeToScVal(5n, { type: 'i128' }),
+));
+
+test('where fees are real money, a day has a ceiling, and taking money out still works above it', async () => {
+  made = { returned: ADDRESS, fee: 6_000_000n };
+  app = build(undefined, { dailyFees: 10_000_000n });
+  assert.equal((await post('/api/fees', newAccount())).status, 200);
+  assert.equal((await post('/api/fees', newAccount())).status, 200);
+  assert.equal((await json(post('/api/fees', newAccount()))).error, 'FEES_SPENT');
+  assert.equal((await post('/api/fees', sendOut(ADDRESS))).status, 200);
+  made.fee = 2_000_000n;
+  assert.equal((await post('/api/fees', sendOut(ADDRESS))).status, 200);
+  assert.equal((await json(post('/api/fees', sendOut(ADDRESS)))).error, 'FEES_SPENT', 'the share kept for leaving has an end too');
+});
+
+test('one visitor cannot have us pay for account after account', async () => {
+  made = { returned: ADDRESS, fee: 1n };
+  app = build(undefined, { dailyFees: 10_000_000n });
+  const me = from();
+  for (let i = 0; i < 3; i++) assert.equal((await post('/api/fees', newAccount(), me)).status, 200);
+  assert.equal((await json(post('/api/fees', newAccount(), me))).error, 'TOO_MANY');
+  assert.equal((await post('/api/fees', newAccount())).status, 200, 'the next visitor is not affected');
+});
+
+test('an account made here can send its money on, even if it never opened a deposit', async () => {
+  const fresh = 'CDVWJW2T4IVR6BHPD6654JDZQXL4JUKLTI2TE3KGMTD2LRHV5HZC4ZNZ';
+  made = { returned: fresh, fee: 1n };
+  assert.equal((await post('/api/fees', sendOut(fresh))).status, 400);
+  await post('/api/fees', newAccount());
+  assert.equal((await post('/api/fees', sendOut(fresh))).status, 200);
+});
+
+test('the two sites lead to each other, and the real-money one opens at the phone', async () => {
+  const other = 'https://other.example';
+  assert.equal((await get('/real')).headers.get('location'), '/app', 'alone, there is nowhere else to go');
+  app = build(undefined, { otherSite: other });
+  assert.equal((await get('/real')).headers.get('location'), `${other}/app`);
+  assert.equal((await json(get('/api/config'))).otherSite, other);
+  app = build(undefined, { otherSite: other, network: { ...TESTNET, friendbotUrl: null } });
+  assert.equal((await get('/')).headers.get('location'), '/app');
 });

@@ -19,7 +19,12 @@ export interface SiteConfig {
   otherChain: OtherChain | null;
   currencies: Currency[]; recipient: string; feePayer: string;
   realCalls: boolean;
-  typedCalls: boolean;
+  /** What a visitor may dial: any number, only those in the directory, or none. */
+  typedCalls: 'on' | 'listed' | 'off';
+  /** The most seconds a dialled number or a company's line may be kept. */
+  longestCall: number;
+  /** This service with the other kind of money, or null if there is none. */
+  otherSite: string | null;
   /** Real calls left this hour for everyone together, or null when there is no such limit. */
   realCallsLeft: number | null;
   lines: Line[];

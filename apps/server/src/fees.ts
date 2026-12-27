@@ -6,6 +6,7 @@ export type Sponsored =
   | { kind: 'make_account' }
   | { kind: 'open_deposit'; token: string; caller: string; amount: bigint }
   | { kind: 'use_deposit'; deposit: string; fn: 'top_up' | 'close_start' | 'refund' }
+  | { kind: 'send_out'; account: string }
   | { kind: 'open_pool'; sponsor: string }
   | { kind: 'use_pool'; pool: number; fn: 'stop' | 'withdraw' };
 
@@ -16,6 +17,8 @@ export interface FeeRules {
   /** Largest deposit accepted for each token, in units. */
   maxDeposit: (token: string) => bigint | null;
   knownDeposit: (address: string) => boolean;
+  /** Accounts that have paid for calls here. We pay the fee when they send their own money elsewhere. */
+  knownCaller: (address: string) => boolean;
   /** The lowest price per second we take calls for, in units of a token. */
   leastPrice: (token: string) => bigint | null;
   /** Lines a company may put money behind. */
@@ -31,7 +34,7 @@ const refuse = (why: string): never => {
 
 /**
  * We pay network fees for exactly these requests and nothing else: making an account, opening a deposit
- * that pays us, adding to one, and taking the money back. A company may also put money behind a line,
+ * that pays us, adding to one, taking the money back, and sending it on to the caller's own wallet. A company may also put money behind a line,
  * stop it, and take money out of it.
  */
 export function readSponsored(func: xdr.HostFunction, rules: FeeRules): Sponsored {
@@ -66,6 +69,12 @@ function readCall(args: xdr.InvokeContractArgs, rules: FeeRules): Sponsored {
   const deposit = Address.fromScAddress(args.contractAddress).toString();
   const fn = String(args.functionName);
   if (deposit === rules.network.collect?.contract) return readPoolCall(fn, args.args, rules);
+  if (Object.values(rules.network.tokens).includes(deposit)) {
+    const [from] = args.args.map((value) => scValToNative(value) as unknown);
+    if (fn !== 'transfer') return refuse('We do not pay for that request.');
+    if (typeof from !== 'string' || !rules.knownCaller(from)) return refuse('That is not an account we know.');
+    return { kind: 'send_out', account: from };
+  }
   if (!rules.knownDeposit(deposit)) return refuse('That is not a deposit we know.');
   if (fn !== 'top_up' && fn !== 'close_start' && fn !== 'refund') return refuse('We do not pay for that request.');
   return { kind: 'use_deposit', deposit, fn };

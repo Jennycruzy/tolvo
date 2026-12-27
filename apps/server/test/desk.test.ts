@@ -25,13 +25,14 @@ let chain: Chain;
 let realLines = 1;
 
 let takesDollars = false;
-let typedCallsOff = false;
+let typedCalls: 'on' | 'listed' | 'off' = 'on';
+let longestCallSeconds: number | undefined;
 let realCallsPerHour = 0;
 const DOLLAR = { value: 100_000_000_000_000n, at: 0 };
 
 const newDesk = () => {
   const made = new Desk(chain, store, async (token) => (token === TESTNET.tokens.USDC ? DOLLAR : price), {
-    collectKey, dailyBudgetCents: 100, realCallsOff: false, typedCallsOff, realCallsPerHour, realLines, numberHashKey: 'test',
+    collectKey, dailyBudgetCents: 100, realCallsOff: false, typedCalls, longestCallSeconds, realCallsPerHour, realLines, numberHashKey: 'test',
     accepts: (token) => token === TESTNET.tokens.XLM || (takesDollars && token === TESTNET.tokens.USDC),
   });
   const phone = (real: boolean): PhoneCompany => ({
@@ -46,7 +47,8 @@ const newDesk = () => {
 beforeEach(async () => {
   realLines = 1;
   takesDollars = false;
-  typedCallsOff = false;
+  typedCalls = 'on';
+  longestCallSeconds = undefined;
   realCallsPerHour = 0;
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
@@ -203,7 +205,7 @@ test('real lines are limited, and the dialled number is stored nowhere', async (
 });
 
 test('with typed calls off, only the lines we list can be rung', async () => {
-  typedCallsOff = true;
+  typedCalls = 'off';
   desk = newDesk();
   for (const number of ['+1 303 555 0123', '+1 713 262 3300', '+1 303 499 7111']) {
     await assert.rejects(desk.quote({ deposit: ADDRESS, number }, 'visitor'), refused('TYPED_CALLS_OFF'));
@@ -375,4 +377,35 @@ test('a deposit in dollars is priced in dollars: two cents a minute, with no pri
   // $0.02 a minute is 200,000 units; a sixtieth of that, rounded up, is 3,334.
   assert.equal(quote.ratePerSecond, '3334');
   assert.equal((await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'other')).currency, 'XLM');
+});
+
+test('when only listed numbers are open, a private number is refused and a listed one is not', async () => {
+  typedCalls = 'listed';
+  desk = newDesk();
+  await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 303 555 0123' }, 'visitor'), refused('LISTED_ONLY'));
+  const quote = await desk.quote({ deposit: ADDRESS, number: '+1 713 262 3300' }, 'visitor');
+  assert.equal(quote.real, true);
+  assert.equal(quote.maxSeconds, 90);
+});
+
+test('a listed number that is dialled has the same daily cap as a company line', async () => {
+  desk = newDesk();
+  const mark = desk.markOf('+17132623300');
+  const add = (id: string) => store.addCall({
+    id, deposit: ADDRESS, line: 'typed', country: 'US', real: 0, rate: '1', settled_before: '0', deposited: '1', max_seconds: 1,
+    price_value: '1', price_at: 0, quoted_at: Date.now(), visitor: id, state: 'settled', number_mark: mark,
+  });
+  for (let i = 0; i < 19; i++) add(`call${i}`);
+  await desk.quote({ deposit: ADDRESS, number: '+1 713 262 3300' }, 'visitor');
+  add('call19');
+  await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 713 262 3300' }, 'visitor'), refused('NUMBER_LIMIT'));
+});
+
+test('callers with real money get long enough to wait on hold, on dialled numbers and company lines only', async () => {
+  longestCallSeconds = 600;
+  desk = newDesk();
+  const longest = async (ask: { line?: string; number?: string }) => (await desk.quote({ deposit: ADDRESS, ...ask }, 'visitor')).maxSeconds;
+  assert.equal(await longest({ number: '+1 713 262 3300' }), 600);
+  assert.equal(await longest({ line: 'jetblue' }), 600);
+  assert.equal(await longest({ line: 'time-colorado' }), 120);
 });

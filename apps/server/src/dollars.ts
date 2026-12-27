@@ -3,6 +3,15 @@ import { formatAmount, parseAmount } from '@tolvo/meter';
 import type { Chain } from './chain.ts';
 import { TEST_DOLLARS } from './network.ts';
 
+/** True if an ordinary account has opened a balance for the network's dollars. Without one it cannot be paid in them. */
+export async function takesDollars(chain: Chain, key: Keypair): Promise<boolean> {
+  const line = xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({
+    accountId: xdr.PublicKey.publicKeyTypeEd25519(key.rawPublicKey()),
+    asset: chain.network.dollar.toTrustLineXDRObject(),
+  }));
+  return (await chain.rpc.getLedgerEntries(line)).entries.length > 0;
+}
+
 /** How many test dollars the service keeps to hand out, and when it buys more. */
 const STOCK = parseAmount('300');
 const LOW = parseAmount('40');
@@ -60,11 +69,6 @@ export class TestDollars {
 
   /** An ordinary account has to open a balance for a token before it can hold any. */
   async #open(key: Keypair): Promise<void> {
-    const line = xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({
-      accountId: xdr.PublicKey.publicKeyTypeEd25519(key.rawPublicKey()),
-      asset: TEST_DOLLARS.toTrustLineXDRObject(),
-    }));
-    const found = await this.#chain.rpc.getLedgerEntries(line);
-    if (found.entries.length === 0) await this.#chain.sendPlain([Operation.changeTrust({ asset: TEST_DOLLARS })], key);
+    if (!(await takesDollars(this.#chain, key))) await this.#chain.sendPlain([Operation.changeTrust({ asset: TEST_DOLLARS })], key);
   }
 }

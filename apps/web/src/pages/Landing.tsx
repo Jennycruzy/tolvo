@@ -51,6 +51,19 @@ export function Landing() {
           <ExampleCall />
         </section>
 
+        <section className="band split story">
+          <h2>Your bank locked your account, and the only way back in is a US phone line</h2>
+          <div>
+            <p>You live abroad and you're paid in digital dollars. A chat app can't ring a bank. Many of these numbers are toll-free, and those often can't be reached from another country. Skype did this job until it closed in May 2025.</p>
+            <p>Open a page, dial, wait on hold and get it sorted. You pay from the dollars you already hold, only for the time you were on the line.</p>
+            <ul className="numbers">
+              <li><strong>57</strong> bank, tax, airline and exam lines in <Link href="/app/directory">the directory</Link>, each with the official page its number came from</li>
+              <li><strong>23</strong> of them are toll-free numbers</li>
+              <li><strong>$0.80</strong> for forty minutes on hold</li>
+            </ul>
+          </div>
+        </section>
+
         <section className="band ink" id="how">
           <h2>The payment is what keeps the line alive</h2>
           <div className="steps">
@@ -58,15 +71,6 @@ export function Landing() {
             <p><strong>Talk.</strong> Your browser signs a new total each second. Nothing goes to the network while you speak.</p>
             <p><strong>Stop paying and the line dies.</strong> You are never more than five seconds ahead.</p>
             <p><strong>Hang up.</strong> One transaction collects the seconds you used. The rest waits for your next call, or goes back to you.</p>
-          </div>
-        </section>
-
-        <section className="band split">
-          <h2>For the call a chat app can't make</h2>
-          <div>
-            <p>Say you're a designer in another country and you're paid in digital dollars. Your payment account gets locked, and the only way to fix it is a US phone line that won't pick up from abroad.</p>
-            <p>You open a page, dial, wait on hold and get it sorted. You pay from the dollars you already hold, for the minutes you were on the line, not for a pack of calling credit you'll never finish.</p>
-            <p><Link href="/app/directory">The directory</Link> lists 57 bank, tax, airline and exam lines people abroad have to ring, each with the official page its number came from. Ten of them ring from this site today, Bank of America, Western Union and JetBlue among them. Forty minutes on hold costs $0.80.</p>
           </div>
         </section>
 

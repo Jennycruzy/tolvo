@@ -134,8 +134,8 @@ try {
   await page.waitForTimeout(300);
   const narrowed = await page.locator('.entry').count();
   assert.ok(narrowed > 0 && narrowed < 6, `search for passport left ${narrowed} lines`);
-  const { typedCalls } = (await (await fetch(`${SITE}/api/config`)).json()) as { typedCalls: boolean };
-  if (typedCalls) {
+  const { typedCalls } = (await (await fetch(`${SITE}/api/config`)).json()) as { typedCalls: string };
+  if (typedCalls === 'on') {
     await page.locator('.entry button').first().click();
     const dialled = await page.getByLabel('Phone number with country code').inputValue();
     assert.match(dialled, /^\+1\d{10}$/);

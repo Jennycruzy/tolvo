@@ -5,6 +5,7 @@ import { amount, beside, centsIn, short } from '../lib/format.ts';
 import { Link } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
 import { PaidFrom } from '../parts/PaidFrom.tsx';
+import { SendOut } from '../parts/SendOut.tsx';
 import { friendly } from '../lib/friendly.ts';
 
 const LEDGER_SECONDS = 5;
@@ -28,7 +29,7 @@ export function Money() {
   }, [look]);
 
   if (!deposit) {
-    return <div className="sheet"><h1>No deposit yet</h1><p>Put one in from the phone. You can take it back at any time.</p><Link className="button" href="/app">Go to the phone</Link></div>;
+    return <div className="sheet"><h1>No deposit yet</h1><p>Put one in from the phone. You can take it back at any time.</p><Link className="button" href="/app">Go to the phone</Link><SendOut /></div>;
   }
   const now = onLedger?.deposit ?? null;
   const gone = held?.serviceGone ?? false;
@@ -85,6 +86,7 @@ export function Money() {
         )}
         {empty && <button type="button" className="big" onClick={letGo}>Put in a new deposit</button>}
         <PaidFrom />
+        <SendOut />
         <p className="status" role="status">{problem ?? ''}</p>
         {done.length > 0 && (
           <ul className="done">
@@ -105,7 +107,7 @@ export function Money() {
           <ol className="exit">
             <li className="exit-done"><strong>We're gone.</strong> Our service now refuses this deposit.</li>
             <li className={now?.closesAt != null ? 'exit-done' : ''}>
-              <strong>Ask for the rest.</strong> Your browser goes straight to Stellar. A free test account pays the network fee.
+              <strong>Ask for the rest.</strong> Your browser goes straight to Stellar. {config?.friendbotUrl ? 'A free test account pays the network fee.' : 'You pay the network fee, from a small account this browser keeps for it.'}
               {now?.closesAt == null && (
                 <button type="button" className="button" disabled={busy !== null || !now} onClick={() => void run('ask', 'Asked for the rest', () => startLeaving(account!, deposit.address))()}>
                   {busy === 'ask' ? 'Asking' : 'Ask for my money'}

@@ -30,12 +30,15 @@ interface Parts {
   prices: Prices;
   telnyx: TelnyxLine | null;
   /** Absent where test dollars are not offered: deposits are then in XLM only. */
-  dollars?: TestDollars;
+  dollars?: Pick<TestDollars, 'ready'> & Partial<Pick<TestDollars, 'stock'>>;
   /** Absent where paying from another chain is not offered. */
   arrivals?: Arrivals;
   /** Absent where our own contract is not deployed: nobody can pay for someone else's call there. */
   collect?: Collect;
 }
+
+/** Accounts one visitor can have us pay for in a day, where fees are real money. */
+const ACCOUNTS_PER_VISITOR = 3;
 
 /** Counts requests per visitor and minute. */
 class Pace {
@@ -149,12 +152,14 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
         companyLines: shownLines.filter((line) => canSponsor(line.id)).map((line) => line.id),
       } : null,
       realCalls,
-      typedCalls: realCalls && !config.typedCallsOff,
+      typedCalls: realCalls ? config.typedCalls : 'off',
+      longestCall: desk.longestCall,
+      otherSite: config.otherSite,
       /** Null when there is no hourly limit. */
       realCallsLeft: desk.status().hourLeft,
       lines: shownLines.map((line) => ({
         id: line.id, name: line.name, about: line.about, country: line.country, real: line.number !== null,
-        dollarsPerMinute: line.pricePerMinute.toString(), maxSeconds: line.maxSeconds,
+        dollarsPerMinute: line.pricePerMinute.toString(), maxSeconds: line.company ? desk.longestCall : line.maxSeconds,
         company: line.company ?? false,
       })),
     });
@@ -162,7 +167,8 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
 
   // The account kit posts here. We pay the fee only for the requests listed in fees.ts.
   app.post('/api/fees', async (c) => {
-    pace.check(visitor(c), 'fees', 12);
+    const who = visitor(c);
+    pace.check(who, 'fees', 12);
     const body = await read<{ func?: string; auth?: string[] }>(c);
     let func: xdr.HostFunction;
     let auth: xdr.SorobanAuthorizationEntry[];
@@ -182,14 +188,25 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
         return price ? centsToUnits(config.maxDepositCents, price) : null;
       },
       knownDeposit: (address) => store.deposit(address) !== undefined,
+      knownCaller: (address) => store.isCaller(address),
       // The price may have moved a little between the page asking and the visitor approving.
       leastPrice: (token) => (least.has(token) ? (least.get(token)! * 95n) / 100n : null),
       poolLine: canSponsor,
       knownPool: (pool) => collect !== undefined && store.deposit(poolName(collect.contract, pool)) !== undefined,
     });
     if (wanted.kind === 'use_deposit' && store.deposit(wanted.deposit)?.service_gone) throw new Refusal('SERVICE_GONE');
+    if (config.dailyFees !== null) {
+      const { units, accounts } = store.feesSince(Date.now() - 86_400_000, who);
+      const coming = wanted.kind === 'make_account' || wanted.kind === 'open_deposit' || wanted.kind === 'open_pool';
+      // New visitors stop first. Money that is already here can go home on a further share kept for that.
+      if (units >= (coming ? config.dailyFees : config.dailyFees * 2n)) throw new Refusal('FEES_SPENT');
+      if (wanted.kind === 'make_account' && accounts >= ACCOUNTS_PER_VISITOR) throw new Refusal('TOO_MANY');
+    }
     const send = () => chain.send(hostCall(func, auth), config.feeKey);
     const sent = await (wanted.kind === 'open_pool' ? againIfBeaten(send) : send());
+    if (config.dailyFees !== null) store.addFee(Date.now(), who, wanted.kind, sent.fee);
+    // Someone may send money to a new account and never open a deposit. They must still be able to send it on.
+    if (wanted.kind === 'make_account' && typeof sent.returned === 'string') store.addAccount(sent.returned);
     if (wanted.kind === 'open_deposit' && typeof sent.returned === 'string') await desk.acceptDeposit(sent.returned);
     if (wanted.kind === 'open_pool') await collect!.accept(Number(sent.returned));
     const returned = typeof sent.returned === 'string' || typeof sent.returned === 'number' ? String(sent.returned) : null;
@@ -212,7 +229,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       );
       const { hash } = await chain.send(gift, config.feeKey);
       // Buy more in good time, without making this visitor wait for it.
-      if (currency === 'USDC') void dollars?.stock();
+      if (currency === 'USDC') void dollars?.stock?.();
       return c.json({ hash, already: false });
     } catch (error) {
       store.takeBackTestMoney(account, currency);
@@ -387,6 +404,9 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
     return c.text('ok');
   });
 
+  // The home page tells the story of the free site. The real-money one starts at the phone.
+  if (config.otherSite && !network.friendbotUrl) app.get('/', (c) => c.redirect('/app'));
+  app.get('/real', (c) => c.redirect(config.otherSite && network.friendbotUrl ? `${config.otherSite}/app` : '/app'));
   app.use('/*', serveStatic({ root: config.webRoot }));
   app.get('/app/*', serveStatic({ root: config.webRoot, path: 'app.html' }));
   app.get('/app', serveStatic({ root: config.webRoot, path: 'app.html' }));

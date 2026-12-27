@@ -74,7 +74,7 @@ export function Directory() {
           {book.lines.length} company and office lines in the US and Canada. Each number was read on the organisation's own page on {day(book.checkedOn)}, and each entry links to that page. We have no connection with any of them.
         </p>
         <p className="lead">{HOLD_MINUTES} minutes on hold costs {dollars(rate * HOLD_MINUTES)}.</p>
-        {config && !config.typedCalls && <p className="note">These lines can't be dialled from here right now. The public time lines on <Link href="/app">the phone</Link> may be open.</p>}
+        {config?.typedCalls === 'off' && <p className="note">These lines can't be dialled from here right now. The public time lines on <Link href="/app">the phone</Link> may be open.</p>}
         <label className="field">
           <span>Find a line</span>
           <input type="search" value={wanted} placeholder="Bank, airline, tax, passport" onChange={(event) => setWanted(event.target.value)} />
@@ -82,7 +82,7 @@ export function Directory() {
       </header>
       <p className="status" role="status">{wanted && `${found.length} of ${book.lines.length} lines`}</p>
       {found.length === 0 ? (
-        <p>No line matches that. You can still type any US or Canadian number on the phone.</p>
+        <p>No line matches that.{config?.typedCalls === 'on' && ' You can still type any US or Canadian number on the phone.'}</p>
       ) : (
         <div className="book-pages">
           {GROUPS.map(([group, title]) => {
@@ -90,7 +90,7 @@ export function Directory() {
             return lines.length > 0 && (
               <section key={group} className="book-group" aria-label={title}>
                 <h2>{title}</h2>
-                <ul>{lines.map((line) => <Entry key={line.number} line={line} open={config?.typedCalls === true} />)}</ul>
+                <ul>{lines.map((line) => <Entry key={line.number} line={line} open={config !== null && config.typedCalls !== 'off'} />)}</ul>
               </section>
             );
           })}

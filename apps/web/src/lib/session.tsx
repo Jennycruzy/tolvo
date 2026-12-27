@@ -22,8 +22,8 @@ export interface Session {
   callView: CallView | null;
   /** Makes an account if there is none, then opens a deposit. `step` reports progress in plain words. */
   begin(cents: number, currency: Currency, step: (text: string) => void, from?: Payer): Promise<void>;
-  /** Makes an account if there is none, and gives it test money. Returns its address. */
-  ready(currency: Currency, step: (text: string) => void): Promise<string>;
+  /** Makes an account if there is none, and sees that it holds enough: free test money, or the visitor's own. Returns its address. */
+  ready(currency: Currency, step: (text: string) => void, cents: number): Promise<string>;
   /** The payment on another chain this deposit came from, if it did. */
   payment: Payment | null;
   signIn(): Promise<void>;
@@ -90,6 +90,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setAddress(mine);
       return mine;
     };
+    /** Where money is real, it has to come from the visitor. */
+    const needs = async (mine: string, chosen: Currency, wanted: bigint) => {
+      const has = await readBalance(new rpc.Server(config!.rpcUrl), config!.passphrase, chosen.token, mine);
+      if (has < wanted) throw new ApiError('ACCOUNT_LOW', `Your account is ready. Send it ${amount(wanted - has, chosen.code)} at ${mine}, then press Start again. Your wallet has to be able to send to an address that starts with C, and many exchanges can't.`);
+    };
     return {
     config, offline, account, address, deposit, held, currency, call, callView, refresh,
     payment,
@@ -105,9 +110,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         used = await payFrom(from, config.otherChain!, mine, wanted, step);
         setPayment(used);
       } else if (!config.friendbotUrl) {
-        // Money is real here, so it has to come from the visitor.
-        const has = await readBalance(new rpc.Server(config.rpcUrl), config.passphrase, chosen.token, mine);
-        if (has < wanted) throw new ApiError('ACCOUNT_LOW', `Your account is ready. Send it ${amount(wanted - has, chosen.code)} at ${mine}, then press Start again.`);
+        await needs(mine, chosen, wanted);
       } else {
         step('Putting free test money in your account.');
         await api('/test-money', { account: mine, currency: chosen.code });
@@ -119,13 +122,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (used) setPayment(keepPayment({ ...used, deposit: opened.address }));
       setDeposit(opened);
     },
-    async ready(chosen, step) {
+    async ready(chosen, step, cents) {
       if (!config || !account) throw new ApiError('OFFLINE', "We can't reach our service. Try again in a minute.");
       const mine = await ownAccount(step);
       if (config.friendbotUrl) {
         step('Putting free test money in your account.');
         await api('/test-money', { account: mine, currency: chosen.code });
-      }
+      } else if (chosen.price) await needs(mine, chosen, centsIn(cents, chosen.price));
       return mine;
     },
     async signIn() {

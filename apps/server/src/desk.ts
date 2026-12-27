@@ -7,7 +7,7 @@ import { ChainError, type Chain } from './chain.ts';
 import { Refusal, SENTENCES, type Code } from './codes.ts';
 import { poolName, type Collect } from './collect.ts';
 import { isListed } from './directory.ts';
-import { ECHO, findLine } from './lines.ts';
+import { ECHO, findLine, type Line } from './lines.ts';
 import { readNumber } from './numbers.ts';
 import type { CarrierRecord, PhoneCompany, PhoneEvents } from './phone/phone.ts';
 import { dialName } from './phone/telnyx.ts';
@@ -20,8 +20,6 @@ const HANG_UP_LEAD_MS = 300;
 const QUOTE_LIVES_MS = 60_000;
 const SECONDS_BEFORE_DIALLING = 5;
 const SHORTEST_CALL = 60;
-const TYPED_CALL_SECONDS = 90;
-const TYPED_CALLS_PER_DAY = 3;
 /** One number can be rung this often a day, by everyone together, and not twice within the gap. */
 const CALLS_PER_NUMBER_PER_DAY = 4;
 /** A company's line is a shared one, and a test site must not lean on it. */
@@ -42,8 +40,11 @@ export interface DeskSettings {
   /** The most real calls in any hour. 0 or missing means no such limit. */
   realCallsPerHour?: number;
   realCallsOff: boolean;
-  /** Only the lines we list can be rung, not a number someone types. */
-  typedCallsOff?: boolean;
+  /** What someone may dial: any number we reach, only those in our directory, or none. */
+  typedCalls?: 'on' | 'listed' | 'off';
+  /** How long a dialled number or a company's line may be kept. */
+  longestCallSeconds?: number;
+  dialledCallsPerDay?: number;
   realLines: number;
   /** Secret that turns a phone number into a mark nobody can turn back. */
   numberHashKey: string;
@@ -127,6 +128,15 @@ export class Desk implements PhoneEvents {
     this.#phones = phones;
   }
 
+  /** The most seconds a dialled number or a company's line may be kept. */
+  get longestCall(): number {
+    return this.#settings.longestCallSeconds ?? 90;
+  }
+
+  #asLong(line: Line | undefined): Line | undefined {
+    return line?.company ? { ...line, maxSeconds: this.longestCall } : line;
+  }
+
   get realCallsLive(): number {
     return [...this.#live.values()].filter((call) => call.phone.real).length;
   }
@@ -156,15 +166,18 @@ export class Desk implements PhoneEvents {
     if (known.service_gone) throw new Refusal('SERVICE_GONE');
     if (this.#callOn(ask.deposit)) throw new Refusal('DEPOSIT_IN_CALL');
 
-    const line = ask.line === undefined ? null : findLine(ask.line);
+    const line = ask.line === undefined ? null : this.#asLong(findLine(ask.line));
     if (ask.line !== undefined && !line) throw new Refusal('BAD_REQUEST');
-    const target = line ?? { ...readNumber(ask.number ?? ''), id: 'typed', maxSeconds: TYPED_CALL_SECONDS };
+    const target = line ?? { ...readNumber(ask.number ?? ''), id: 'typed', maxSeconds: this.longestCall };
     const real = target.number !== null;
     const mark = line || !target.number ? null : this.markOf(target.number);
     if (real) this.#allowReal(visitor, target.id);
     if (line?.company && this.#store.callsToLine(line.id, Date.now() - DAY_MS) >= CALLS_PER_COMPANY_PER_DAY) throw new Refusal('NUMBER_LIMIT');
     // A company line in our directory is there to be rung by many people; a private number is not.
-    if (mark && !isListed(target.number!)) this.#allowNumber(mark);
+    if (mark && !isListed(target.number!)) {
+      if (this.#settings.typedCalls === 'listed') throw new Refusal('LISTED_ONLY');
+      this.#allowNumber(mark);
+    } else if (mark && this.#store.callsToMark(mark, Date.now() - DAY_MS).count >= CALLS_PER_COMPANY_PER_DAY) throw new Refusal('NUMBER_LIMIT');
 
     // The last call has to be collected first, or this one would start from the wrong total.
     await this.#settling.get(ask.deposit);
@@ -224,7 +237,7 @@ export class Desk implements PhoneEvents {
     const pool = await collect.accept(shown.pool);
     const address = poolName(collect.contract, shown.pool);
     if (this.#store.deposit(address)!.service_gone) throw new Refusal('SERVICE_GONE');
-    const line = findLine(pool.line)!;
+    const line = this.#asLong(findLine(pool.line))!;
     const real = line.number !== null;
     if (real) this.#allowReal(visitor, line.id);
     if (line.company && this.#store.callsToLine(line.id, Date.now() - DAY_MS) >= CALLS_PER_COMPANY_PER_DAY) throw new Refusal('NUMBER_LIMIT');
@@ -421,7 +434,7 @@ export class Desk implements PhoneEvents {
 
   #allowReal(visitor: string, line: string): void {
     if (this.#settings.realCallsOff) throw new Refusal('REAL_CALLS_OFF');
-    if (line === 'typed' && this.#settings.typedCallsOff) throw new Refusal('TYPED_CALLS_OFF');
+    if (line === 'typed' && this.#settings.typedCalls === 'off') throw new Refusal('TYPED_CALLS_OFF');
     if (!this.#phones.real) throw new Refusal('PHONE_COMPANY_DOWN');
     if (this.realCallsLive >= this.#settings.realLines) throw new Refusal('LINES_BUSY');
     const now = Date.now();
@@ -434,7 +447,7 @@ export class Desk implements PhoneEvents {
     }
     if (line !== 'typed') return;
     if (this.#spentCents(now, true) >= budget * TYPED_SHARE) throw new Refusal('TEST_LIMIT');
-    if (this.#store.realCallsBy(visitor, now - DAY_MS) >= TYPED_CALLS_PER_DAY) throw new Refusal('TEST_LIMIT');
+    if (this.#store.realCallsBy(visitor, now - DAY_MS) >= (this.#settings.dialledCallsPerDay ?? 3)) throw new Refusal('TEST_LIMIT');
   }
 
   /** Protects whoever owns the number: no call if they asked for none, and no ringing it again and again. */

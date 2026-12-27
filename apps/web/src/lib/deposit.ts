@@ -61,6 +61,13 @@ export function addToDeposit(account: CallerAccount, deposit: string, amount: bi
   return account.send(new Contract(deposit).call('top_up', nativeToScVal(amount, { type: 'i128' })));
 }
 
+/** Sends money from the visitor's account to any other Stellar address, such as their own wallet. */
+export function sendOut(account: CallerAccount, token: string, to: string, units: bigint): Promise<{ hash: string }> {
+  return account.send(new Contract(token).call(
+    'transfer', new Address(account.address!).toScVal(), new Address(to).toScVal(), nativeToScVal(units, { type: 'i128' }),
+  ));
+}
+
 /** Fast way out: we close it now and the rest arrives in the same transaction. */
 export async function closeNow(deposit: OpenDeposit, config: SiteConfig): Promise<{ hash: string }> {
   const { settled } = await api<DepositView>(`/deposits/${deposit.address}`);

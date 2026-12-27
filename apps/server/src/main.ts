@@ -8,7 +8,7 @@ import { Collect } from './collect.ts';
 import { Refusal } from './codes.ts';
 import { config } from './config.ts';
 import { Desk, type ToBrowser } from './desk.ts';
-import { TestDollars } from './dollars.ts';
+import { TestDollars, takesDollars } from './dollars.ts';
 import { LINES } from './lines.ts';
 import { EchoLine } from './phone/echo.ts';
 import { TelnyxLine } from './phone/telnyx.ts';
@@ -18,18 +18,25 @@ import { Store } from './store.ts';
 const chain = new Chain(config.network);
 const store = new Store(config.databasePath);
 const prices = new Prices(chain);
-const dollars = new TestDollars(chain, { collect: config.collectKey, gifts: config.feeKey });
+// Test dollars exist only where accounts are free. Real ones are taken once the collecting account can hold them.
+const free = config.network.friendbotUrl !== null;
+const testDollars = free ? new TestDollars(chain, { collect: config.collectKey, gifts: config.feeKey }) : null;
+const dollars = testDollars ?? { ready: await takesDollars(chain, config.collectKey) };
 const { tokens } = config.network;
 const accepts = (token: string) => token === tokens.XLM || (token === tokens.USDC && dollars.ready);
 const collect = config.network.collect ? new Collect(chain, store, {
   collectKey: config.collectKey, sponsorKey: config.feeKey, secret: config.numberHashKey, price: (token) => prices.of(token), accepts,
+  // Where money is real, the account that funds our lines holds only XLM.
+  ownToken: free ? tokens.USDC : tokens.XLM,
 }) : undefined;
 const desk = new Desk(chain, store, (token) => prices.of(token), {
   collectKey: config.collectKey,
   dailyBudgetCents: config.dailyBudgetCents,
   realCallsPerHour: config.realCallsPerHour,
   realCallsOff: config.realCallsOff,
-  typedCallsOff: config.typedCallsOff,
+  typedCalls: config.typedCalls,
+  longestCallSeconds: config.longestCallSeconds,
+  dialledCallsPerDay: config.dialledCallsPerDay,
   realLines: 2,
   numberHashKey: config.numberHashKey,
   accepts,
@@ -42,11 +49,9 @@ for (const key of [config.feeKey, config.collectKey]) {
   if (missing && !config.network.friendbotUrl) throw new Error(`Account ${key.publicKey()} has no money on this network`);
   if (missing) await fetch(`${config.network.friendbotUrl!}?addr=${key.publicKey()}`);
 }
-// Test dollars, here and on the other chain, exist only where accounts are free.
-const free = config.network.friendbotUrl !== null;
-if (free) {
-  await dollars.stock();
-  setInterval(() => void dollars.stock(), 3_600_000).unref();
+if (testDollars) {
+  await testDollars.stock();
+  setInterval(() => void testDollars.stock(), 3_600_000).unref();
 }
 // Not awaited: a visitor can call at once, and pay from the other chain as soon as its stock is there.
 const arrivals = new Arrivals(chain, store, config.feeKey);
@@ -55,9 +60,9 @@ if (free) {
   setInterval(() => void arrivals.stock(), 600_000).unref();
   setInterval(() => void arrivals.finishWaiting(), 30_000).unref();
 }
-// Test money behind our own lines, so anyone can ring them free. Not awaited: the rest works without it.
-if (free && collect && dollars.ready) {
-  const ours = LINES.filter((line) => !line.hidden && (line.number === null || (telnyx && !config.realCallsOff)));
+// Our money behind our own lines, so anyone can ring them free. Not awaited: the rest works without it.
+if (collect && (free ? dollars.ready : config.ownLines.length > 0)) {
+  const ours = LINES.filter((line) => !line.hidden && (free || config.ownLines.includes(line.id)) && (line.number === null || (telnyx && !config.realCallsOff)));
   void collect.stock(ours);
   setInterval(() => void collect.stock(ours), 300_000).unref();
 }

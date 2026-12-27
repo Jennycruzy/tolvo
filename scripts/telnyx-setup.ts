@@ -7,7 +7,8 @@
  */
 import { randomBytes } from 'node:crypto';
 
-const NAME = 'tolvo';
+/** One connection reports to one site. A second site needs its own name. */
+const NAME = process.env.CONNECTION_NAME ?? 'tolvo';
 const site = process.argv[2]?.replace(/\/$/, '');
 const apiKey = process.env.TELNYX_API_KEY;
 if (!site || !apiKey) throw new Error('Needs TELNYX_API_KEY and the address of your site');

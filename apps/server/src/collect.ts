@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { Address, Contract, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { readPass, readPool, signPass, verifyPass, type PassTerms, type Pool, type PoolRef } from '@tolvo/collect';
-import { perSecond, parseAmount } from '@tolvo/meter';
+import { perSecond } from '@tolvo/meter';
 import { againIfBeaten, type Chain, type Sent } from './chain.ts';
 import { Refusal } from './codes.ts';
 import type { ShownPass } from './desk.ts';
@@ -13,9 +13,9 @@ import type { CallRow, Store } from './store.ts';
 const PASS_LIVES_SECONDS = 3_600;
 /** Too short to be worth ringing for. */
 const SHORTEST_CALL = 20;
-/** What we keep behind each of our own lines, in test dollars. */
-const OWN_POOL = parseAmount('0.5');
-const OWN_POOL_LOW = parseAmount('0.15');
+/** What we keep behind each of our own lines, in micro-dollars, and when we add to it. */
+const OWN_POOL = 500_000n;
+const OWN_POOL_LOW = 150_000n;
 
 /** How a pool is written wherever a deposit's address would be. */
 export const poolName = (contract: string, pool: number) => `${contract}:${pool}`;
@@ -34,6 +34,8 @@ export interface CollectSettings {
   secret: string;
   price: (token: string) => Promise<Price>;
   accepts: (token: string) => boolean;
+  /** What our own pools are held in. Dollars unless said otherwise. */
+  ownToken?: string;
   now?: () => number;
 }
 
@@ -155,25 +157,27 @@ export class Collect {
     return LINES.filter((line) => !line.hidden && this.#store.ownPool(line.id)?.pass_key === this.#keyFor(line.id).publicKey()).map((line) => line.id);
   }
 
-  /** Puts test dollars behind our own lines, and more when they run low. One at a time; failures wait for the next round. */
+  /** Puts money behind our own lines, and more when they run low. One at a time; failures wait for the next round. */
   async stock(lines: Line[]): Promise<void> {
     const { sponsorKey, collectKey } = this.#settings;
-    const token = this.#chain.network.tokens.USDC;
+    const token = this.#settings.ownToken ?? this.#chain.network.tokens.USDC;
     for (const line of lines) {
       try {
+        const worth = await this.#settings.price(token);
+        const full = microDollarsToUnits(OWN_POOL, worth);
         const key = this.#keyFor(line.id);
         const own = this.#store.ownPool(line.id);
         const pool = own?.pass_key === key.publicKey() ? await this.read(own.pool) : null;
         const sponsor = new Address(sponsorKey.publicKey()).toScVal();
         if (own && pool && pool.stoppedAt === null) {
-          if (pool.free + pool.held >= OWN_POOL_LOW) continue;
-          await this.#send('fund', [u32(own.pool), sponsor, i128(OWN_POOL - pool.free)], sponsorKey);
+          if (pool.free + pool.held >= microDollarsToUnits(OWN_POOL_LOW, worth)) continue;
+          await this.#send('fund', [u32(own.pool), sponsor, i128(full - pool.free)], sponsorKey);
           continue;
         }
         const price = await this.pricePerSecond(token);
         const sent = await againIfBeaten(() => this.#send('open', [
           sponsor, new Address(token).toScVal(), new Address(collectKey.publicKey()).toScVal(), passBytes(key.publicKey()),
-          nativeToScVal(line.id, { type: 'string' }), i128(price), i128(OWN_POOL),
+          nativeToScVal(line.id, { type: 'string' }), i128(price), i128(full),
         ], sponsorKey));
         this.#store.setOwnPool(line.id, Number(sent.returned), key.publicKey());
       } catch (error) {

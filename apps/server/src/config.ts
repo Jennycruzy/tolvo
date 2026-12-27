@@ -16,6 +16,10 @@ if (!network) throw new Error('STELLAR_NETWORK has to be testnet, rehearsal or m
 // Throwaway keys would lose real money at the next restart.
 if (!network.friendbotUrl && !(env.COLLECT_KEY && env.FEE_KEY)) throw new Error('Set COLLECT_KEY and FEE_KEY: money is real on this network');
 
+const realMoney = network.friendbotUrl === null;
+const typed = env.TYPED_CALLS || 'on';
+if (!['on', 'listed', 'off'].includes(typed)) throw new Error('TYPED_CALLS has to be on, listed or off');
+
 export const config = {
   network,
   port: Number(env.PORT ?? 8890),
@@ -42,8 +46,17 @@ export const config = {
   realCallsPerHour: Number(env.REAL_CALLS_PER_HOUR || 0),
   /** New real calls can be switched off without stopping anything else. */
   realCallsOff: env.REAL_CALLS === 'off',
-  /** With typed calls off, visitors can ring only the lines this server lists. */
-  typedCallsOff: env.TYPED_CALLS === 'off',
+  /** What visitors may dial themselves: any US or Canadian number, only those in our directory, or none. */
+  typedCalls: typed as 'on' | 'listed' | 'off',
+  /** Callers who pay real money may wait on hold. On the test network a call is a try-out, and we pay for it. */
+  longestCallSeconds: Number(env.LONGEST_CALL_SECONDS || (realMoney ? 600 : 90)),
+  dialledCallsPerDay: Number(env.DIALLED_CALLS_PER_DAY || (realMoney ? 10 : 3)),
+  /** The most we pay in network fees for visitors in a day, in units of XLM. Null where fees are free test money. */
+  dailyFees: realMoney ? parseAmount(env.DAILY_FEES_XLM || '5') : null,
+  /** Lines we put our own real money behind, as ids separated by commas. The test site does it for every line. */
+  ownLines: (env.OWN_LINES ?? '').split(',').filter(Boolean),
+  /** The same service with the other kind of money: real beside test, or test beside real. */
+  otherSite: env.OTHER_SITE?.replace(/\/$/, '') || null,
   /** Free test money for a new account, per currency. Enough for a deposit and a few top-ups. */
   testMoney: { XLM: parseAmount('60'), USDC: parseAmount('6') },
   maxDepositCents: 500,

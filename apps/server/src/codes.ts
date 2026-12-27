@@ -31,6 +31,8 @@ export const SENTENCES = {
   YOUR_HOUR: "You've made four real calls in the last hour, which is the most for one visitor. The echo line still works.",
   LINES_BUSY: 'All our phone lines are in use. Try the echo line, or wait a few minutes.',
   REAL_CALLS_OFF: 'Real calls are switched off right now. The echo line still works.',
+  LISTED_ONLY: 'Only numbers in our directory can be dialled right now.',
+  FEES_SPENT: "We've paid all the network fees we can for new visitors today. Taking your money back still works. Try again tomorrow.",
   TYPED_CALLS_OFF: 'Only the public lines and the echo line can be called right now.',
   PHONE_COMPANY_DOWN: "The phone network isn't answering us. Your money hasn't moved.",
   PRICE_TOO_OLD: "We couldn't get a fresh price, so we didn't start the call.",

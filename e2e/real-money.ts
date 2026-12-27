@@ -80,6 +80,16 @@ try {
   proof.measured.refundWaitSeconds = Math.round((Date.now() - asked) / 1000);
   step(`the rest is back in ${account}: ${await readBalance(chain.rpc, network.passphrase, network.tokens.XLM, account!)} units`);
   await shot('returned');
+
+  const before = await readBalance(chain.rpc, network.passphrase, network.tokens.XLM, visitor.publicKey());
+  await page.getByLabel('Send it to a Stellar address').fill(visitor.publicKey());
+  await page.getByRole('button', { name: 'Send all XLM' }).click({ timeout: 30_000 });
+  await page.locator('.send-out').getByText(/sent to G/).waitFor({ timeout: 60_000 });
+  const after = await readBalance(chain.rpc, network.passphrase, network.tokens.XLM, visitor.publicKey());
+  assert.ok(after > before, 'the money should be back in the visitor\'s own wallet');
+  assert.equal(await readBalance(chain.rpc, network.passphrase, network.tokens.XLM, account!), 0n);
+  step(`everything left is in the visitor's own wallet: ${after - before} units`);
+  await shot('sent-out');
   if (process.env.RECORD) record({ kind: 'browser', at: new Date().toISOString(), site: SITE, deposit: bill.deposit, bill, feePayer: site.feePayer, ...proof }, evidenceFile(network.name));
   assert.ok(marks.every((mark) => mark === 'Yes'), marks.join(', '));
 } catch (error) {

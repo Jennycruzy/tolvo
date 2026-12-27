@@ -12,6 +12,7 @@ const rules: FeeRules = {
   recipient,
   maxDeposit: (token) => (token === TESTNET.tokens.XLM ? 500n : null),
   knownDeposit: (address) => address === known,
+  knownCaller: (address) => address === caller,
   leastPrice: (token) => (token === TESTNET.tokens.XLM ? 3_000n : null),
   poolLine: (line) => line === 'echo',
   knownPool: (pool) => pool === 1,
@@ -76,4 +77,15 @@ test('a company may put money behind a line and stop it, on our terms only', () 
   assert.deepEqual(step('stop', 1), { kind: 'use_pool', pool: 1, fn: 'stop' });
   assert.throws(() => step('stop', 2), NotSponsored);
   assert.throws(() => step('give_back', 1), NotSponsored);
+});
+
+test("pays to send a caller's own money to their wallet, and nobody else's", () => {
+  const send = (from: string, token = TESTNET.tokens.XLM, fn = 'transfer') => func(new Contract(token).call(
+    fn, new Address(from).toScVal(), new Address(recipient).toScVal(), nativeToScVal(5n, { type: 'i128' }),
+  ));
+  assert.deepEqual(readSponsored(send(caller), rules), { kind: 'send_out', account: caller });
+  assert.deepEqual(readSponsored(send(caller, TESTNET.tokens.USDC), rules), { kind: 'send_out', account: caller });
+  assert.throws(() => readSponsored(send(known), rules), NotSponsored, 'an account we never made');
+  assert.throws(() => readSponsored(send(caller, caller), rules), NotSponsored, 'a token we do not take');
+  for (const fn of ['approve', 'burn', 'transfer_from']) assert.throws(() => readSponsored(send(caller, TESTNET.tokens.XLM, fn), rules), NotSponsored, fn);
 });

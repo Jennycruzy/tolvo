@@ -31,7 +31,7 @@ export function FreeLines() {
   return (
     <section className="free" aria-label="Call free">
       <h1>Call free, right now</h1>
-      <p>No account and no money needed. Each line has test money behind it that pays for your call, second by second.</p>
+      <p>No account and no money needed. Each line has {config?.friendbotUrl ? 'test ' : ''}money behind it that pays for your call, second by second.</p>
       <ul className="companies">
         {lines.sort((a, b) => rank(a) - rank(b)).map((line) => (
           <li key={line.id}>
