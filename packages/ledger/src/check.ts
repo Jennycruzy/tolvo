@@ -1,5 +1,6 @@
 import { rpc } from '@stellar/stellar-sdk';
 import { formatAmount, parseAmount, totalAt, verifyTotal } from '@tolvo/meter';
+import { judgeCarrier, type SignedNotice } from './carrier.ts';
 import { readDeposit, type Deposit } from './deposit.ts';
 
 /** A phone bill as our service hands it out. Nothing in it is trusted by the check below. */
@@ -16,7 +17,8 @@ export interface Bill {
   charge: string | null;
   signature: string | null;
   settleHash: string | null;
-  carrier: { seconds: number; billedSeconds: number | null; cost: string | null } | null;
+  /** What the phone company recorded. `notice` is its signed charge; bills made before we kept it have none. */
+  carrier: { seconds: number; billedSeconds: number | null; cost: string | null; notice?: SignedNotice | null } | null;
 }
 
 /** Public facts a bill is checked against. None of them comes from the bill. */
@@ -152,15 +154,7 @@ export function judgeBill(bill: Bill, facts: Facts): Finding[] {
     }
   }
 
-  if (bill.carrier) {
-    const gap = Math.abs(bill.carrier.seconds - seconds);
-    findings.push({
-      what: "Our seconds match the phone company's",
-      result: gap <= 1 ? 'yes' : 'no',
-      detail: `Ours ${seconds}, theirs ${bill.carrier.seconds}. This is our copy of their record; they do not sign it.`,
-    });
-  }
-  return findings;
+  return [...findings, ...judgeCarrier(bill)];
 }
 
 /**

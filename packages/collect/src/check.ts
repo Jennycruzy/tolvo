@@ -1,5 +1,5 @@
 import { rpc } from '@stellar/stellar-sdk';
-import { findInHistory, type Bill, type Finding, type Moved } from '@tolvo/ledger';
+import { findInHistory, judgeCarrier, type Bill, type Finding, type Moved } from '@tolvo/ledger';
 import { verifyTalked } from './messages.ts';
 import { readCode, readPass, readPool, type PassState, type Pool } from './pool.ts';
 
@@ -83,14 +83,7 @@ export function judgeCollectBill(bill: CollectBill, facts: CollectFacts): Findin
     result: collected === undefined || (collected === null && !bill.settleHash) ? 'unknown' : collected?.toRecipient === charge ? 'yes' : 'no',
     detail: collected ? `From the company's pool to ${pool.collector.slice(0, 6)}…, the only address its calls can pay.` : 'Not found in the history service yet.',
   });
-  if (bill.carrier) {
-    findings.push({
-      what: "Our seconds match the phone company's",
-      result: Math.abs(bill.carrier.seconds - seconds) <= 1 ? 'yes' : 'no',
-      detail: `Ours ${seconds}, theirs ${bill.carrier.seconds}. This is our copy of their record; they do not sign it.`,
-    });
-  }
-  return findings;
+  return [...findings, ...judgeCarrier(bill)];
 }
 
 async function closedAt(history: string, hash: string): Promise<number> {
