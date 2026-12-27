@@ -2,7 +2,7 @@
 
 **Call real phones from your browser and pay by the second. Hang up, and the rest of your money is still yours.**
 
-[Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
+[Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
 Your bank locks your account while you live abroad, and the only way back in is a US phone line. A chat app can't ring it, and Skype
 closed in May 2025. With Tolvo you open a web page, tap once with your fingerprint, put in a dollar or two (USDC or XLM), and dial. No app,
@@ -23,7 +23,64 @@ no card, no email, no password. Forty minutes on hold costs $0.80.
 The seconds already paid for run out, our server hangs up at that moment, and the contract on Stellar holds us to what you signed. It is
 the one rule the whole product is built on: **seconds talked never pass seconds paid.**
 
-## Judges: start here
+## Try it in 30 seconds
+
+No account, no wallet, no money, any browser:
+
+1. Open **[tolvo.38.49.219.205.sslip.io/app](https://tolvo.38.49.219.205.sslip.io/app)**.
+2. Press **Call free** beside **US time line, Colorado**. A real phone line answers in about ten seconds, and you hear the US government's clock.
+3. Press **Hang up**, then **Open the bill and check it**. Your own browser checks the bill against Stellar and against the phone company's signed charge.
+
+Real calls are limited to a few each hour. If this hour's are used up, the **Echo line** beside it is simulated but paid for on Stellar in the
+same way.
+
+**Want to see the payment hold up the line?** In Chrome, press **Start with $2** on the same page. Your fingerprint makes the account and the test
+money is free. Start a call, press **Stop paying**, and the line dies about four seconds later.
+
+## How Tolvo uses Stellar
+
+Stellar does the part a phone company would otherwise ask you to trust it with: it holds the money, limits what we can take, and gives the
+rest back. A call needs **one transaction, not one a second**, and on the main network the [30-second call](https://stellar.expert/explorer/public/tx/eed7b17ebbe8cfa6647b17594248436692eed3f0b5f8693400917c00516807b2) collected one cent of USDC.
+
+Live on Stellar's main network:
+
+- [Our own collect-calls contract](https://stellar.expert/explorer/public/contract/CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T), which lets a company pay for the people who ring it. Its code is byte for byte what [`contracts/collect`](contracts/collect/src/lib.rs) builds.
+- One deposit contract for each caller, and an account contract for each fingerprint.
+
+### Built on what Stellar shipped in 2026
+
+- **Payment channels, for a person.** The [one-way channel contract](https://github.com/stellar-experimental/one-way-channel) is what
+  Stellar's kit for machine payments (MPP) uses, so that software can pay software in tiny steps. Tolvo uses it for a person: a live phone
+  line stays up only while they keep paying, and they hold the stop button. Tolvo does not speak the MPP protocol itself.
+- **Dollars from another chain, through Circle CCTP.** A caller who holds USDC elsewhere does not have to get Stellar money first.
+  The dollars are burned on Arc and minted on Stellar into the caller's own account. We hand Circle's signed message to
+  Stellar and pay that fee, but the account is named inside the payment and we cannot change it.
+- **Smart accounts.** Smart Account Kit and OpenZeppelin's v0.8 account code turn a fingerprint into an account.
+
+### What each part does, and what would break without it
+
+| Part | Where | Without it |
+|---|---|---|
+| **Deposit contract.** A one-way payment channel: it pays one fixed address, only up to a total signed by the caller's key, and gives the rest back to the caller after a wait, with no help from us. We use the public code from `stellar-experimental/one-way-channel` unchanged, and refuse any deposit running other code. | Opened in [`apps/web/src/lib/deposit.ts`](apps/web/src/lib/deposit.ts), read in [`packages/ledger/src/deposit.ts`](packages/ledger/src/deposit.ts), collected in [`apps/server/src/chain.ts`](apps/server/src/chain.ts) | We would hold your money, and you would have to trust us to give it back. |
+| **Collect-calls contract, our own.** One pool pays for many callers. It sets each call's largest price aside first, then pays only for seconds that were signed and that Stellar's clock has seen pass. | [`contracts/collect`](contracts/collect/src/lib.rs), [`packages/collect`](packages/collect/src), [`apps/server/src/collect.ts`](apps/server/src/collect.ts) | A company would have to prepay us and trust our bill, and could stop paying only by asking us. |
+| **Dollars on Stellar.** A deposit can be held in USDC, Circle's dollar token on Stellar. The deposit contract takes any Stellar token, so a dollar deposit pays $0.0003334 a second with no exchange rate anywhere. A fresh copy of the service buys its own test dollars on the test network's market. | [`apps/server/src/dollars.ts`](apps/server/src/dollars.ts), [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | Someone paid in dollars would have to buy another coin first, and carry its price swings while on hold. |
+| **Signed running totals.** Each second the browser signs the 192 bytes the contract itself checks. Signing takes about a millisecond and costs nothing. | [`packages/meter`](packages/meter/src) | Paying by the second would mean a transaction every second. A ten-minute call would need 600. This needs one. |
+| **Fingerprint accounts.** The account is a contract on Stellar whose key is a passkey, made with Smart Account Kit and OpenZeppelin's account code. | [`apps/web/src/lib/account.ts`](apps/web/src/lib/account.ts) | A wallet install and a recovery phrase before the first call. |
+| **Fees paid for the caller.** Our server pays the network fee for exactly nine kinds of request (six about an account, its deposit and its money, three about a company's line) and refuses everything else. | [`apps/server/src/fees.ts`](apps/server/src/fees.ts) | A new caller would have to buy XLM before they could deposit. |
+| **Price feed.** For deposits in XLM, the price is read from Reflector's feed on Stellar. A price older than ten minutes starts no call. | [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | The dollar price would be our word. |
+| **Fast, cheap finality.** A call is collected in one transaction a few seconds after it ends. The refund wait is twelve ledgers, about a minute. | [`scripts/demo.ts`](scripts/demo.ts) | A two-cent call would cost more to collect than it earned. |
+| **Public history.** The bill check looks the transaction up on a node and, when the node has dropped it, in Stellar's public history. | [`packages/ledger/src/check.ts`](packages/ledger/src/check.ts) | A bill could be checked for a week, then never again. |
+
+### What is ours and what is not
+
+Used unchanged: the one-way channel contract, OpenZeppelin's account code with Smart Account Kit, Reflector's price
+feed, Circle's USDC and its transfer contracts (CCTP), and Telnyx's phone network.
+
+Built here: the [collect-calls contract](contracts/collect/src/lib.rs), the meter that ties a live phone line to signed seconds and drops it when they run out, the gate that
+leaves a call unconnected until it is paid for, exact-second billing, the bill check that runs in the caller's
+browser, the service that pays only the fees it should, the refund that needs nothing from us, and the phone itself.
+
+## Judges: everything else you can try
 
 | Path | Time | What you will see |
 |---|---|---|
@@ -33,10 +90,10 @@ the one rule the whole product is built on: **seconds talked never pass seconds 
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **[Pay with real money](https://tolvo-real.38.49.219.205.sslip.io/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to ten minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
+| `npm run verify` | about 25 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | 15 seconds | 154 tests of the money rules, the call rules and the bill check. |
+| `npm test` | under a minute | 154 tests of the money rules, the call rules and the bill check. |
 | [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
 
 ## Check it yourself
@@ -257,39 +314,6 @@ your browser signed, the bill can be checked without us, and what is left comes 
    to you.
 
 Ringing is free. The clock starts when the far phone answers. A call nobody answers costs nothing.
-
-## Built on what Stellar shipped in 2026
-
-- **Payment channels, for a person.** The [one-way channel contract](https://github.com/stellar-experimental/one-way-channel) is what
-  Stellar's kit for machine payments (MPP) uses, so that software can pay software in tiny steps. Tolvo uses it for a person: a live phone
-  line stays up only while they keep paying, and they hold the stop button. Tolvo does not speak the MPP protocol itself.
-- **Dollars from another chain, through Circle CCTP.** A caller who holds USDC elsewhere does not have to get Stellar money first.
-  The dollars are burned on Arc and minted on Stellar into the caller's own account. We hand Circle's signed message to
-  Stellar and pay that fee, but the account is named inside the payment and we cannot change it.
-- **Smart accounts.** Smart Account Kit and OpenZeppelin's v0.8 account code turn a fingerprint into an account.
-
-## What Stellar does here
-
-| Part | Where | Without it |
-|---|---|---|
-| **Deposit contract.** A one-way payment channel: it pays one fixed address, only up to a total signed by the caller's key, and gives the rest back to the caller after a wait, with no help from us. We use the public code from `stellar-experimental/one-way-channel` unchanged, and refuse any deposit running other code. | Opened in [`apps/web/src/lib/deposit.ts`](apps/web/src/lib/deposit.ts), read in [`packages/ledger/src/deposit.ts`](packages/ledger/src/deposit.ts), collected in [`apps/server/src/chain.ts`](apps/server/src/chain.ts) | We would hold your money, and you would have to trust us to give it back. |
-| **Collect-calls contract, our own.** One pool pays for many callers. It sets each call's largest price aside first, then pays only for seconds that were signed and that Stellar's clock has seen pass. | [`contracts/collect`](contracts/collect/src/lib.rs), [`packages/collect`](packages/collect/src), [`apps/server/src/collect.ts`](apps/server/src/collect.ts) | A company would have to prepay us and trust our bill, and could stop paying only by asking us. |
-| **Dollars on Stellar.** A deposit can be held in USDC, Circle's dollar token on Stellar. The deposit contract takes any Stellar token, so a dollar deposit pays $0.0003334 a second with no exchange rate anywhere. A fresh copy of the service buys its own test dollars on the test network's market. | [`apps/server/src/dollars.ts`](apps/server/src/dollars.ts), [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | Someone paid in dollars would have to buy another coin first, and carry its price swings while on hold. |
-| **Signed running totals.** Each second the browser signs the 192 bytes the contract itself checks. Signing takes about a millisecond and costs nothing. | [`packages/meter`](packages/meter/src) | Paying by the second would mean a transaction every second. A ten-minute call would need 600. This needs one. |
-| **Fingerprint accounts.** The account is a contract on Stellar whose key is a passkey, made with Smart Account Kit and OpenZeppelin's account code. | [`apps/web/src/lib/account.ts`](apps/web/src/lib/account.ts) | A wallet install and a recovery phrase before the first call. |
-| **Fees paid for the caller.** Our server pays the network fee for exactly eight kinds of request (five about an account and its deposit, three about a company's line) and refuses everything else. | [`apps/server/src/fees.ts`](apps/server/src/fees.ts) | A new caller would have to buy XLM before they could deposit. |
-| **Price feed.** For deposits in XLM, the price is read from Reflector's feed on Stellar. A price older than ten minutes starts no call. | [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | The dollar price would be our word. |
-| **Fast, cheap finality.** A call is collected in one transaction a few seconds after it ends. The refund wait is twelve ledgers on the test network. | [`scripts/demo.ts`](scripts/demo.ts) | A two-cent call would cost more to collect than it earned. |
-| **Public history.** The bill check looks the transaction up on a node and, when the node has dropped it, in Stellar's public history. | [`packages/ledger/src/check.ts`](packages/ledger/src/check.ts) | A bill could be checked for a week, then never again. |
-
-### What is ours and what is not
-
-Used unchanged: the one-way channel contract, OpenZeppelin's account code with Smart Account Kit, Reflector's price
-feed, Circle's test USDC and its transfer contracts (CCTP), and Telnyx's phone network.
-
-Built here: the [collect-calls contract](contracts/collect/src/lib.rs), the meter that ties a live phone line to signed seconds and drops it when they run out, the gate that
-leaves a call unconnected until it is paid for, exact-second billing, the bill check that runs in the caller's
-browser, the service that pays only the fees it should, the refund that needs nothing from us, and the phone itself.
 
 ## Who can lose what
 
