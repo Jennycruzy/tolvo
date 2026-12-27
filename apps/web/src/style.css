@@ -44,6 +44,10 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
 .which-money.real { background: var(--ink); color: var(--field); }
 .which-money.real a { color: inherit; }
 .send-out { display: grid; gap: 12px; margin-top: 22px; padding-top: 18px; border-top: 2px solid var(--ink); }
+.proof { background: var(--ink); color: var(--field); }
+.proof p { max-width: 1320px; margin: 0 auto; padding: 20px clamp(20px, 3vw, 40px); font-size: clamp(17px, 1.4vw, 20px); }
+.proof a { color: inherit; }
+.proof a:focus-visible { outline-color: var(--glow); }
 .numbers { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
 .numbers strong { font-size: 1.5em; font-variant-numeric: tabular-nums; margin-right: 6px; }
 

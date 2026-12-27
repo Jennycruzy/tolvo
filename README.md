@@ -4,19 +4,23 @@
 
 [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
-**Or someone else pays.** A company puts money behind its phone line, shares a link, and anyone with that link rings free,
-with no account. That runs on [our own Stellar contract](contracts/collect/src/lib.rs).
+Your bank locks your account while you live abroad, and the only way back in is a US phone line. A chat app can't ring it, and Skype
+closed in May 2025. With Tolvo you open a web page, tap once with your fingerprint, put in a dollar or two (USDC or XLM), and dial. No app,
+no card, no email, no password. Forty minutes on hold costs $0.80.
 
-You open a web page, tap once with your fingerprint, put in a dollar or two (in USDC or XLM), and dial. There is no app, no card, no
-email and no password. While you talk, your browser pays for one more second, every second. When the payments stop,
-the line drops. Whatever you did not use never left your control, and you can take it back even if we are gone.
+- **It works with real money.** [Two real phone calls](#two-calls-paid-with-real-money-on-stellars-main-network) are paid for on Stellar's
+  main network. Our seconds matched the phone company's in both: 25 and 25, 21 and 21.
+- **The payment is the phone line.** Your browser signs for one more second, every second. Stop paying and a real phone line drops
+  about four seconds later.
+- **A company can pay instead.** It puts money behind its line and shares a link, and anyone with the link rings free, with no account.
+  That runs on [our own Stellar contract](contracts/collect/src/lib.rs), live on the main network.
+- **You don't have to trust us.** We can never collect more than you signed, you can take the rest back even if we are gone, and every bill
+  can be checked in your own browser.
 
 ![The call screen a few seconds after Stop paying was pressed](docs/img/stopped-paying.png)
 
-Press **Stop paying** during a call and the line dies about four seconds later, because the seconds you had already
-paid for ran out. Our server hangs up at that moment, and the contract on Stellar
-makes sure we can never collect more than you signed. It is the one rule the whole product is built on:
-**seconds talked never pass seconds paid.**
+The seconds already paid for run out, our server hangs up at that moment, and the contract on Stellar holds us to what you signed. It is
+the one rule the whole product is built on: **seconds talked never pass seconds paid.**
 
 ## Judges: start here
 
@@ -28,7 +32,7 @@ makes sure we can never collect more than you signed. It is the one rule the who
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **[Pay with real money](https://tolvo-real.38.49.219.205.sslip.io/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to ten minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all seven bills are re-checked. Our server is never asked. |
+| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all 13 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
 | `npm test` | 15 seconds | 154 tests of the money rules, the call rules and the bill check. |
