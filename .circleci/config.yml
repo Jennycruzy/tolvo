@@ -1,0 +1,45 @@
+version: 2.1
+jobs:
+  app:
+    docker:
+      - image: cimg/node:22.22.0
+    steps:
+      - checkout
+      - restore_cache:
+          keys: ['npm-{{ checksum "package-lock.json" }}']
+      - run: npm ci
+      - save_cache:
+          key: npm-{{ checksum "package-lock.json" }}
+          paths: [~/.npm]
+      - run: npm run scan
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+  contract:
+    docker:
+      # rust-toolchain.toml picks the exact compiler; rustup fetches it on the first cargo command.
+      - image: cimg/rust:1.100.1
+    working_directory: ~/project
+    steps:
+      - checkout
+      - restore_cache:
+          keys: ['contract-{{ checksum "contracts/collect/Cargo.lock" }}-{{ checksum "contracts/collect/rust-toolchain.toml" }}']
+      - run: { working_directory: contracts/collect, command: cargo fmt --check }
+      - run: { working_directory: contracts/collect, command: cargo clippy --locked --all-targets -- -D warnings }
+      - run: { working_directory: contracts/collect, command: cargo test --locked }
+      # The code on Stellar has to be the code in this repository, byte for byte.
+      - run:
+          name: Build and compare with the deployed code
+          working_directory: contracts/collect
+          command: |
+            curl -sSfL https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /tmp stellar
+            /tmp/stellar contract build --locked --out-dir /tmp/out
+            built=$(sha256sum /tmp/out/collect.wasm | cut -d' ' -f1)
+            echo "built $built"
+            grep "code: '$built'" ../../apps/server/src/network.ts
+      - save_cache:
+          key: contract-{{ checksum "contracts/collect/Cargo.lock" }}-{{ checksum "contracts/collect/rust-toolchain.toml" }}
+          paths: [~/.cargo/registry, contracts/collect/target]
+workflows:
+  check:
+    jobs: [app, contract]
