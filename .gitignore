@@ -7,3 +7,5 @@ data/
 *.sqlite*
 SPEC*.md
 HANDOFF*.md
+target/
+test_snapshots/
