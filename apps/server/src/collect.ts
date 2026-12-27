@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { Address, Contract, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { readPass, readPool, signPass, verifyPass, type PassTerms, type Pool, type PoolRef } from '@tolvo/collect';
 import { perSecond, parseAmount } from '@tolvo/meter';
-import type { Chain, Sent } from './chain.ts';
+import { againIfBeaten, type Chain, type Sent } from './chain.ts';
 import { Refusal } from './codes.ts';
 import type { ShownPass } from './desk.ts';
 import { ECHO, LINES, findLine, type Line } from './lines.ts';
@@ -170,10 +170,11 @@ export class Collect {
           await this.#send('fund', [u32(own.pool), sponsor, i128(OWN_POOL - pool.free)], sponsorKey);
           continue;
         }
-        const sent = await this.#send('open', [
+        const price = await this.pricePerSecond(token);
+        const sent = await againIfBeaten(() => this.#send('open', [
           sponsor, new Address(token).toScVal(), new Address(collectKey.publicKey()).toScVal(), passBytes(key.publicKey()),
-          nativeToScVal(line.id, { type: 'string' }), i128(await this.pricePerSecond(token)), i128(OWN_POOL),
-        ], sponsorKey);
+          nativeToScVal(line.id, { type: 'string' }), i128(price), i128(OWN_POOL),
+        ], sponsorKey));
         this.#store.setOwnPool(line.id, Number(sent.returned), key.publicKey());
       } catch (error) {
         console.error(`money behind ${line.id}:`, (error as Error).message);

@@ -23,6 +23,23 @@ export class ChainError extends Error {
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/**
+ * For opening a pool. Pools are numbered in order, so of two opened in the same few seconds only the first gets
+ * the number both were promised, and the other fails. Stellar undoes everything a failed transaction did, the
+ * payer's approval included, so sending it again is safe and gives it the next number. The wait is random and grows,
+ * so that several which failed together do not meet again.
+ */
+export async function againIfBeaten<T>(work: () => Promise<T>, tries = 6, wait = 2_500): Promise<T> {
+  for (let tried = 1; ; tried++) {
+    try {
+      return await work();
+    } catch (error) {
+      if (tried === tries || !(error instanceof ChainError) || error.reason !== 'failed' || error.hash === null) throw error;
+      await sleep(Math.random() * wait * tried);
+    }
+  }
+}
+
 export class Chain {
   readonly network: Network;
   readonly rpc: rpc.Server;

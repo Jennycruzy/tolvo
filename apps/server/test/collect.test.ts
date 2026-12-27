@@ -3,7 +3,7 @@ import { beforeEach, mock, test } from 'node:test';
 import { Address, Keypair, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { invite, signTalked, type Invitation } from '@tolvo/collect';
 import { Payer } from '@tolvo/meter';
-import { ChainError, type Chain } from '../src/chain.ts';
+import { ChainError, againIfBeaten, type Chain } from '../src/chain.ts';
 import type { Refusal } from '../src/codes.ts';
 import { Collect, canSponsor } from '../src/collect.ts';
 import { Desk, type ToBrowser } from '../src/desk.ts';
@@ -283,4 +283,27 @@ test('our own lines get test money once, and more only when it runs low', async 
   assert.equal(made.pool, 1);
   assert.equal(made.seconds, ECHO.maxSeconds);
   assert.throws(() => collect.invite('jetblue', pass), refused('POOL_UNKNOWN'));
+});
+
+test('two companies opening a line at the same moment both get one', async () => {
+  mock.timers.reset();
+  let sends = 0;
+  const beaten = (times: number) => async () => {
+    if (++sends <= times) throw new ChainError('failed', 'trapped', 'ab'.repeat(32));
+    return 'opened';
+  };
+  assert.equal(await againIfBeaten(beaten(2), 6, 1), 'opened');
+  assert.equal(sends, 3);
+  sends = 0;
+  await assert.rejects(againIfBeaten(beaten(9), 6, 1), ChainError);
+  assert.equal(sends, 6, 'it gives up in the end');
+});
+
+test('only a transaction Stellar undid is ever sent again', async () => {
+  mock.timers.reset();
+  for (const error of [new ChainError('refused', 'no'), new ChainError('failed', 'never taken'), new ChainError('unconfirmed', 'maybe', 'ab'.repeat(32)), new Error('else')]) {
+    let sends = 0;
+    await assert.rejects(againIfBeaten(async () => { sends++; throw error; }));
+    assert.equal(sends, 1, error.message);
+  }
 });
