@@ -1,3 +1,5 @@
+import type { SignedNotice } from '@tolvo/ledger';
+
 export interface Line {
   id: string; name: string; about: string; country: string; real: boolean; dollarsPerMinute: string; maxSeconds: number; company: boolean;
 }
@@ -39,7 +41,7 @@ export interface Receipt {
   startedAt: number | null; endedAt: number | null; seconds: number | null; ratePerSecond: string;
   settledBefore: string; total: string | null; charge: string | null; signature: string | null;
   settleHash: string | null; price: { value: string; at: number };
-  carrier: { seconds: number; billedSeconds: number | null; cost: string | null } | null;
+  carrier: { seconds: number; billedSeconds: number | null; cost: string | null; notice?: SignedNotice | null } | null;
   network: string;
   /** Set when a company paid for the call. */
   collect: { contract: string; pool: number; pass: string; call: number; startHash: string | null } | null;

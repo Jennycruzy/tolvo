@@ -1,4 +1,5 @@
 import { createPublicKey, verify } from 'node:crypto';
+import type { SignedNotice } from '@tolvo/ledger';
 import type { PhoneCall, PhoneCompany, PhoneEvents } from './phone.ts';
 
 interface Settings {
@@ -95,7 +96,7 @@ export class TelnyxLine implements PhoneCompany {
     return verify(null, Buffer.from(`${timestamp}|${body}`), key, Buffer.from(signature, 'base64'));
   }
 
-  async handle(body: string, now = Date.now()): Promise<void> {
+  async handle(body: string, now = Date.now(), signed?: Omit<SignedNotice, 'body'>): Promise<void> {
     const { data } = JSON.parse(body) as Webhook;
     for (const [id, at] of this.#seen) if (now - at > 2 * OLDEST_WEBHOOK_MS) this.#seen.delete(id);
     if (this.#seen.has(data.id)) return;
@@ -137,6 +138,7 @@ export class TelnyxLine implements PhoneCompany {
         this.#events.record?.(id, {
           billedSeconds: isPhone && Number.isSafeInteger(billed) ? billed : undefined,
           costMicroDollars: Number.isFinite(cost) && cost >= 0 ? Math.round(cost * 1e6) : undefined,
+          ...(isPhone && signed && this.#namesNobody(body, leg) ? { notice: { body, ...signed } } : {}),
         });
         break;
       }
@@ -150,6 +152,12 @@ export class TelnyxLine implements PhoneCompany {
       this.#health = { at: now, up: answer !== null, credit: answer?.data?.available_credit ?? null };
     }
     return { up: this.#health.up, credit: this.#health.credit };
+  }
+
+  /** A signed message can't have a part cut out, so one with a phone number anywhere in it is never kept. */
+  #namesNobody(body: string, leg: Leg): boolean {
+    const digits = [this.#settings.callerNumber, leg.call.number ?? ''].map((number) => number.replace(/\D/g, '')).filter(Boolean);
+    return !/\+\d{7,}/.test(body) && !digits.some((number) => body.includes(number));
   }
 
   #find(side: string, payload: Webhook['data']['payload']): { id: string; leg: Leg; isPhone: boolean } | null {

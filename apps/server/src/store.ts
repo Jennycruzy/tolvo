@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) 
 /** Columns added after the first release. Each is added once to a database made before it. */
 const ADDED: [table: string, column: string, type: string][] = [
   ['calls', 'number_mark', 'TEXT'], ['calls', 'pass', 'TEXT'], ['calls', 'pass_call', 'INTEGER'], ['calls', 'start_hash', 'TEXT'],
+  ['calls', 'carrier_notice', 'TEXT'],
 ];
 
 export type CallState = 'quoted' | 'ringing' | 'talking' | 'ended' | 'settled' | 'failed';
@@ -52,6 +53,8 @@ export interface CallRow {
   seconds: number | null; total: string | null; charge: string | null; signature: string | null;
   settle_hash: string | null; settle_ledger: number | null;
   carrier_seconds: number | null; carrier_billed: number | null; carrier_cost: string | null;
+  /** The phone company's signed charge, as JSON. */
+  carrier_notice: string | null;
   /** One-way mark of a typed number, so limits work without keeping the number. */
   number_mark: string | null;
   /** Set when a company pays: the caller's pass, the call's number on it, and the transaction that set the money aside. */

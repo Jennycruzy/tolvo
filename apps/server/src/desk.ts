@@ -341,6 +341,7 @@ export class Desk implements PhoneEvents {
       carrier_seconds: record.seconds ?? row.carrier_seconds,
       carrier_billed: record.billedSeconds ?? row.carrier_billed,
       carrier_cost: cost === null ? row.carrier_cost : (cost / 1e6).toFixed(4),
+      carrier_notice: row.carrier_notice ?? (record.notice ? JSON.stringify(record.notice) : null),
     });
   }
 

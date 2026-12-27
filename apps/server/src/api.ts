@@ -5,9 +5,10 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { isAddress, type Hex } from 'viem';
 import { HTTPException } from 'hono/http-exception';
+import type { SignedNotice } from '@tolvo/ledger';
 import { Collect, canSponsor, poolName } from './collect.ts';
 import type { Arrivals } from './arrivals.ts';
-import { hostCall, type Chain, ChainError } from './chain.ts';
+import { againIfBeaten, hostCall, type Chain, ChainError } from './chain.ts';
 import { Refusal } from './codes.ts';
 import type { Config } from './config.ts';
 import { centsToUnits, type Desk } from './desk.ts';
@@ -63,7 +64,10 @@ function receipt(row: CallRow, chain: Chain, store: Store) {
     signature: row.signature, settleHash: row.settle_hash, price: { value: row.price_value, at: row.price_at },
     // The phone company's seconds arrive at hang-up; what it billed and charged can follow a little later.
     carrier: row.carrier_seconds === null ? null
-      : { seconds: row.carrier_seconds, billedSeconds: row.carrier_billed, cost: row.carrier_cost },
+      : {
+        seconds: row.carrier_seconds, billedSeconds: row.carrier_billed, cost: row.carrier_cost,
+        notice: row.carrier_notice === null ? null : (JSON.parse(row.carrier_notice) as SignedNotice),
+      },
     network: chain.network.name,
     collect: row.pass === null ? null
       : { contract: row.deposit.split(':')[0]!, pool: Number(row.deposit.split(':')[1]), pass: row.pass, call: row.pass_call!, startHash: row.start_hash },
@@ -184,7 +188,8 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       knownPool: (pool) => collect !== undefined && store.deposit(poolName(collect.contract, pool)) !== undefined,
     });
     if (wanted.kind === 'use_deposit' && store.deposit(wanted.deposit)?.service_gone) throw new Refusal('SERVICE_GONE');
-    const sent = await chain.send(hostCall(func, auth), config.feeKey);
+    const send = () => chain.send(hostCall(func, auth), config.feeKey);
+    const sent = await (wanted.kind === 'open_pool' ? againIfBeaten(send) : send());
     if (wanted.kind === 'open_deposit' && typeof sent.returned === 'string') await desk.acceptDeposit(sent.returned);
     if (wanted.kind === 'open_pool') await collect!.accept(Number(sent.returned));
     const returned = typeof sent.returned === 'string' || typeof sent.returned === 'number' ? String(sent.returned) : null;
@@ -378,12 +383,12 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
     const timestamp = c.req.header('telnyx-timestamp') ?? '';
     if (!telnyx?.accepts(body, signature, timestamp)) return c.text('no', 403);
     // Answer at once; Telnyx resends if we are slow.
-    void telnyx.handle(body).catch((error: Error) => console.error('telnyx message:', error.message));
+    void telnyx.handle(body, Date.now(), { timestamp, signature }).catch((error: Error) => console.error('telnyx message:', error.message));
     return c.text('ok');
   });
 
   app.use('/*', serveStatic({ root: config.webRoot }));
-  app.get('/app/*', serveStatic({ root: config.webRoot, path: 'index.html' }));
-  app.get('/app', serveStatic({ root: config.webRoot, path: 'index.html' }));
+  app.get('/app/*', serveStatic({ root: config.webRoot, path: 'app.html' }));
+  app.get('/app', serveStatic({ root: config.webRoot, path: 'app.html' }));
   return app;
 }

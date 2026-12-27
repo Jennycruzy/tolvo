@@ -1,3 +1,5 @@
+import type { SignedNotice } from '@tolvo/ledger';
+
 /** What the call desk needs from a phone company. */
 export interface PhoneCompany {
   readonly real: boolean;
@@ -28,4 +30,6 @@ export interface CarrierRecord {
   billedSeconds?: number;
   /** What this part of the call cost us, in millionths of a dollar. */
   costMicroDollars?: number;
+  /** Its signed charge for the phone side, kept only when no phone number is in it. */
+  notice?: SignedNotice;
 }

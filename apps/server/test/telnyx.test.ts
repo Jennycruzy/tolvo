@@ -131,6 +131,21 @@ test('what the call cost arrives after it ends, for both sides, and only the pho
   ]);
 });
 
+test('the signed charge is kept as it arrived, but never one with a phone number in it', async () => {
+  await answeredCall(Date.now() - 5_000);
+  const signed = { timestamp: '1', signature: 's' };
+  const cost = { ...phoneState, billed_duration_secs: 60, total_cost: '0.0070' };
+  const body = message('call.cost', 'phone', cost);
+  await line.handle(body, Date.now(), signed);
+  assert.deepEqual(records.at(-1)!.notice, { body, ...signed });
+  for (const leak of [{ from: '+2348012345678' }, { to: NUMBER.slice(1) }, { note: 'from 12025550100' }]) {
+    await line.handle(message('call.cost', 'phone', { ...cost, ...leak }), Date.now(), signed);
+    assert.equal(records.at(-1)!.notice, undefined, JSON.stringify(leak));
+  }
+  await line.handle(message('call.cost', 'browser', { ...cost, client_state: null }), Date.now(), signed);
+  assert.equal(records.at(-1)!.notice, undefined, 'only the phone side is the call');
+});
+
 test('a cost message with nonsense in it records nothing false', async () => {
   await answeredCall(Date.now() - 5_000);
   await line.handle(message('call.cost', 'phone', { billed_duration_secs: 'sixty', total_cost: 'free' }));
