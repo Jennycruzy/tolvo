@@ -1,4 +1,5 @@
 /** Runs of the whole loop that anyone can check again with `npm run verify`. */
+import type { CollectBill } from '@tolvo/collect';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import type { Bill } from '@tolvo/ledger';
@@ -37,4 +38,24 @@ export function record(run: Run, file = EVIDENCE_FILE): void {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(evidence, null, 2)}\n`);
   console.log(`Recorded in ${file}. Check it with: npm run verify`);
+}
+
+/** A call a company paid for, through Tolvo's own contract. */
+export interface CollectRun {
+  kind: 'free call' | 'company';
+  at: string;
+  site: string;
+  bill: CollectBill;
+  transactions: Partial<Record<'opened' | 'setAside' | 'stopped' | 'collected', string>>;
+  measured: { answeredAfterPressSeconds?: number; dropAfterStopSeconds?: number };
+}
+
+export const COLLECT_FILE = 'evidence/collect.json';
+
+export function readCollect(): CollectRun[] {
+  return existsSync(COLLECT_FILE) ? (JSON.parse(readFileSync(COLLECT_FILE, 'utf8')) as { runs: CollectRun[] }).runs : [];
+}
+
+export function recordCollect(run: CollectRun): void {
+  writeFileSync(COLLECT_FILE, `${JSON.stringify({ runs: [...readCollect(), run] }, null, 2)}\n`);
 }

@@ -7,9 +7,10 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { rpc, xdr } from '@stellar/stellar-sdk';
+import { checkCollectBill, readCode, readPass, readPool } from '@tolvo/collect';
 import { checkBill, readDeposit } from '@tolvo/ledger';
 import { ARC, MAINNET, TESTNET } from '../apps/server/src/network.ts';
-import { evidenceFile, readEvidence } from './evidence.ts';
+import { evidenceFile, readCollect, readEvidence } from './evidence.ts';
 
 const NETWORK = process.argv[2] === 'mainnet' ? MAINNET : TESTNET;
 const EVIDENCE_FILE = evidenceFile(NETWORK.name);
@@ -88,10 +89,35 @@ for (const [index, run] of evidence.runs.entries()) {
   console.log('');
 }
 
+// Calls a company paid for, through Tolvo's own contract.
+if (NETWORK.collect) {
+  const { contract, code } = NETWORK.collect;
+  const runs = readCollect();
+  console.log(`Tolvo's own contract, and ${runs.length} calls it paid for`);
+  line((await readCode(node, contract)) === code, 'the contract runs the code this repository builds', `code ${code.slice(0, 12)}…, built and compared again in CI`);
+  const did = { opened: 'money put behind the line', setAside: 'the most this call could cost set aside, before it rang', stopped: 'the company stopped the line', collected: 'the seconds talked collected' };
+  for (const run of runs) {
+    console.log(`\n${run.kind === 'company' ? 'A company stops its line during a call' : 'A caller with no account rings free'}${run.bill.carrier ? ', calling a real phone' : ''}, ${run.at.slice(0, 16).replace('T', ' ')} UTC`);
+    for (const [name, hash] of Object.entries(run.transactions)) {
+      const found = await past(hash);
+      line(found?.successful === true, `${did[name as keyof typeof did]}: ${hash}`, found ? `ledger ${found.ledger}` : 'not found');
+    }
+    const findings = await checkCollectBill(run.bill, { passphrase: NETWORK.passphrase, collectCode: code, node: NETWORK.rpcUrl, history });
+    for (const finding of findings) line(finding.result === 'unknown' ? null : finding.result === 'yes', `bill: ${finding.what}`, finding.detail);
+    const pass = await readPass(node, contract, run.bill.collect.pool, run.bill.collect.pass);
+    line(pass.live === null, 'nothing is left set aside for the call');
+    if (run.kind === 'company') {
+      const pool = await readPool(node, contract, run.bill.collect.pool);
+      line(pool !== null && pool.stoppedAt !== null && pool.free + pool.held === 0n, 'the line is stopped and all money it did not use is back with the company', pool ? `${pool.free + pool.held} units left` : 'not found');
+    }
+  }
+  console.log('');
+}
+
 // Whatever the README shows must exist. A hash or address nobody can find is treated as a failure.
 if (NETWORK === TESTNET && existsSync('README.md')) {
   const text = readFileSync('README.md', 'utf8');
-  const known = new Set([...evidence.runs, ...readEvidence(evidenceFile('mainnet')).runs].flatMap((run) => [...Object.values(run.transactions), run.deposit]));
+  const known = new Set([...evidence.runs, ...readEvidence(evidenceFile('mainnet')).runs].flatMap((run) => [...Object.values(run.transactions), run.deposit]).concat(readCollect().flatMap((run) => Object.values(run.transactions))));
   const hashes = [...new Set(text.match(/\b[0-9a-f]{64}\b/g) ?? [])];
   const contracts = [...new Set(text.match(/\bC[A-Z2-7]{55}\b/g) ?? [])];
   console.log(`README: ${hashes.length} hashes and ${contracts.length} contract addresses`);

@@ -8,6 +8,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
+import { checkCollectBill, type CollectBill } from '@tolvo/collect';
 import { checkBill, type Bill } from '@tolvo/ledger';
 import { MAINNET, TESTNET } from '../apps/server/src/network.ts';
 
@@ -37,7 +38,11 @@ const history = values.history ?? network.historyUrl;
 console.log(`Bill ${bill.id}: ${bill.seconds ?? 0} seconds, deposit ${bill.deposit}`);
 console.log(`Asking ${node} and ${history}\n`);
 
-const findings = await checkBill(bill, { passphrase: network.passphrase, depositCode: network.depositCode, node, history });
+const against = { passphrase: network.passphrase, node, history };
+// A bill a company paid is checked against its pool, any other against the caller's deposit.
+const findings = (bill as Partial<CollectBill>).collect && network.collect
+  ? await checkCollectBill(bill as CollectBill, { ...against, collectCode: network.collect.code })
+  : await checkBill(bill, { ...against, depositCode: network.depositCode });
 const mark = { yes: 'YES       ', no: 'NO        ', unknown: "CAN'T TELL" };
 for (const finding of findings) console.log(`${mark[finding.result]}  ${finding.what}\n            ${finding.detail}`);
 const wrong = findings.filter((finding) => finding.result === 'no').length;
