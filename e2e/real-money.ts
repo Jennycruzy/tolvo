@@ -1,5 +1,5 @@
 /**
- * A visit where money is real: the visitor sends their own XLM, calls, stops paying, checks the bill, and takes the
+ * A visit where money is real: the visitor sends their own XLM (or USDC with CURRENCY=USDC), calls, stops paying, checks the bill, and takes the
  * rest back with our service switched off and their own account paying the fee.
  *
  *   VISITOR_KEY=S... node e2e/real-money.ts https://site "Call JetBlue" [folder for screenshots]
@@ -21,6 +21,8 @@ const site = (await (await fetch(`${SITE}/api/config`)).json()) as { network: st
 assert.equal(site.friendbotUrl, null, 'this site gives away test money; use e2e/loop.ts');
 const network = site.network === 'mainnet' ? MAINNET : REHEARSAL;
 const chain = new Chain(network);
+const currency = process.env.CURRENCY === 'USDC' ? 'USDC' : 'XLM';
+const token = network.tokens[currency];
 const begun = Date.now();
 const step = (what: string) => console.log(`${((Date.now() - begun) / 1000).toFixed(1).padStart(6)} s  ${what}`);
 const { page, done } = await openSite('/app');
@@ -35,22 +37,22 @@ const proof: Pick<Run, 'transactions' | 'measured'> = { transactions: {}, measur
 try {
   await page.evaluate((secret) => localStorage.setItem('tolvo:fee-payer', secret), visitor.secret());
   await page.getByLabel('$0.25', { exact: true }).check({ timeout: 20_000 });
-  // Where dollars are taken too, they are offered first. This visitor holds XLM.
+  // Where dollars are taken too, they are offered first.
   const xlm = page.getByLabel('XLM', { exact: true });
-  if (await xlm.count()) await xlm.check();
+  if (currency === 'XLM' && await xlm.count()) await xlm.check();
   const start = page.getByRole('button', { name: 'Start with $0.25' });
   await start.click();
   const ask = await page.locator('.status', { hasText: 'Your account is ready' }).textContent({ timeout: 90_000 });
-  const [, needed, account] = /Send it ([\d.]+) XLM at (C[A-Z2-7]{55})/.exec(ask!)!;
-  step(`account ${account} asks for ${needed} XLM`);
+  const [, needed, account] = new RegExp(`Send it ([\\d.]+) ${currency} at (C[A-Z2-7]{55})`).exec(ask!)!;
+  step(`account ${account} asks for ${needed} ${currency}`);
   // The page rounds what it shows, so send a hair more.
   const units = parseAmount(needed!) + 10_000n;
-  await chain.send(new Contract(network.tokens.XLM).call('transfer', new Address(visitor.publicKey()).toScVal(), new Address(account!).toScVal(), nativeToScVal(units, { type: 'i128' })), visitor);
+  await chain.send(new Contract(token).call('transfer', new Address(visitor.publicKey()).toScVal(), new Address(account!).toScVal(), nativeToScVal(units, { type: 'i128' })), visitor);
   await start.click();
   const call = page.getByRole('button', { name: ring, exact: true });
   await call.waitFor({ timeout: 90_000 });
   [proof.transactions.accountMade, proof.transactions.opened] = sponsored;
-  step('the visitor sent their own XLM and the deposit is open');
+  step(`the visitor sent their own ${currency} and the deposit is open`);
   await call.click();
   await page.getByText('Talking', { exact: true }).waitFor({ timeout: 60_000 });
   step('answered');
@@ -81,16 +83,16 @@ try {
   await page.getByText('This deposit is empty.', { exact: false }).waitFor({ timeout: 90_000 });
   proof.transactions.returned = await hashIn('The rest is in your account');
   proof.measured.refundWaitSeconds = Math.round((Date.now() - asked) / 1000);
-  step(`the rest is back in ${account}: ${await readBalance(chain.rpc, network.passphrase, network.tokens.XLM, account!)} units`);
+  step(`the rest is back in ${account}: ${await readBalance(chain.rpc, network.passphrase, token, account!)} units`);
   await shot('returned');
 
-  const before = await readBalance(chain.rpc, network.passphrase, network.tokens.XLM, visitor.publicKey());
+  const before = await readBalance(chain.rpc, network.passphrase, token, visitor.publicKey());
   await page.getByLabel('Send it to a Stellar address').fill(visitor.publicKey());
-  await page.getByRole('button', { name: 'Send all XLM' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: `Send all ${currency}` }).click({ timeout: 30_000 });
   await page.locator('.send-out').getByText(/sent to G/).waitFor({ timeout: 60_000 });
-  const after = await readBalance(chain.rpc, network.passphrase, network.tokens.XLM, visitor.publicKey());
+  const after = await readBalance(chain.rpc, network.passphrase, token, visitor.publicKey());
   assert.ok(after > before, 'the money should be back in the visitor\'s own wallet');
-  assert.equal(await readBalance(chain.rpc, network.passphrase, network.tokens.XLM, account!), 0n);
+  assert.equal(await readBalance(chain.rpc, network.passphrase, token, account!), 0n);
   step(`everything left is in the visitor's own wallet: ${after - before} units`);
   await shot('sent-out');
   if (process.env.RECORD) record({ kind: 'browser', at: new Date().toISOString(), site: SITE, deposit: bill.deposit, bill, feePayer: site.feePayer, ...proof }, evidenceFile(network.name));

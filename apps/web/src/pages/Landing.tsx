@@ -4,8 +4,8 @@ import { Drums, PayLine, Payphone, Window } from '../parts/Payphone.tsx';
 
 /** Example rate, two cents a minute, for the picture on this page only. */
 const EXAMPLE_PER_SECOND = 0.02 / 60;
-/** The transaction that collected the first call paid with real money. Its bill is in evidence/mainnet.json. */
-const PAID_CALL = 'https://stellar.expert/explorer/public/tx/aacae025333a998c6a5e6a5ceb0c6b52e0f9f9292f9a11b5c7171a9782fc9271';
+/** The transaction that collected a call paid with real dollars. Its bill is in evidence/mainnet.json. */
+const PAID_CALL = 'https://stellar.expert/explorer/public/tx/eed7b17ebbe8cfa6647b17594248436692eed3f0b5f8693400917c00516807b2';
 const STOP_AT = 9;
 const DEAD_AT = 14;
 
@@ -54,7 +54,7 @@ export function Landing() {
         </section>
 
         <section className="proof" aria-label="A real call, paid with real money">
-          <p><strong>25 seconds to JetBlue, paid with real money.</strong> We billed 25 and the phone company counted 25. It was our own test call, and it's <a href={PAID_CALL} target="_blank" rel="noreferrer">on Stellar's main network</a> for anyone to check.</p>
+          <p><strong>A real 30-second phone call for one cent of real USDC.</strong> We billed 30 seconds and the phone company counted 30. It was our own test call, and it's <a href={PAID_CALL} target="_blank" rel="noreferrer">on Stellar's main network</a> for anyone to check.</p>
         </section>
 
         <section className="band split story">

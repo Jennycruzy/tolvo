@@ -8,8 +8,9 @@ Your bank locks your account while you live abroad, and the only way back in is 
 closed in May 2025. With Tolvo you open a web page, tap once with your fingerprint, put in a dollar or two (USDC or XLM), and dial. No app,
 no card, no email, no password. Forty minutes on hold costs $0.80.
 
-- **It works with real money.** [Two real phone calls](#two-calls-paid-with-real-money-on-stellars-main-network) are paid for on Stellar's
-  main network. Our seconds matched the phone company's in both: 25 and 25, 21 and 21.
+- **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC. That is one of
+  [three real calls](#three-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
+  the phone company's in all three.
 - **The payment is the phone line.** Your browser signs for one more second, every second. Stop paying and a real phone line drops
   about four seconds later.
 - **A company can pay instead.** It puts money behind its line and shares a link, and anyone with the link rings free, with no account.
@@ -32,7 +33,7 @@ the one rule the whole product is built on: **seconds talked never pass seconds 
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **[Pay with real money](https://tolvo-real.38.49.219.205.sslip.io/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to ten minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all 13 bills are re-checked. Our server is never asked. |
+| `npm run verify` | 10 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
 | `npm test` | 15 seconds | 154 tests of the money rules, the call rules and the bill check. |
@@ -40,26 +41,33 @@ the one rule the whole product is built on: **seconds talked never pass seconds 
 
 ## Check it yourself
 
-### Two calls paid with real money, on Stellar's main network
+### Three calls paid with real money, on Stellar's main network
 
-**A caller pays.** A Chrome visit to the real-money site sent in its own XLM and rang JetBlue's published line. The browser stopped
+**A caller pays in dollars.** A Chrome visit to the real-money site sent in 0.251 USDC and rang the US government's time line. The browser stopped
+paying and the phone line dropped 4.3 seconds later. We billed 30 seconds, the phone company recorded 30, and one transaction collected
+0.010002 USDC. The caller took back the other 0.240998 USDC without our service taking part, and sent it to their own wallet.
+
+**A caller pays in XLM.** Another Chrome visit to the real-money site sent in its own XLM and rang JetBlue's published line. The browser stopped
 paying and the phone line dropped 4.3 seconds later. We billed 25 seconds, the phone company recorded 25, and one transaction collected
 0.0723525 XLM. The caller then took back the rest, 2.0991475 XLM, without our service taking part, and sent it to their own wallet.
 
-**The line pays.** A visitor with no account and no money rang the US government's time line. [Our own contract](https://stellar.expert/explorer/public/contract/CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T) set the
+**The line pays.** A visitor with no account and no money rang the time line. [Our own contract](https://stellar.expert/explorer/public/contract/CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T) set the
 most the call could cost aside before the phone rang, then paid for the 21 seconds talked. The phone company recorded 21.
 
-| | |
+| | Paid in USDC, 30 seconds | Paid in XLM, 25 seconds |
+|---|---|---|
+| Fingerprint account made, we paid the fee | [`de3a46be…62796a`](https://stellar.expert/explorer/public/tx/de3a46becc32d7f29f75f0bedda1de6ad2c0ea99073cab1029d3dee79162796a) | [`d0f96b73…6dd7aa`](https://stellar.expert/explorer/public/tx/d0f96b73486952b2e02f1a92800355a1273fec9703e7c7135405a971386dd7aa) |
+| Deposit opened | [`12cd6524…ee4c02`](https://stellar.expert/explorer/public/tx/12cd6524b425c7a2623657493e4e5815025a506201b24d2d9b0763644cee4c02) | [`3ee45aef…d06cd3`](https://stellar.expert/explorer/public/tx/3ee45aef4d8ff850a963fe01455a38e4a80f7f513b994c0a8c23547ee6d06cd3) |
+| Call collected | [`eed7b17e…6807b2`](https://stellar.expert/explorer/public/tx/eed7b17ebbe8cfa6647b17594248436692eed3f0b5f8693400917c00516807b2) | [`aacae025…fc9271`](https://stellar.expert/explorer/public/tx/aacae025333a998c6a5e6a5ceb0c6b52e0f9f9292f9a11b5c7171a9782fc9271) |
+| Caller asked for the rest, alone | [`53e2120c…88b570`](https://stellar.expert/explorer/public/tx/53e2120c166acafefea8e18346d1e4afa00293f6bffbbb948ef2766daf88b570) | [`dfc8d913…6a16a7`](https://stellar.expert/explorer/public/tx/dfc8d91375b310d1f30a9b14664787be1302cbbd1cc05f8d47460ad3666a16a7) |
+| The rest returned | [`d5159e8f…1e9599`](https://stellar.expert/explorer/public/tx/d5159e8f0674d3dfdde9f91a37ba82429ddd7f0784c1a585612fc5b6611e9599) | [`39b80784…afba8e`](https://stellar.expert/explorer/public/tx/39b807848569090873f665eaf145a656736934637dfe37d91a77c2d6b5afba8e) |
+
+| The line pays, 21 seconds | |
 |---|---|
-| Fingerprint account made, we paid the fee | [`d0f96b73…6dd7aa`](https://stellar.expert/explorer/public/tx/d0f96b73486952b2e02f1a92800355a1273fec9703e7c7135405a971386dd7aa) |
-| Deposit opened | [`3ee45aef…d06cd3`](https://stellar.expert/explorer/public/tx/3ee45aef4d8ff850a963fe01455a38e4a80f7f513b994c0a8c23547ee6d06cd3) |
-| 25 seconds collected | [`aacae025…fc9271`](https://stellar.expert/explorer/public/tx/aacae025333a998c6a5e6a5ceb0c6b52e0f9f9292f9a11b5c7171a9782fc9271) |
-| Caller asked for the rest, alone | [`dfc8d913…6a16a7`](https://stellar.expert/explorer/public/tx/dfc8d91375b310d1f30a9b14664787be1302cbbd1cc05f8d47460ad3666a16a7) |
-| The rest returned | [`39b80784…afba8e`](https://stellar.expert/explorer/public/tx/39b807848569090873f665eaf145a656736934637dfe37d91a77c2d6b5afba8e) |
 | Our contract set the free call's money aside | [`aa201ab1…7b90b2`](https://stellar.expert/explorer/public/tx/aa201ab1344729a6eaa858e67a461c5ec74f3d447617a177f25bd69d697b90b2) |
 | Our contract paid for 21 seconds | [`dd17e360…a34a76`](https://stellar.expert/explorer/public/tx/dd17e360774172fcb6edb7cd313bd993a798084d52c044f655b313a3a8a34a76) |
 
-We were the caller in both, and the money behind the time line is ours. `node scripts/verify.ts mainnet` checks both calls again
+We were the caller in all three, and the money behind the time line is ours. `node scripts/verify.ts mainnet` checks all three again
 on public Stellar servers, without asking ours.
 
 ### A real phone call, paid in test dollars
