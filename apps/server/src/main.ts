@@ -4,10 +4,12 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { buildApi } from './api.ts';
 import { Arrivals } from './arrivals.ts';
 import { Chain } from './chain.ts';
+import { Collect } from './collect.ts';
 import { Refusal } from './codes.ts';
 import { config } from './config.ts';
 import { Desk, type ToBrowser } from './desk.ts';
 import { TestDollars } from './dollars.ts';
+import { LINES } from './lines.ts';
 import { EchoLine } from './phone/echo.ts';
 import { TelnyxLine } from './phone/telnyx.ts';
 import { Prices } from './prices.ts';
@@ -18,6 +20,10 @@ const store = new Store(config.databasePath);
 const prices = new Prices(chain);
 const dollars = new TestDollars(chain, { collect: config.collectKey, gifts: config.feeKey });
 const { tokens } = config.network;
+const accepts = (token: string) => token === tokens.XLM || (token === tokens.USDC && dollars.ready);
+const collect = config.network.collect ? new Collect(chain, store, {
+  collectKey: config.collectKey, sponsorKey: config.feeKey, secret: config.numberHashKey, price: (token) => prices.of(token), accepts,
+}) : undefined;
 const desk = new Desk(chain, store, (token) => prices.of(token), {
   collectKey: config.collectKey,
   dailyBudgetCents: config.dailyBudgetCents,
@@ -26,8 +32,8 @@ const desk = new Desk(chain, store, (token) => prices.of(token), {
   typedCallsOff: config.typedCallsOff,
   realLines: 2,
   numberHashKey: config.numberHashKey,
-  accepts: (token) => token === tokens.XLM || (token === tokens.USDC && dollars.ready),
-});
+  accepts,
+}, collect);
 const telnyx = config.telnyx ? new TelnyxLine(config.telnyx, desk) : null;
 desk.usePhones({ echo: new EchoLine(desk), real: telnyx });
 
@@ -49,10 +55,16 @@ if (free) {
   setInterval(() => void arrivals.stock(), 600_000).unref();
   setInterval(() => void arrivals.finishWaiting(), 30_000).unref();
 }
+// Test money behind our own lines, so anyone can ring them free. Not awaited: the rest works without it.
+if (free && collect && dollars.ready) {
+  const ours = LINES.filter((line) => !line.hidden && (line.number === null || (telnyx && !config.realCallsOff)));
+  void collect.stock(ours);
+  setInterval(() => void collect.stock(ours), 300_000).unref();
+}
 await desk.recover();
 setInterval(() => void desk.settleWaiting(), 30_000).unref();
 
-const app = buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals });
+const app = buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals, collect });
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (at) => {
   // Fingerprint accounts are tied to a site's name. An address made of numbers is not a name, so print localhost.
   const name = config.host === '127.0.0.1' ? 'localhost' : config.host;

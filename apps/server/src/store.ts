@@ -31,11 +31,14 @@ CREATE TABLE IF NOT EXISTS test_gifts (
 CREATE TABLE IF NOT EXISTS arrivals (
   paid TEXT PRIMARY KEY, at INTEGER NOT NULL, hash TEXT, account TEXT, amount TEXT
 ) STRICT;
+CREATE TABLE IF NOT EXISTS own_pools (line TEXT PRIMARY KEY, pool INTEGER NOT NULL, pass_key TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 `;
 
 /** Columns added after the first release. Each is added once to a database made before it. */
-const ADDED: [table: string, column: string, type: string][] = [['calls', 'number_mark', 'TEXT']];
+const ADDED: [table: string, column: string, type: string][] = [
+  ['calls', 'number_mark', 'TEXT'], ['calls', 'pass', 'TEXT'], ['calls', 'pass_call', 'INTEGER'], ['calls', 'start_hash', 'TEXT'],
+];
 
 export type CallState = 'quoted' | 'ringing' | 'talking' | 'ended' | 'settled' | 'failed';
 
@@ -51,6 +54,8 @@ export interface CallRow {
   carrier_seconds: number | null; carrier_billed: number | null; carrier_cost: string | null;
   /** One-way mark of a typed number, so limits work without keeping the number. */
   number_mark: string | null;
+  /** Set when a company pays: the caller's pass, the call's number on it, and the transaction that set the money aside. */
+  pass: string | null; pass_call: number | null; start_hash: string | null;
 }
 
 export interface DepositRow {
@@ -152,6 +157,15 @@ export class Store {
   callsToLine(line: string, since: number): number {
     const row = this.db.prepare("SELECT count(*) AS n FROM calls WHERE line = ? AND quoted_at >= ? AND state <> 'quoted'").get(line, since);
     return (row as { n: number }).n;
+  }
+
+  /** The pool behind one of our own lines, which we fund ourselves. */
+  ownPool(line: string): { pool: number; pass_key: string } | undefined {
+    return this.db.prepare('SELECT pool, pass_key FROM own_pools WHERE line = ?').get(line) as { pool: number; pass_key: string } | undefined;
+  }
+
+  setOwnPool(line: string, pool: number, passKey: string): void {
+    this.db.prepare('INSERT OR REPLACE INTO own_pools (line, pool, pass_key) VALUES (?, ?, ?)').run(line, pool, passKey);
   }
 
   block(mark: string, at: number): void {

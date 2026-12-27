@@ -12,6 +12,9 @@ const rules: FeeRules = {
   recipient,
   maxDeposit: (token) => (token === TESTNET.tokens.XLM ? 500n : null),
   knownDeposit: (address) => address === known,
+  leastPrice: (token) => (token === TESTNET.tokens.XLM ? 3_000n : null),
+  poolLine: (line) => line === 'echo',
+  knownPool: (pool) => pool === 1,
 };
 const func = (operation: xdr.Operation) => {
   const { body } = operation;
@@ -54,4 +57,23 @@ test('pays only for the caller\'s own three requests on deposits we know', () =>
     assert.throws(() => readSponsored(func(new Contract(known).call(fn)), rules), NotSponsored, fn);
   }
   assert.throws(() => readSponsored(func(new Contract(TESTNET.tokens.XLM).call('transfer')), rules), NotSponsored);
+});
+
+test('a company may put money behind a line and stop it, on our terms only', () => {
+  const contract = new Contract(TESTNET.collect!.contract);
+  const key = Keypair.random();
+  const invoke = (operation: xdr.Operation) => (operation.body as unknown as { invokeHostFunctionOp: { hostFunction: xdr.HostFunction } }).invokeHostFunctionOp.hostFunction;
+  const open = (change: Partial<{ token: string; to: string; line: string; price: bigint; amount: bigint }> = {}) => {
+    const { token, to, line, price, amount } = { token: TESTNET.tokens.XLM, to: rules.recipient, line: 'echo', price: 3_334n, amount: 400n, ...change };
+    return invoke(contract.call('open', new Address(key.publicKey()).toScVal(), new Address(token).toScVal(), new Address(to).toScVal(),
+      nativeToScVal(key.rawPublicKey(), { type: 'bytes' }), nativeToScVal(line, { type: 'string' }), nativeToScVal(price, { type: 'i128' }), nativeToScVal(amount, { type: 'i128' })));
+  };
+  assert.equal(readSponsored(open(), rules).kind, 'open_pool');
+  for (const bad of [{ to: key.publicKey() }, { line: 'jetblue' }, { price: 2_999n }, { amount: 0n }, { amount: 501n }]) {
+    assert.throws(() => readSponsored(open(bad), rules), NotSponsored, Object.keys(bad)[0]);
+  }
+  const step = (fn: string, pool: number) => readSponsored(invoke(contract.call(fn, nativeToScVal(pool, { type: 'u32' }))), rules);
+  assert.deepEqual(step('stop', 1), { kind: 'use_pool', pool: 1, fn: 'stop' });
+  assert.throws(() => step('stop', 2), NotSponsored);
+  assert.throws(() => step('give_back', 1), NotSponsored);
 });

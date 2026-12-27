@@ -1,10 +1,11 @@
 import { createHmac } from 'node:crypto';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { Contract, Keypair, Address, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import { Contract, Keypair, Address, StrKey, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { isAddress, type Hex } from 'viem';
 import { HTTPException } from 'hono/http-exception';
+import { Collect, canSponsor, poolName } from './collect.ts';
 import type { Arrivals } from './arrivals.ts';
 import { hostCall, type Chain, ChainError } from './chain.ts';
 import { Refusal } from './codes.ts';
@@ -31,6 +32,8 @@ interface Parts {
   dollars?: TestDollars;
   /** Absent where paying from another chain is not offered. */
   arrivals?: Arrivals;
+  /** Absent where our own contract is not deployed: nobody can pay for someone else's call there. */
+  collect?: Collect;
 }
 
 /** Counts requests per visitor and minute. */
@@ -62,10 +65,12 @@ function receipt(row: CallRow, chain: Chain, store: Store) {
     carrier: row.carrier_seconds === null ? null
       : { seconds: row.carrier_seconds, billedSeconds: row.carrier_billed, cost: row.carrier_cost },
     network: chain.network.name,
+    collect: row.pass === null ? null
+      : { contract: row.deposit.split(':')[0]!, pool: Number(row.deposit.split(':')[1]), pass: row.pass, call: row.pass_call!, startHash: row.start_hash },
   };
 }
 
-export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals }: Parts): Hono {
+export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals, collect }: Parts): Hono {
   const app = new Hono();
   const pace = new Pace();
   const { network } = config;
@@ -106,6 +111,10 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
 
   app.get('/api/config', async (c) => {
     const realCalls = telnyx !== null && !config.realCallsOff;
+    const offered = await currencies();
+    const paysWith = offered.find(({ price }) => price)?.code ?? null;
+    const shownLines = LINES.filter((line) => !line.hidden && (realCalls || line.number === null));
+    const free = new Set(collect?.freeLines());
     return c.json({
       network: network.name,
       passphrase: network.passphrase,
@@ -118,18 +127,28 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       fingerprintVerifier: network.fingerprintVerifier,
       depositCode: network.depositCode,
       refundWait: network.refundWait,
-      currencies: (await currencies()).map(({ code, token, price }) => ({
+      currencies: offered.map(({ code, token, price }) => ({
         code, token, price: price && { value: price.value.toString(), at: price.at },
       })),
       /** Another chain a visitor can pay dollars from, or null while that is not possible. */
       otherChain: dollars?.ready && arrivals?.ready ? ARC : null,
       recipient: config.collectKey.publicKey(),
       feePayer: config.feeKey.publicKey(),
+      /** Calls a company pays for, through our own contract. Null where it is not deployed. */
+      collect: collect && network.collect && paysWith ? {
+        ...network.collect,
+        currency: paysWith,
+        pricePerSecond: (await collect.pricePerSecond(network.tokens[paysWith])).toString(),
+        /** Lines we put test money behind, so anyone can ring them free. */
+        freeLines: shownLines.filter((line) => free.has(line.id)).map((line) => line.id),
+        /** Lines a visitor can put money behind. */
+        companyLines: shownLines.filter((line) => canSponsor(line.id)).map((line) => line.id),
+      } : null,
       realCalls,
       typedCalls: realCalls && !config.typedCallsOff,
       /** Null when there is no hourly limit. */
       realCallsLeft: desk.status().hourLeft,
-      lines: LINES.filter((line) => !line.hidden && (realCalls || line.number === null)).map((line) => ({
+      lines: shownLines.map((line) => ({
         id: line.id, name: line.name, about: line.about, country: line.country, real: line.number !== null,
         dollarsPerMinute: line.pricePerMinute.toString(), maxSeconds: line.maxSeconds,
         company: line.company ?? false,
@@ -150,6 +169,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       throw new Refusal('BAD_REQUEST');
     }
     const offered = await currencies();
+    const least = new Map(collect ? await Promise.all(offered.filter(({ price }) => price).map(async ({ token }) => [token, await collect.pricePerSecond(token)] as const)) : []);
     const wanted = readSponsored(func, {
       network,
       recipient: config.collectKey.publicKey(),
@@ -158,11 +178,17 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
         return price ? centsToUnits(config.maxDepositCents, price) : null;
       },
       knownDeposit: (address) => store.deposit(address) !== undefined,
+      // The price may have moved a little between the page asking and the visitor approving.
+      leastPrice: (token) => (least.has(token) ? (least.get(token)! * 95n) / 100n : null),
+      poolLine: canSponsor,
+      knownPool: (pool) => collect !== undefined && store.deposit(poolName(collect.contract, pool)) !== undefined,
     });
     if (wanted.kind === 'use_deposit' && store.deposit(wanted.deposit)?.service_gone) throw new Refusal('SERVICE_GONE');
     const sent = await chain.send(hostCall(func, auth), config.feeKey);
     if (wanted.kind === 'open_deposit' && typeof sent.returned === 'string') await desk.acceptDeposit(sent.returned);
-    return c.json({ success: true, hash: sent.hash, status: 'confirmed', returned: typeof sent.returned === 'string' ? sent.returned : null });
+    if (wanted.kind === 'open_pool') await collect!.accept(Number(sent.returned));
+    const returned = typeof sent.returned === 'string' || typeof sent.returned === 'number' ? String(sent.returned) : null;
+    return c.json({ success: true, hash: sent.hash, status: 'confirmed', returned });
   });
 
   app.post('/api/test-money', async (c) => {
@@ -254,6 +280,34 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
     }
     desk.vanish(address);
     return c.json({ gone: true });
+  });
+
+  // A free pass for a line we put test money behind. The caller's browser keeps the pass's own key.
+  app.post('/api/passes', async (c) => {
+    pace.check(visitor(c), 'passes', 10);
+    const { line, pass } = await read<{ line?: string; pass?: string }>(c);
+    if (!collect || typeof line !== 'string' || !StrKey.isValidEd25519PublicKey(pass ?? '')) throw new Refusal('BAD_REQUEST');
+    return c.json(collect.invite(line, pass!));
+  });
+
+  // The calls made on a company's money. The company sees how long each lasted, never who called.
+  app.get('/api/pools/:pool/calls', (c) => {
+    pace.check(visitor(c), 'read', 120);
+    if (!collect) throw new Refusal('POOL_UNKNOWN');
+    return c.json(store.callsFor(poolName(collect.contract, Number(c.req.param('pool')))).map((row) => receipt(row, chain, store)));
+  });
+
+  app.post('/api/free-quotes', async (c) => {
+    const who = visitor(c);
+    pace.check(who, 'quotes', 20);
+    const ask = await read<{ pool?: number; pass?: string; seconds?: number; expires?: number; signature?: string }>(c);
+    const whole = (value: unknown, most: number): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= most;
+    if (!whole(ask.pool, 0xffff_ffff) || !whole(ask.seconds, 0xffff_ffff) || !whole(ask.expires, Number.MAX_SAFE_INTEGER)
+      || !StrKey.isValidEd25519PublicKey(ask.pass ?? '') || !/^[0-9a-f]{128}$/.test(ask.signature ?? '')) {
+      throw new Refusal('BAD_REQUEST');
+    }
+    const { pool, seconds, expires } = ask;
+    return c.json(await desk.quoteFree({ pool, seconds, expires, pass: ask.pass!, signature: Buffer.from(ask.signature!, 'hex') }, who));
   });
 
   app.post('/api/quotes', async (c) => {

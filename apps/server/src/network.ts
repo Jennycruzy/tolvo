@@ -9,6 +9,8 @@ export interface Network {
   name: string; passphrase: string; rpcUrl: string; friendbotUrl: string | null; historyUrl: string; explorer: string;
   accountCode: string; fingerprintVerifier: string; depositCode: string; refundWait: number; priceFeed: string;
   tokens: Record<Currency, string>;
+  /** Our own contract, for calls a company pays for (contracts/collect). Null where it is not deployed. */
+  collect: { contract: string; code: string } | null;
 }
 
 /** Public addresses and code hashes this app relies on. */
@@ -31,6 +33,10 @@ export const TESTNET: Network = {
   /** Reflector's public price feed for tokens outside Stellar. */
   priceFeed: 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63',
   tokens: { XLM: Asset.native().contractId(Networks.TESTNET), USDC: TEST_DOLLARS.contractId(Networks.TESTNET) },
+  collect: {
+    contract: 'CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6',
+    code: '132f413770f04c053c7d589aeeab3795fc39fd16529bbba8ea75f30e500fb3d4',
+  },
 };
 
 /** Stellar's main network, where money is real: no free accounts, no test money, and the same contract code. */
@@ -48,6 +54,7 @@ export const MAINNET: Network = {
     XLM: Asset.native().contractId(Networks.PUBLIC),
     USDC: new Asset('USDC', 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN').contractId(Networks.PUBLIC),
   },
+  collect: null,
 };
 
 /** The test network with the main network's rules, for trying a real-money run without real money. */

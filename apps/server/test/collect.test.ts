@@ -1,0 +1,286 @@
+import assert from 'node:assert/strict';
+import { beforeEach, mock, test } from 'node:test';
+import { Address, Keypair, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { invite, signTalked, type Invitation } from '@tolvo/collect';
+import { Payer } from '@tolvo/meter';
+import { ChainError, type Chain } from '../src/chain.ts';
+import type { Refusal } from '../src/codes.ts';
+import { Collect, canSponsor } from '../src/collect.ts';
+import { Desk, type ToBrowser } from '../src/desk.ts';
+import { TESTNET } from '../src/network.ts';
+import { Store } from '../src/store.ts';
+
+const CONTRACT = TESTNET.collect!.contract;
+const DOLLAR = { value: 100_000_000_000_000n, at: 0 };
+const collectKey = Keypair.random();
+const sponsorKey = Keypair.random();
+const company = Keypair.random();
+const poolKey = Keypair.random();
+const PRICE = 3_334n;
+const NOW = 1_800_000_000;
+
+interface FakePool { sponsor: string; collector: string; line: string; price: bigint; free: bigint; held: bigint; paid: bigint; stopped: number | null; passKey: Keypair }
+interface FakePass { calls: number; used: number; started: number | null; aside: number }
+let pools: Map<number, FakePool>;
+let passes: Map<string, FakePass>;
+let sent: { fn: string; args: unknown[] }[];
+let refuse: ((fn: string) => void) | null;
+let store: Store;
+let desk: Desk;
+let collect: Collect;
+let told: ToBrowser[];
+let dialled: string[];
+
+const seconds = () => Math.floor(Date.now() / 1000);
+
+/** Follows the contract's own rules, so the service is tested against what Stellar would really allow. */
+function run(fn: string, args: unknown[]): unknown {
+  if (fn === 'open') {
+    const id = pools.size + 1;
+    pools.set(id, { sponsor: String(args[0]), collector: String(args[2]), line: String(args[4]), price: args[5] as bigint, free: args[6] as bigint, held: 0n, paid: 0n, stopped: null, passKey: poolKey });
+    return id;
+  }
+  const pool = pools.get(Number(args[0]))!;
+  if (fn === 'fund') { pool.free += args[2] as bigint; return null; }
+  if (fn === 'give_back') { pool.free = 0n; return null; }
+  const key = Buffer.from(args[1] as Uint8Array).toString('hex');
+  const pass = passes.get(key) ?? { calls: 0, used: 0, started: null, aside: 0 };
+  passes.set(key, pass);
+  if (fn === 'start') {
+    const most = pool.price * BigInt(args[5] as number);
+    if (pool.stopped !== null || pass.started !== null || most > pool.free) throw new ChainError('refused', 'Error(Contract)');
+    pool.free -= most; pool.held += most;
+    pass.calls++; pass.started = seconds(); pass.aside = Number(args[5]);
+    return pass.calls;
+  }
+  if (pass.started === null) throw new ChainError('refused', 'Error(Contract, #10)');
+  const aside = pool.price * BigInt(pass.aside);
+  if (fn === 'collect') {
+    const asked = Number(args[2]);
+    if (asked > pass.aside || asked > seconds() - pass.started || (pool.stopped !== null && asked > pool.stopped - pass.started)) throw new ChainError('refused', 'Error(Contract, #13)');
+    pool.paid += pool.price * BigInt(asked);
+    pool.free -= pool.price * BigInt(asked);
+    pass.used += asked;
+  }
+  pool.held -= aside; pool.free += aside;
+  pass.started = null; pass.aside = 0;
+  return null;
+}
+
+const sym = (name: string) => ['symbol', name];
+function entry(key: xdr.ScVal): unknown {
+  const [kind, id, pass] = scValToNative(key) as [string, number, Uint8Array?];
+  let val: xdr.ScVal | null = null;
+  if (kind === 'Pool' && pools.has(id)) {
+    const pool = pools.get(id)!;
+    val = nativeToScVal({
+      collector: Address.fromString(pool.collector), free: pool.free, held: pool.held, line: pool.line, paid: pool.paid,
+      pass_key: Buffer.from(pool.passKey.rawPublicKey()), price_per_second: pool.price, sponsor: Address.fromString(pool.sponsor),
+      stopped_at: pool.stopped, token: Address.fromString(TESTNET.tokens.USDC),
+    }, { type: { collector: sym('address'), free: sym('i128'), held: sym('i128'), line: sym('string'), paid: sym('i128'), pass_key: sym('bytes'), price_per_second: sym('i128'), sponsor: sym('address'), stopped_at: ['symbol', null], token: sym('address') } as never });
+  }
+  const used = pass && passes.get(Buffer.from(pass).toString('hex'));
+  if (kind === 'Pass' && used) {
+    val = nativeToScVal({ calls: used.calls, set_aside: used.aside, started_at: used.started, used: used.used }, { type: { calls: sym('u32'), set_aside: sym('u32'), started_at: ['symbol', null], used: sym('u32') } as never });
+  }
+  if (!val) throw { code: 404 };
+  return { val: { type: 'contractData', contractData: { val } } };
+}
+
+beforeEach(() => {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: NOW * 1000 });
+  pools = new Map([[1, { sponsor: company.publicKey(), collector: collectKey.publicKey(), line: 'echo', price: PRICE, free: 20_000_000n, held: 0n, paid: 0n, stopped: null, passKey: poolKey }]]);
+  passes = new Map();
+  sent = []; told = []; dialled = []; refuse = null;
+  const chain = {
+    network: TESTNET,
+    rpc: { getContractData: async (_contract: string, key: xdr.ScVal) => entry(key) },
+    send: async (operation: xdr.Operation) => {
+      const body = operation.body as unknown as { invokeHostFunctionOp: { hostFunction: { invokeContract: xdr.InvokeContractArgs } } };
+      const { functionName, args } = body.invokeHostFunctionOp.hostFunction.invokeContract;
+      const fn = String(functionName);
+      const values = args.map((value) => scValToNative(value) as unknown);
+      refuse?.(fn);
+      const returned = run(fn, values);
+      sent.push({ fn, args: values });
+      return { hash: `${fn}-hash`, ledger: 1, returned };
+    },
+  } as unknown as Chain;
+  store = new Store(':memory:');
+  const accepts = (token: string) => token === TESTNET.tokens.USDC;
+  collect = new Collect(chain, store, { collectKey, sponsorKey, secret: 'test', price: async () => DOLLAR, accepts });
+  desk = new Desk(chain, store, async () => DOLLAR, { collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines: 1, numberHashKey: 'test', accepts }, collect);
+  const phone = { real: false, prepare: async ({ id }: { id: string }) => { dialled.push(id); return { loginToken: null }; }, hangUp: async () => undefined };
+  desk.usePhones({ echo: phone, real: { ...phone, real: true } });
+});
+
+const flush = async () => { for (let i = 0; i < 200; i++) await Promise.resolve(); };
+const refused = (code: string) => (error: Refusal) => error.code === code;
+const ref = { networkPassphrase: TESTNET.passphrase, contract: CONTRACT, pool: 1 };
+const newPass = (limits: Partial<{ seconds: number; expires: number }> = {}) => invite(ref, poolKey, { seconds: 180, expires: NOW + 3_600, ...limits });
+const shown = ({ pool, key, seconds: allowed, expires, signature }: Invitation) => ({ pool, pass: key.publicKey(), seconds: allowed, expires, signature });
+
+async function begin(invitation = newPass()) {
+  const quote = await desk.quoteFree(shown(invitation), 'visitor');
+  const payer = new Payer({
+    networkPassphrase: TESTNET.passphrase, deposit: quote.deposit, settledBefore: 0n, deposited: BigInt(quote.deposited), ratePerSecond: PRICE, maxSeconds: quote.maxSeconds,
+  }, (second) => signTalked(ref, quote.collect!.call, second, invitation.key));
+  const pay = (talked: number) => desk.paid(quote.id, payer.signUpTo(talked).map(({ second, signature }) => ({ second, signature: Buffer.from(signature).toString('hex') })));
+  const talk = async (from: number, to: number) => {
+    for (let second = from + 1; second <= to; second++) { mock.timers.tick(1_000); await pay(second); await flush(); }
+  };
+  desk.begin(quote.id, (message) => told.push(message));
+  return { quote, pay, talk };
+}
+
+test('the money is set aside before the phone rings, and the caller needs no deposit', async () => {
+  const { quote, pay } = await begin();
+  assert.equal(quote.maxSeconds, 180);
+  await pay(0);
+  assert.deepEqual(sent.map(({ fn }) => fn), ['start']);
+  assert.deepEqual(dialled, [quote.id]);
+  assert.deepEqual(told.map(({ type }) => type), ['setting_aside', 'dial']);
+  assert.equal(pools.get(1)!.held, PRICE * 180n);
+});
+
+test('if the money cannot be set aside, nothing rings and nothing is billed', async () => {
+  refuse = (fn) => { if (fn === 'start') throw new ChainError('refused', 'no'); };
+  const { quote, pay } = await begin();
+  await pay(0);
+  await flush();
+  assert.deepEqual(dialled, []);
+  assert.equal(store.call(quote.id)!.code, 'HOLD_FAILED');
+  assert.equal(store.call(quote.id)!.charge, '0');
+});
+
+test('exactly the seconds talked are collected, and the rest is free again', async () => {
+  const { quote, pay, talk } = await begin();
+  await pay(0);
+  desk.answered(quote.id, Date.now());
+  await talk(0, 12);
+  desk.hangUp(quote.id);
+  await flush();
+  const row = store.call(quote.id)!;
+  assert.deepEqual([row.state, row.seconds, row.charge, row.settle_hash], ['settled', 12, String(PRICE * 12n), 'collect-hash']);
+  assert.deepEqual([pools.get(1)!.held, pools.get(1)!.paid], [0n, PRICE * 12n]);
+});
+
+test('when the company stops its line, the call ends within seconds and the rest goes back unasked', async () => {
+  const { quote, pay, talk } = await begin();
+  await pay(0);
+  mock.timers.tick(2_000);
+  desk.answered(quote.id, Date.now());
+  await talk(0, 5);
+  pools.get(1)!.stopped = seconds();
+  await talk(5, 7);
+  mock.timers.tick(100);
+  await flush();
+  const row = store.call(quote.id)!;
+  assert.equal(row.code, 'LINE_STOPPED');
+  // The phone rang for two of the seconds the clock counted, so talking up to the look is still covered.
+  assert.ok(row.seconds! >= 5 && row.seconds! <= 7);
+  assert.deepEqual(sent.map(({ fn }) => fn), ['start', 'collect', 'give_back']);
+  assert.equal(row.state, 'settled');
+});
+
+test('seconds after the stop are never billed, even if the caller signed them', async () => {
+  const { quote, pay, talk } = await begin();
+  await pay(0);
+  desk.answered(quote.id, Date.now());
+  await talk(0, 1);
+  pools.get(1)!.stopped = seconds();
+  await talk(1, 4);
+  await flush();
+  const row = store.call(quote.id)!;
+  assert.deepEqual([row.state, row.seconds, row.charge], ['settled', 1, String(PRICE)]);
+  assert.equal(row.signature!.length, 128);
+});
+
+test('a call nobody answers costs nothing and frees the money at once', async () => {
+  const { quote, pay } = await begin();
+  await pay(0);
+  desk.ended(quote.id, Date.now(), 'no_answer');
+  await flush();
+  assert.deepEqual(sent.map(({ fn }) => fn), ['start', 'release']);
+  assert.deepEqual([pools.get(1)!.free, pools.get(1)!.held], [20_000_000n, 0n]);
+  assert.equal(store.call(quote.id)!.charge, '0');
+});
+
+test('a collection that failed is tried again and paid once', async () => {
+  const { quote, pay, talk } = await begin();
+  await pay(0);
+  desk.answered(quote.id, Date.now());
+  await talk(0, 8);
+  let failures = 1;
+  refuse = (fn) => { if (fn === 'collect' && failures-- > 0) throw new ChainError('unconfirmed', 'late'); };
+  desk.hangUp(quote.id);
+  await flush();
+  assert.equal(store.call(quote.id)!.state, 'ended');
+  mock.timers.tick(2_100);
+  await flush();
+  assert.equal(store.call(quote.id)!.state, 'settled');
+  assert.equal(pools.get(1)!.paid, PRICE * 8n);
+});
+
+test('after a restart the call is billed from what was kept', async () => {
+  const { quote, pay, talk } = await begin();
+  await pay(0);
+  desk.answered(quote.id, Date.now());
+  await talk(0, 10);
+  const fresh = new Desk({ network: TESTNET } as Chain, store, async () => DOLLAR, { collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines: 1, numberHashKey: 'test' }, collect);
+  await fresh.recover();
+  const row = store.call(quote.id)!;
+  assert.deepEqual([row.state, row.code, row.seconds], ['settled', 'SERVICE_RESTARTED', 10]);
+});
+
+test('passes that are forged, stretched, spent or expired are refused before anything rings', async () => {
+  const good = shown(newPass());
+  await assert.rejects(desk.quoteFree({ ...good, seconds: 999 }, 'v'), refused('PASS_REFUSED'));
+  await assert.rejects(desk.quoteFree(shown(invite(ref, Keypair.random(), { seconds: 180, expires: NOW + 60 })), 'v'), refused('PASS_REFUSED'));
+  await assert.rejects(desk.quoteFree(shown(newPass({ expires: NOW })), 'v'), refused('PASS_EXPIRED'));
+  passes.set(Buffer.from(Keypair.fromPublicKey(good.pass).rawPublicKey()).toString('hex'), { calls: 3, used: 170, started: null, aside: 0 });
+  await assert.rejects(desk.quoteFree(good, 'v'), refused('PASS_USED_UP'));
+});
+
+test('one pass makes one call at a time', async () => {
+  const invitation = newPass();
+  const { pay } = await begin(invitation);
+  await assert.rejects(desk.quoteFree(shown(invitation), 'v'), refused('PASS_IN_CALL'));
+  await pay(0);
+  await assert.rejects(desk.quoteFree(shown(invitation), 'v'), refused('PASS_IN_CALL'));
+});
+
+test('a pool is taken only if its calls would really pay us, at our price, on a line it may use', async () => {
+  const quote = () => desk.quoteFree(shown(newPass()), 'v');
+  const pool = pools.get(1)!;
+  const good = { ...pool };
+  for (const bad of [{ collector: company.publicKey() }, { price: 1n }, { line: 'wells-fargo' }, { line: 'nowhere' }]) {
+    pools.set(1, { ...good, ...bad });
+    await assert.rejects(quote(), refused('POOL_REFUSED'), JSON.stringify(Object.keys(bad)));
+  }
+  pools.set(1, { ...good, stopped: NOW });
+  await assert.rejects(quote(), refused('POOL_CLOSED'));
+  pools.set(1, { ...good, free: PRICE * 10n });
+  await assert.rejects(quote(), refused('POOL_EMPTY'));
+  pools.set(1, { ...good, free: PRICE * 40n });
+  assert.equal((await quote()).maxSeconds, 40, 'a call is no longer than the money behind it');
+  assert.equal(canSponsor('bank-of-america'), false);
+});
+
+test('our own lines get test money once, and more only when it runs low', async () => {
+  const { ECHO } = await import('../src/lines.ts');
+  pools.clear();
+  await collect.stock([ECHO]);
+  await collect.stock([ECHO]);
+  assert.deepEqual(sent.map(({ fn }) => fn), ['open']);
+  assert.deepEqual(collect.freeLines(), ['echo']);
+  pools.get(1)!.free = 1_000n;
+  await collect.stock([ECHO]);
+  assert.deepEqual(sent.map(({ fn }) => fn), ['open', 'fund']);
+  const pass = Keypair.random().publicKey();
+  const made = collect.invite('echo', pass);
+  assert.equal(made.pool, 1);
+  assert.equal(made.seconds, ECHO.maxSeconds);
+  assert.throws(() => collect.invite('jetblue', pass), refused('POOL_UNKNOWN'));
+});

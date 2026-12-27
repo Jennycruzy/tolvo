@@ -5,7 +5,9 @@ import type { Network } from './network.ts';
 export type Sponsored =
   | { kind: 'make_account' }
   | { kind: 'open_deposit'; token: string; caller: string; amount: bigint }
-  | { kind: 'use_deposit'; deposit: string; fn: 'top_up' | 'close_start' | 'refund' };
+  | { kind: 'use_deposit'; deposit: string; fn: 'top_up' | 'close_start' | 'refund' }
+  | { kind: 'open_pool'; sponsor: string }
+  | { kind: 'use_pool'; pool: number; fn: 'stop' | 'withdraw' };
 
 export interface FeeRules {
   network: Network;
@@ -14,6 +16,11 @@ export interface FeeRules {
   /** Largest deposit accepted for each token, in units. */
   maxDeposit: (token: string) => bigint | null;
   knownDeposit: (address: string) => boolean;
+  /** The lowest price per second we take calls for, in units of a token. */
+  leastPrice: (token: string) => bigint | null;
+  /** Lines a company may put money behind. */
+  poolLine: (line: string) => boolean;
+  knownPool: (pool: number) => boolean;
 }
 
 export class NotSponsored extends Error {}
@@ -24,7 +31,8 @@ const refuse = (why: string): never => {
 
 /**
  * We pay network fees for exactly these requests and nothing else: making an account, opening a deposit
- * that pays us, adding to one, and taking the money back.
+ * that pays us, adding to one, and taking the money back. A company may also put money behind a line,
+ * stop it, and take money out of it.
  */
 export function readSponsored(func: xdr.HostFunction, rules: FeeRules): Sponsored {
   if (func.type === 'hostFunctionTypeCreateContractV2') return readCreate(func.createContractV2, rules);
@@ -57,7 +65,31 @@ function readCreate(args: xdr.CreateContractArgsV2, rules: FeeRules): Sponsored 
 function readCall(args: xdr.InvokeContractArgs, rules: FeeRules): Sponsored {
   const deposit = Address.fromScAddress(args.contractAddress).toString();
   const fn = String(args.functionName);
+  if (deposit === rules.network.collect?.contract) return readPoolCall(fn, args.args, rules);
   if (!rules.knownDeposit(deposit)) return refuse('That is not a deposit we know.');
   if (fn !== 'top_up' && fn !== 'close_start' && fn !== 'refund') return refuse('We do not pay for that request.');
   return { kind: 'use_deposit', deposit, fn };
+}
+
+function readPoolCall(fn: string, args: xdr.ScVal[], rules: FeeRules): Sponsored {
+  const values = args.map((value) => scValToNative(value) as unknown);
+  if (fn === 'stop' || fn === 'withdraw') {
+    const pool = Number(values[0]);
+    if (!rules.knownPool(pool)) return refuse('That is not a line we know.');
+    return { kind: 'use_pool', pool, fn };
+  }
+  if (fn !== 'open') return refuse('We do not pay for that request.');
+  const [sponsor, token, collector, passKey, line, price, amount] = values;
+  if (typeof sponsor !== 'string' || typeof token !== 'string' || typeof price !== 'bigint' || typeof amount !== 'bigint') {
+    return refuse('Unexpected settings for this line.');
+  }
+  if (!(passKey instanceof Uint8Array) || passKey.length !== 32) return refuse('Bad signing key.');
+  if (collector !== rules.recipient) return refuse('Calls on this line must pay this service.');
+  if (!rules.poolLine(String(line))) return refuse('Money cannot be put behind that line here.');
+  const ceiling = rules.maxDeposit(token);
+  const least = rules.leastPrice(token);
+  if (ceiling === null || least === null) return refuse('We do not take this currency.');
+  if (price < least) return refuse('That price is below what a call costs.');
+  if (amount <= 0n || amount > ceiling) return refuse('That amount is outside our limits.');
+  return { kind: 'open_pool', sponsor };
 }
