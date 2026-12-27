@@ -13,12 +13,16 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "pretest": "node scripts/node-version.cjs",
     "test": "node --test 'packages/*/test/*.test.ts' 'apps/server/test/*.test.ts'",
     "build": "npm run build -w @tolvo/web",
     "server": "node --no-warnings --env-file-if-exists=.env apps/server/src/main.ts",
+    "prestart": "node scripts/node-version.cjs",
     "start": "npm run build && npm run server",
+    "predemo": "node scripts/node-version.cjs",
     "demo": "node --no-warnings scripts/demo.ts",
     "check-bill": "node --no-warnings scripts/check-bill.ts",
+    "preverify": "node scripts/node-version.cjs",
     "verify": "node --no-warnings scripts/verify.ts && node --no-warnings scripts/verify.ts mainnet",
     "soak": "node --no-warnings scripts/soak.ts",
     "measure": "node --no-warnings scripts/measure.ts",
@@ -33,5 +37,8 @@
     "@stellar/stellar-sdk": "^17.5.0",
     "viem": "^2.58.0",
     "ws": "^8.18.0"
+  },
+  "overrides": {
+    "axios": "^1.23.0"
   }
 }

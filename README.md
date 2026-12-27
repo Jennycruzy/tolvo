@@ -2,11 +2,14 @@
 
 **Call real phones from your browser and pay by the second. Hang up, and the rest of your money is still yours.**
 
-[Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
+[Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is unfinished](#what-is-real-what-is-simulated-and-what-is-unfinished) · [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
 Your bank locks your account while you live abroad, and the only way back in is a US phone line. A chat app can't ring it, and Skype
 closed in May 2025. With Tolvo you open a web page, tap once with your fingerprint, put in a dollar or two (USDC or XLM), and dial. No app,
 no card, no email, no password. Forty minutes on hold costs $0.80.
+
+**Who it is for:** people who live outside the US, are paid in digital dollars, and have to ring a US or Canadian bank, tax office, airline or exam
+board. And companies that want those people to reach them free. [More on them](#who-it-is-for).
 
 - **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC. That is one of
   [three real calls](#three-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
@@ -42,10 +45,16 @@ money is free. Start a call, press **Stop paying**, and the line dies about four
 Stellar does the part a phone company would otherwise ask you to trust it with: it holds the money, limits what we can take, and gives the
 rest back. A call needs **one transaction, not one a second**, and on the main network the [30-second call](https://stellar.expert/explorer/public/tx/eed7b17ebbe8cfa6647b17594248436692eed3f0b5f8693400917c00516807b2) collected one cent of USDC.
 
-Live on Stellar's main network:
+**Contracts to look up:**
 
-- [Our own collect-calls contract](https://stellar.expert/explorer/public/contract/CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T), which lets a company pay for the people who ring it. Its code is byte for byte what [`contracts/collect`](contracts/collect/src/lib.rs) builds.
-- One deposit contract for each caller, and an account contract for each fingerprint.
+| | Main network | Test network |
+|---|---|---|
+| Our own collect-calls contract, which lets a company pay for the people who ring it | [`CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T`](https://stellar.expert/explorer/public/contract/CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T) | [`CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6`](https://stellar.expert/explorer/testnet/contract/CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6) |
+| Fingerprint checker for accounts | [`CCLA3LADZQQOLQKU64J3WQPNSRNHMGLGEDSORU6CQGFYZBKUUPCF72X6`](https://stellar.expert/explorer/public/contract/CCLA3LADZQQOLQKU64J3WQPNSRNHMGLGEDSORU6CQGFYZBKUUPCF72X6) | [`CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F`](https://stellar.expert/explorer/testnet/contract/CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F) |
+| One caller's deposit, from a recorded call | [`CAUJDF56GRLUKA4KAOQGNZ6Q6R2AWG2PLKGV6KDLAGWVXRTPRVL36GLJ`](https://stellar.expert/explorer/public/contract/CAUJDF56GRLUKA4KAOQGNZ6Q6R2AWG2PLKGV6KDLAGWVXRTPRVL36GLJ) | [`CAQA75KEB33HTD63QIJW2BXNFKNN3NF52XU5MHE6FSGUVDLP7IYVDE6V`](https://stellar.expert/explorer/testnet/contract/CAQA75KEB33HTD63QIJW2BXNFKNN3NF52XU5MHE6FSGUVDLP7IYVDE6V) |
+
+Our contract's code on both networks is byte for byte what [`contracts/collect`](contracts/collect/src/lib.rs) builds. The transactions are under
+[Check it yourself](#check-it-yourself), and `npm run verify` looks all of it up again.
 
 ### Built on what Stellar shipped in 2026
 
@@ -79,6 +88,104 @@ feed, Circle's USDC and its transfer contracts (CCTP), and Telnyx's phone networ
 Built here: the [collect-calls contract](contracts/collect/src/lib.rs), the meter that ties a live phone line to signed seconds and drops it when they run out, the gate that
 leaves a call unconnected until it is paid for, exact-second billing, the bill check that runs in the caller's
 browser, the service that pays only the fees it should, the refund that needs nothing from us, and the phone itself.
+
+## How to run
+
+You need **Node 22.18 or newer** and git. No keys, no accounts, no settings, no database.
+
+```
+git clone https://github.com/Jennycruzy/tolvo && cd tolvo
+npm install
+npm start
+```
+
+**`npm start` is the one command that starts the demo.** It builds the pages and starts the server, in about a minute. When it prints
+`Tolvo is on http://localhost:8890`, open that address:
+
+1. Press **Call free** beside **Echo line**. It is a simulated line, so nothing is phoned, and the call is paid for on Stellar's test network.
+2. Press **Hang up**, then **Open the bill and check it**, then **Check this bill**.
+3. In Chrome, press **Start with $2** to make a fingerprint account and pay for a call yourself.
+
+Your copy makes and funds its own test accounts and buys its own test dollars. It also moves some to Arc for the other-chain button, which is ready after
+about a minute. If port 8890 is taken, use `PORT=9000 npm start`.
+
+### Settings
+
+All of them are optional. Copy [`.env.example`](.env.example) to `.env` to change any; every setting is explained there. No secret is in this repository.
+
+| Setting | What it is for | Without it |
+|---|---|---|
+| `COLLECT_KEY`, `FEE_KEY` | Two Stellar accounts: one collects, one pays network fees | Throwaway test accounts, made at each start |
+| `STELLAR_NETWORK` | `testnet`, `mainnet` or `rehearsal` | `testnet` |
+| `TELNYX_API_KEY`, `TELNYX_CONNECTION_ID`, `TELNYX_PUBLIC_KEY`, `CALLER_NUMBER` | Real phone calls | The echo line only |
+| `NUMBER_HASH_KEY` | Turns phone numbers into marks, so none is stored | Random, made at each start |
+| `PORT`, `HOST`, `DATABASE_PATH` | Where it listens and keeps its records | `8890`, `127.0.0.1`, `data/tolvo.sqlite` |
+
+### Other commands
+
+```
+npm run demo                              # the whole loop without a browser
+npm run demo -- --dollars                 # the same, paid in test dollars it buys on the test market
+npm run demo -- https://your.site --record   # against a running site, and keep the run as evidence
+npm run verify                            # re-check the recorded runs and this README
+npm run check-bill -- saved-bill.json     # re-check one bill
+npm run measure                           # the numbers above
+npm test                                  # 154 tests
+(cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
+npm run soak                              # work the deployed contract hard on the test network, about two minutes
+node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
+node e2e/collect.ts http://localhost:8890 # call free, then be the company, in Chrome
+node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
+CURRENCY=ARC node e2e/loop.ts http://localhost:8890   # the same, paid with dollars held on Arc
+node e2e/wallet.ts http://localhost:8890  # paid from a visitor's own wallet on Arc
+node e2e/money.ts http://localhost:8890   # add to a deposit, send it all back, start again in the other currency
+```
+
+### Real phone calls
+
+Copy `.env.example` to `.env`, add a Telnyx key, and run `node scripts/telnyx-setup.ts` once. It
+creates the phone connection with calls held by default and prints the two values to add. If your Telnyx account has an
+hourly cap on calls, set `REAL_CALLS_PER_HOUR` and visitors are told before they pay.
+
+### Real money
+
+Set `STELLAR_NETWORK=mainnet` with your own two funded keys and run `node scripts/network-setup.ts`. It
+says what the network is missing and what that costs, and does it with `--pay`; `--collect` adds our own contract. Nothing
+is given away there: visitors send their own USDC or XLM, and the Money page sends what is left to any Stellar address.
+Calls can last ten minutes instead of 90 seconds, for the wait on hold. We pay at most `DAILY_FEES_XLM` (5) a day in network
+fees for new visitors, and keep as much again for people taking their money out. `TYPED_CALLS=listed` opens only the numbers in
+the directory. `OTHER_SITE` links a real-money copy and a free one. `STELLAR_NETWORK=rehearsal` is the test network with the
+main network's rules, and `e2e/real-money.ts` is the whole visit in Chrome.
+
+## What is real, what is simulated and what is unfinished
+
+**Unfinished or limited, as of 27 December 2026**
+
+- No company has signed up and nobody outside the team is known to have paid for a call yet. We made the recorded calls ourselves.
+- The contracts have not been audited, so a deposit is capped at $5.
+- Real calls are few: six an hour on the free site and four on the real-money one, because our phone company limits a new account.
+- Real calls of up to ten minutes are allowed on the real-money site. The longest real call paid there so far is 30 seconds.
+- Only lines we list can be rung on our sites. Calling any US or Canadian number is built and tested, and switched off.
+- Paying with dollars from another chain works on the test networks only.
+
+**Real and simulated, part by part**
+
+| | |
+|---|---|
+| Money behind the lines | Ours: test money on the free site, about 20 cents of real XLM on the real-money one. No company has signed up. A visitor playing the company can choose the echo line or one of the US time lines, never a company's line. |
+| Accounts, deposits, signed totals, collection, refunds | Real. The free site runs on Stellar's test network and the real-money site on its main network. Every one has a transaction you can look up. |
+| The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
+| The phone network | Real. Calls go through Telnyx. The free site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
+| Dollars paid on Arc | Real test USDC, moved by Circle's own contracts on both test networks. The test wallet is a throwaway key made in your browser, and we give it the test dollars. |
+| The phone company's record on a bill | Its charge for the call is signed by Telnyx and checked in your browser. The exact second it recorded is our copy. Calls made before 27 December carry only the copy. |
+
+Limits: outgoing calls only, to the US and Canada. No text messages, no incoming calls, no number of your own, no
+emergency calls. On the free site real calls cost us money while the deposits are test money, so it rings only those twelve
+lines and the echo line, six real calls an hour in all. The real-money site rings the 57 lines in the directory, four calls an hour for
+now, because the phone company limits a new account to ten calls an hour. Calling any other number is built and tested, and is switched
+off on both sites. In your own copy with your own Telnyx key it is on. Paying from Arc is on the test networks only. Deposits are capped
+at $5. Our own contract, the deposit contract and the account code are public and have not been
+audited, which is the reason for the small cap.
 
 ## Judges: everything else you can try
 
@@ -351,68 +458,6 @@ From `npm run measure`, on a small shared server. The two timings are the range 
 | Transactions for a whole call, however long | 1 |
 | Line drops after the payments stop | 3.7 to 4.7 s, over the recorded runs |
 | Rest of the deposit back with the caller, without us | 65 to 75 s, over the recorded runs |
-
-## Run it
-
-Node 22.18 or newer.
-
-```
-git clone https://github.com/Jennycruzy/tolvo && cd tolvo
-npm install
-npm start
-```
-
-Open `http://localhost:8890`. With no settings at all it runs on Stellar's test network, makes and funds its own
-accounts, buys its own test dollars, moves some to Arc for the other-chain button (ready after about a minute), and offers the echo line.
-
-```
-npm run demo                              # the whole loop without a browser
-npm run demo -- --dollars                 # the same, paid in test dollars it buys on the test market
-npm run demo -- https://your.site --record   # against a running site, and keep the run as evidence
-npm run verify                            # re-check the recorded runs and this README
-npm run check-bill -- saved-bill.json     # re-check one bill
-npm run measure                           # the numbers above
-npm test                                  # 154 tests
-(cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
-npm run soak                              # work the deployed contract hard on the test network, about two minutes
-node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
-node e2e/collect.ts http://localhost:8890 # call free, then be the company, in Chrome
-node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
-CURRENCY=ARC node e2e/loop.ts http://localhost:8890   # the same, paid with dollars held on Arc
-node e2e/wallet.ts http://localhost:8890  # paid from a visitor's own wallet on Arc
-node e2e/money.ts http://localhost:8890   # add to a deposit, send it all back, start again in the other currency
-```
-
-For real phone calls, copy `.env.example` to `.env`, add a Telnyx key, and run `node scripts/telnyx-setup.ts` once. It
-creates the phone connection with calls held by default and prints the two values to add. If your Telnyx account has an
-hourly cap on calls, set `REAL_CALLS_PER_HOUR` and visitors are told before they pay.
-
-To run where money is real, set `STELLAR_NETWORK=mainnet` with your own two funded keys and run `node scripts/network-setup.ts`. It
-says what the network is missing and what that costs, and does it with `--pay`; `--collect` adds our own contract. Nothing
-is given away there: visitors send their own USDC or XLM, and the Money page sends what is left to any Stellar address.
-Calls can last ten minutes instead of 90 seconds, for the wait on hold. We pay at most `DAILY_FEES_XLM` (5) a day in network
-fees for new visitors, and keep as much again for people taking their money out. `TYPED_CALLS=listed` opens only the numbers in
-the directory. `OTHER_SITE` links a real-money copy and a free one. `STELLAR_NETWORK=rehearsal` is the test network with the
-main network's rules, and `e2e/real-money.ts` is the whole visit in Chrome.
-
-## What is real and what is simulated
-
-| | |
-|---|---|
-| Money behind the lines | Ours: test money on the free site, about 20 cents of real XLM on the real-money one. No company has signed up. A visitor playing the company can choose the echo line or one of the US time lines, never a company's line. |
-| Accounts, deposits, signed totals, collection, refunds | Real. The free site runs on Stellar's test network and the real-money site on its main network. Every one has a transaction you can look up. |
-| The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
-| The phone network | Real. Calls go through Telnyx. The free site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
-| Dollars paid on Arc | Real test USDC, moved by Circle's own contracts on both test networks. The test wallet is a throwaway key made in your browser, and we give it the test dollars. |
-| The phone company's record on a bill | Its charge for the call is signed by Telnyx and checked in your browser. The exact second it recorded is our copy. Calls made before 27 December carry only the copy. |
-
-Limits: outgoing calls only, to the US and Canada. No text messages, no incoming calls, no number of your own, no
-emergency calls. On the free site real calls cost us money while the deposits are test money, so it rings only those twelve
-lines and the echo line, six real calls an hour in all. The real-money site rings the 57 lines in the directory, four calls an hour for
-now, because the phone company limits a new account to ten calls an hour. Calling any other number is built and tested, and is switched
-off on both sites. In your own copy with your own Telnyx key it is on. Paying from Arc is on the test networks only. Deposits are capped
-at $5. Our own contract, the deposit contract and the account code are public and have not been
-audited, which is the reason for the small cap.
 
 ## Layout
 
