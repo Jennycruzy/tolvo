@@ -10,7 +10,7 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-export const usePath = () => useSyncExternalStore(subscribe, () => location.pathname);
+export const usePath = () => useSyncExternalStore(subscribe, () => location.pathname, () => '/');
 
 export function go(path: string): void {
   history.pushState(null, '', path);

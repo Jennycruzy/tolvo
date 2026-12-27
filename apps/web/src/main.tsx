@@ -2,7 +2,11 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/martian-mono/index.css';
 import './style.css';
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+const root = document.getElementById('root')!;
+const app = <StrictMode><App /></StrictMode>;
+// The home page arrives already written, so it can be read before (or without) any script.
+if (root.firstElementChild && location.pathname === '/') hydrateRoot(root, app);
+else createRoot(root).render(app);

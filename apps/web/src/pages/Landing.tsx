@@ -8,13 +8,12 @@ const STOP_AT = 9;
 const DEAD_AT = 14;
 
 function ExampleCall() {
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [second, setSecond] = useState(still ? DEAD_AT : 0);
+  const [second, setSecond] = useState(0);
   useEffect(() => {
-    if (still) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setSecond(DEAD_AT);
     const timer = window.setInterval(() => setSecond((now) => (now >= DEAD_AT + 4 ? 0 : now + 1)), 1000);
     return () => window.clearInterval(timer);
-  }, [still]);
+  }, []);
   const stopped = second >= STOP_AT;
   const dead = second >= DEAD_AT;
   const shown = Math.min(second, DEAD_AT);
