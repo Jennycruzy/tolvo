@@ -1,0 +1,109 @@
+import { useEffect } from 'react';
+import { amount, beside, countryName } from '../lib/format.ts';
+import { Link } from '../lib/router.tsx';
+import { useSession } from '../lib/session.tsx';
+import { Drums, Keypad, PayLine, Payphone, Window } from './Payphone.tsx';
+
+const PHASE = { paying: 'Paying the first 5 seconds', setting_aside: 'Setting the money aside', ringing: 'Ringing. This part is free.', talking: 'Talking', ended: 'Call over', settled: 'Call over', refused: 'Not connected' };
+
+/** The phone during a call and just after it, with what the call is costing beside it. */
+export function LiveCall() {
+  return <div className="desk"><CallPhone /><CallNotes /></div>;
+}
+
+/** What both halves of the screen need to know about the call. */
+function useCall() {
+  const { call, callView, config, putDown } = useSession();
+  const view = callView ?? call!.view;
+  const { quote } = call!;
+  const line = config?.lines.find((one) => one.id === quote.line);
+  const live = view.phase === 'talking';
+  const over = view.phase === 'ended' || view.phase === 'settled' || view.phase === 'refused';
+  const seconds = over ? (view.seconds ?? 0) : view.talkedMs / 1000;
+  const spent = over ? BigInt(view.charge ?? '0') : BigInt(quote.ratePerSecond) * BigInt(Math.ceil(seconds));
+
+  return { call: call!, view, quote, line, live, over, seconds, spent, config, putDown, free: quote.collect !== undefined };
+}
+
+export function CallPhone() {
+  const { call, view, quote, live, over, seconds, spent, putDown, free } = useCall();
+  useEffect(() => {
+    if (!live) return;
+    const press = (event: KeyboardEvent) => { if (/^[0-9*#]$/.test(event.key)) call.press(event.key); };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, [live, call]);
+
+  return (
+    <Payphone label="Call">
+      <Window
+        dark={over}
+        top={<>
+          <span>{free && view.phase === 'paying' ? 'Signing the first 5 seconds' : view.stopped && live ? 'You stopped paying' : PHASE[view.phase]}</span>
+          <span>{live ? `${free ? 'Signed' : 'Paid'} until ${Math.floor(view.paidThrough / 60)}:${String(view.paidThrough % 60).padStart(2, '0')}` : quote.real ? countryName(quote.country) : 'Simulated'}</span>
+        </>}
+        main={<><Drums seconds={seconds} dark={over} /><PayLine alive={live && !view.stopped} /></>}
+        bottom={free
+          ? <><span>You pay nothing</span><span>{amount(spent, quote.currency)}</span></>
+          : <><span>{amount(spent, quote.currency)}</span><span>{beside(spent, quote.currency, quote.price, 4)}</span></>}
+      />
+      {over ? (
+        <button type="button" className="big" onClick={putDown}>Back to the phone</button>
+      ) : (
+        <>
+          <Keypad onKey={(key) => call.press(key)} disabled={!live} />
+          <div className="pair">
+            <button type="button" className="plain" disabled={!live} aria-pressed={view.muted} onClick={() => call.mute(!view.muted)}>
+              {view.muted ? 'Unmute' : 'Mute'}
+            </button>
+            <button type="button" className="plain" onClick={() => call.hangUp()}>Hang up</button>
+          </div>
+          {!free && (
+            <button type="button" className="stop" disabled={!live || view.stopped} onClick={() => call.stopPaying()}>
+              {view.stopped ? 'No more payments' : 'Stop paying'}
+            </button>
+          )}
+        </>
+      )}
+      <p className="status" role="status">
+        {over ? view.sentence : view.stopped ? 'The line dies when the seconds you already paid for run out.'
+          : view.phase === 'setting_aside' ? 'The most this call can cost is being set aside on Stellar. The phone rings after that, in about five seconds.' : ''}
+      </p>
+    </Payphone>
+  );
+}
+
+function CallNotes() {
+  const { view, quote, line, over, seconds, putDown, config, free } = useCall();
+  return (
+    <aside className="side">
+      {over ? (
+        <>
+          <h1>{view.phase === 'refused' ? 'That call did not start' : seconds === 0 || free ? 'You paid nothing' : `You paid for ${view.seconds} seconds`}</h1>
+          {view.phase !== 'refused' && seconds > 0 && (
+            <p>{view.settleHash
+              ? <>Collected in one Stellar transaction: <a href={`${config?.explorer}/tx/${view.settleHash}`} target="_blank" rel="noreferrer">see it</a>. {free ? 'It came out of the money behind this line, and what was set aside but not used is free again.' : 'The rest is still in your deposit.'}</>
+              : 'Your bill is being recorded on Stellar. This takes a few seconds.'}</p>
+          )}
+          {view.phase !== 'refused' && <Link className="button" href={`/app/calls/${quote.id}`} onClickCapture={putDown}>Open the bill and check it</Link>}
+        </>
+      ) : (
+        <>
+          <h1>{line?.name ?? (quote.real ? 'A real phone line' : 'Echo line')}</h1>
+          {quote.real && line && <p>{line.about}</p>}
+          {!quote.real && <p>This line is simulated: you hear a pip each second, and your own voice back if your microphone is on. The payments are real test network payments.</p>}
+          {view.note && <p className="note" role="status">{view.note}</p>}
+          <p>{free
+            ? 'Your browser signs one more second every second. Tolvo can only collect seconds you signed, and Stellar refuses any that its own clock has not seen pass.'
+            : 'Your browser signs one more second of payment every second, and keeps five seconds ahead. If it stops, the line stops.'}</p>
+          <dl className="facts">
+            <div><dt>Price per second</dt><dd>{amount(BigInt(quote.ratePerSecond), quote.currency, 7)}</dd></div>
+            <div><dt>Seconds signed</dt><dd>{view.paidThrough}</dd></div>
+            <div><dt>{free ? 'Who pays' : 'Transactions during this call'}</dt><dd>{free ? 'The money behind the line' : 0}</dd></div>
+            <div><dt>Longest this call can last</dt><dd>{quote.maxSeconds} s</dd></div>
+          </dl>
+        </>
+      )}
+    </aside>
+  );
+}

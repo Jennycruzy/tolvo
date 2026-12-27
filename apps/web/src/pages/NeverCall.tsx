@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/api.ts';
-import { friendly } from './Phone.tsx';
+import { friendly } from '../lib/friendly.ts';
 
 export function NeverCall() {
   const [number, setNumber] = useState('');

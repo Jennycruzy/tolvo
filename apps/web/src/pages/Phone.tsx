@@ -1,12 +1,13 @@
-import { isNodeRefusal } from '@tolvo/ledger';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from '../lib/router.tsx';
 import { hasWallet, type Payer } from '../lib/payment.ts';
 import { useSession } from '../lib/session.tsx';
 import { PaidFrom } from '../parts/PaidFrom.tsx';
 import { amount, beside, countryName, perMinute } from '../lib/format.ts';
-import { Drums, Keypad, PayLine, Payphone, Window } from '../parts/Payphone.tsx';
-import { SAID } from '../parts/Bill.tsx';
+import { friendly } from '../lib/friendly.ts';
+import { FreeLines } from '../parts/FreeLines.tsx';
+import { LiveCall } from '../parts/LiveCall.tsx';
+import { Drums, Keypad, Payphone, Window } from '../parts/Payphone.tsx';
 
 export function Phone() {
   const { deposit, call, held } = useSession();
@@ -129,8 +130,9 @@ function FirstVisit() {
         )}
         <p className="status" role="status">{step ?? problem ?? (offline ? "We can't reach our service right now. Try again in a minute." : '')}</p>
       </Payphone>
-      <aside className="side">
-        <h1>Start your phone</h1>
+      <aside className="side side-first">
+        <FreeLines />
+        <h1>{config?.collect?.freeLines.length ? 'Or pay for your own calls' : 'Start your phone'}</h1>
         <p>Your fingerprint, face or device PIN makes your account. We pay the network fees, so there is nothing to set up.</p>
         {elsewhere && <p>Your dollars are on {other.name}, Circle's own chain, and none are on Stellar. A test wallet in this browser pays from there, Circle moves the dollars across, and they reach your account a few seconds later. You need no Stellar money and no network fee.</p>}
         {config && !config.friendbotUrl && <p>Money is real here. You send your own XLM to your account, and what you don't use comes back to it.</p>}
@@ -242,95 +244,3 @@ function Dial() {
     </Payphone>
   );
 }
-
-const PHASE = { paying: 'Paying the first 5 seconds', ringing: 'Ringing. This part is free.', talking: 'Talking', ended: 'Call over', settled: 'Call over', refused: 'Not connected' };
-
-function LiveCall() {
-  const { call, callView, putDown, config } = useSession();
-  const view = callView ?? call!.view;
-  const { quote } = call!;
-  const line = config?.lines.find((one) => one.id === quote.line);
-  const live = view.phase === 'talking';
-  const over = view.phase === 'ended' || view.phase === 'settled' || view.phase === 'refused';
-  const seconds = over ? (view.seconds ?? 0) : view.talkedMs / 1000;
-  const spent = over ? BigInt(view.charge ?? '0') : BigInt(quote.ratePerSecond) * BigInt(Math.ceil(seconds));
-
-  useEffect(() => {
-    if (!live) return;
-    const press = (event: KeyboardEvent) => { if (/^[0-9*#]$/.test(event.key)) call!.press(event.key); };
-    window.addEventListener('keydown', press);
-    return () => window.removeEventListener('keydown', press);
-  }, [live, call]);
-
-  return (
-    <div className="desk">
-      <Payphone label="Call">
-        <Window
-          dark={over}
-          top={<>
-            <span>{view.stopped && live ? 'You stopped paying' : PHASE[view.phase]}</span>
-            <span>{live ? `Paid until ${Math.floor(view.paidThrough / 60)}:${String(view.paidThrough % 60).padStart(2, '0')}` : quote.real ? countryName(quote.country) : 'Simulated'}</span>
-          </>}
-          main={<><Drums seconds={seconds} dark={over} /><PayLine alive={live && !view.stopped} /></>}
-          bottom={<><span>{amount(spent, quote.currency)}</span><span>{beside(spent, quote.currency, quote.price, 4)}</span></>}
-        />
-        {over ? (
-          <button type="button" className="big" onClick={putDown}>Back to the phone</button>
-        ) : (
-          <>
-            <Keypad onKey={(key) => call!.press(key)} disabled={!live} />
-            <div className="pair">
-              <button type="button" className="plain" disabled={!live} aria-pressed={view.muted} onClick={() => call!.mute(!view.muted)}>
-                {view.muted ? 'Unmute' : 'Mute'}
-              </button>
-              <button type="button" className="plain" onClick={() => call!.hangUp()}>Hang up</button>
-            </div>
-            <button type="button" className="stop" disabled={!live || view.stopped} onClick={() => call!.stopPaying()}>
-              {view.stopped ? 'No more payments' : 'Stop paying'}
-            </button>
-          </>
-        )}
-        <p className="status" role="status">
-          {over ? view.sentence : view.stopped ? 'The line dies when the seconds you already paid for run out.' : ''}
-        </p>
-      </Payphone>
-      <aside className="side">
-        {over ? (
-          <>
-            <h1>{view.phase === 'refused' ? 'That call did not start' : seconds === 0 ? 'You paid nothing' : `You paid for ${view.seconds} seconds`}</h1>
-            {view.phase !== 'refused' && seconds > 0 && (
-              <p>{view.settleHash
-                ? <>Collected in one Stellar transaction: <a href={`${config?.explorer}/tx/${view.settleHash}`} target="_blank" rel="noreferrer">see it</a>. The rest is still in your deposit.</>
-                : 'Your bill is being recorded on Stellar. This takes a few seconds.'}</p>
-            )}
-            {view.phase !== 'refused' && <Link className="button" href={`/app/calls/${quote.id}`} onClickCapture={putDown}>Open the bill and check it</Link>}
-          </>
-        ) : (
-          <>
-            <h1>{line?.name ?? (quote.real ? 'A real phone line' : 'Echo line')}</h1>
-            {quote.real && line && <p>{line.about}</p>}
-            {!quote.real && <p>This line is simulated: you hear a pip each second, and your own voice back if your microphone is on. The payments are real test network payments.</p>}
-            {view.note && <p className="note" role="status">{view.note}</p>}
-            <p>Your browser signs one more second of payment every second, and keeps five seconds ahead. If it stops, the line stops.</p>
-            <dl className="facts">
-              <div><dt>Price per second</dt><dd>{amount(BigInt(quote.ratePerSecond), quote.currency, 7)}</dd></div>
-              <div><dt>Seconds signed</dt><dd>{view.paidThrough}</dd></div>
-              <div><dt>Transactions during this call</dt><dd>0</dd></div>
-              <div><dt>Longest this call can last</dt><dd>{quote.maxSeconds} s</dd></div>
-            </dl>
-          </>
-        )}
-      </aside>
-    </div>
-  );
-}
-
-export function friendly(error: unknown): string {
-  if (isNodeRefusal(error)) return "Stellar's public node didn't answer properly. Try again in a minute.";
-  const text = error instanceof Error ? error.message : String(error);
-  if (/NotAllowedError|not allowed|timed out or was not allowed|cancel/i.test(`${(error as Error)?.name} ${text}`)) {
-    return 'Your device did not approve it, so nothing happened. You can try again.';
-  }
-  return text;
-}
-export { SAID };

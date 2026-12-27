@@ -21,6 +21,16 @@ export interface SiteConfig {
   /** Real calls left this hour for everyone together, or null when there is no such limit. */
   realCallsLeft: number | null;
   lines: Line[];
+  /** Calls a company pays for, through Tolvo's own contract. Null where it is not deployed. */
+  collect: CollectConfig | null;
+}
+
+export interface CollectConfig {
+  contract: string; code: string; currency: string; pricePerSecond: string;
+  /** Lines Tolvo put test money behind, free to ring for anyone. */
+  freeLines: string[];
+  /** Lines a visitor can put money behind. */
+  companyLines: string[];
 }
 
 export interface Receipt {
@@ -31,6 +41,8 @@ export interface Receipt {
   settleHash: string | null; price: { value: string; at: number };
   carrier: { seconds: number; billedSeconds: number | null; cost: string | null } | null;
   network: string;
+  /** Set when a company paid for the call. */
+  collect: { contract: string; pool: number; pass: string; call: number; startHash: string | null } | null;
 }
 
 export interface ListedLine {
@@ -60,6 +72,7 @@ export interface Quote {
   id: string; deposit: string; line: string; country: string; real: boolean; currency: string; ratePerSecond: string;
   dollarsPerMinute: string; settledBefore: string; deposited: string; maxSeconds: number;
   price: { value: string; at: number }; expiresAt: number;
+  collect?: { contract: string; pool: number; call: number };
 }
 
 export class ApiError extends Error {

@@ -5,7 +5,7 @@ import { amount, beside, centsIn, short } from '../lib/format.ts';
 import { Link } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
 import { PaidFrom } from '../parts/PaidFrom.tsx';
-import { friendly } from './Phone.tsx';
+import { friendly } from '../lib/friendly.ts';
 
 const LEDGER_SECONDS = 5;
 const ADD_CENTS = 50;

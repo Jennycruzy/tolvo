@@ -1,9 +1,10 @@
 import { Payer, SECONDS_AHEAD } from '@tolvo/meter';
+import type { Keypair } from '@stellar/stellar-sdk';
 import type { Quote, SiteConfig } from './api.ts';
-import { bytesToHex, type OpenDeposit } from './deposit.ts';
+import { bytesToHex } from './deposit.ts';
 
 export interface CallView {
-  phase: 'paying' | 'ringing' | 'talking' | 'ended' | 'settled' | 'refused';
+  phase: 'paying' | 'setting_aside' | 'ringing' | 'talking' | 'ended' | 'settled' | 'refused';
   talkedMs: number;
   paidThrough: number;
   stopped: boolean;
@@ -24,6 +25,7 @@ interface Phone {
 }
 
 type FromServer =
+  | { type: 'setting_aside' }
   | { type: 'dial'; loginToken: string | null; dial: string }
   | { type: 'answered'; talkedMs: number }
   | { type: 'ended'; sentence: string; seconds: number; charge: string }
@@ -48,18 +50,19 @@ export class Call {
     sentence: null, note: null, seconds: null, charge: null, settleHash: null,
   };
 
-  constructor(config: SiteConfig, deposit: OpenDeposit, quote: Quote, sound: HTMLAudioElement, changed: (view: CallView) => void) {
+  /** `signer` is the deposit's key, or whatever signs a second when a company pays. */
+  constructor(config: SiteConfig, signer: Keypair | ((second: number) => Uint8Array), quote: Quote, sound: HTMLAudioElement, changed: (view: CallView) => void) {
     this.quote = quote;
     this.#sound = sound;
     this.#changed = changed;
     this.#payer = new Payer({
       networkPassphrase: config.passphrase,
-      deposit: deposit.address,
+      deposit: quote.deposit,
       settledBefore: BigInt(quote.settledBefore),
       deposited: BigInt(quote.deposited),
       ratePerSecond: BigInt(quote.ratePerSecond),
       maxSeconds: quote.maxSeconds,
-    }, deposit.key);
+    }, signer);
     this.#socket = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/meter?call=${quote.id}`);
     this.#socket.onopen = () => this.#pay(0);
     this.#socket.onmessage = (event) => void this.#hear(JSON.parse(String(event.data)) as FromServer);
@@ -92,6 +95,9 @@ export class Call {
 
   async #hear(message: FromServer): Promise<void> {
     switch (message.type) {
+      case 'setting_aside':
+        this.#show({ phase: 'setting_aside' });
+        break;
       case 'dial':
         this.#show({ phase: 'ringing' });
         try {

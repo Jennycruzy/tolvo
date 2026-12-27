@@ -44,7 +44,10 @@ export function Landing() {
           <div>
             <h1>Call real phones from your browser and pay by the second.</h1>
             <p>Hang up, and the rest of your money is still yours.</p>
-            <Link href="/app" className="button">Make a call</Link>
+            <div className="hero-actions">
+              <Link href="/app" className="button">Call a company free</Link>
+              <Link href="/app" className="quiet">Make a call</Link>
+            </div>
           </div>
           <ExampleCall />
         </section>
@@ -65,6 +68,15 @@ export function Landing() {
             <p>Say you're a designer in another country and you're paid in digital dollars. Your payment account gets locked, and the only way to fix it is a US phone line that won't pick up from abroad.</p>
             <p>You open a page, dial, wait on hold and get it sorted. You pay from the dollars you already hold, for the minutes you were on the line, not for a pack of calling credit you'll never finish.</p>
             <p><Link href="/app/directory">The directory</Link> lists 57 bank, tax, airline and exam lines people abroad have to ring, each with the official page its number came from. Ten of them ring from this site today, Bank of America, Western Union and JetBlue among them. Forty minutes on hold costs $0.80.</p>
+          </div>
+        </section>
+
+        <section className="band split paper" id="companies">
+          <h2>Or let the company pay</h2>
+          <div>
+            <p>Bank of America tells customers abroad to <a href="https://www.bankofamerica.com/customer-service/contact-us/international/" target="_blank" rel="noreferrer">call collect through their country's operator</a>, so the bank pays for the call. You have to find an operator who still does that.</p>
+            <p>With Tolvo a company puts money behind its line on Stellar and shares a link. Anyone with the link rings free. The company can stop at any moment, and what callers didn't use comes straight back.</p>
+            <p>No company has signed up. We put test money behind ten of their lines ourselves, so you can try it. <Link href="/app/company">Be the company</Link> and see the other side.</p>
           </div>
         </section>
 
@@ -92,7 +104,7 @@ export function Landing() {
             <li>It doesn't receive calls or send texts.</li>
             <li>It won't ring a number that asked not to be rung. <Link href="/app/never-call">Take your number off our reach.</Link></li>
             <li>It runs on Stellar's test network, with free test money. Real calls still cost us, so for now this site rings ten company lines, two US government time lines and a simulated echo line, a few times an hour.</li>
-            <li>The deposit contract is public code that hasn't been audited, so deposits are capped at $5.</li>
+            <li>The contracts that hold the money are public code that hasn't been audited, so nobody can put in more than $5.</li>
           </ul>
         </section>
       </main>

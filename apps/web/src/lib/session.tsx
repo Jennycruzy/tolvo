@@ -2,8 +2,9 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { CallerAccount } from './account.ts';
 import { api, ApiError, type Currency, type DepositView, type Quote, type SiteConfig } from './api.ts';
 import { Call, type CallView } from './call.ts';
-import { forgetDeposit, openDeposit, rememberedDeposit, type OpenDeposit } from './deposit.ts';
+import { bytesToHex, forgetDeposit, openDeposit, rememberedDeposit, type OpenDeposit } from './deposit.ts';
 import { rpc } from '@stellar/stellar-sdk';
+import { signTalked, type Invitation } from '@tolvo/collect';
 import { readBalance } from '@tolvo/ledger';
 import { amount, centsIn } from './format.ts';
 import { forgetPayment, keepPayment, rememberedPayment, type Payer, type Payment } from './payment.ts';
@@ -21,11 +22,15 @@ export interface Session {
   callView: CallView | null;
   /** Makes an account if there is none, then opens a deposit. `step` reports progress in plain words. */
   begin(cents: number, currency: Currency, step: (text: string) => void, from?: Payer): Promise<void>;
+  /** Makes an account if there is none, and gives it test money. Returns its address. */
+  ready(currency: Currency, step: (text: string) => void): Promise<string>;
   /** The payment on another chain this deposit came from, if it did. */
   payment: Payment | null;
   signIn(): Promise<void>;
   refresh(): Promise<void>;
   ring(ask: { line?: string; number?: string }): Promise<void>;
+  /** Rings with a pass. Somebody else pays, so no account or deposit is needed. */
+  ringFree(invitation: Invitation): Promise<void>;
   putDown(): void;
   letGo(): void;
 }
@@ -74,20 +79,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [config, code],
   );
 
-  const value = useMemo<Session>(() => ({
+  const value = useMemo<Session>(() => {
+    const ownAccount = async (step: (text: string) => void): Promise<string> => {
+      // A quick press after a reload can come before the account is picked up again. Never make a second one.
+      let mine = address ?? await account!.restore().catch(() => null);
+      if (!mine) {
+        step('Making your account. Your device will ask for your fingerprint, face or PIN.');
+        mine = await account!.create();
+      }
+      setAddress(mine);
+      return mine;
+    };
+    return {
     config, offline, account, address, deposit, held, currency, call, callView, refresh,
     payment,
     async begin(cents, chosen, step, from) {
       if (!config || !account) throw new ApiError('OFFLINE', "We can't reach our service. Try again in a minute.");
       if (!chosen.price) throw new ApiError('PRICE_TOO_OLD', "We couldn't get a fresh price. Try again in a minute.");
-      // A quick press after a reload can come before the account is picked up again. Never make a second one.
-      let mine = address ?? await account.restore().catch(() => null);
-      if (mine) setAddress(mine);
-      if (!mine) {
-        step('Making your account. Your device will ask for your fingerprint, face or PIN.');
-        mine = await account.create();
-        setAddress(mine);
-      }
+      const mine = await ownAccount(step);
       let used: Payment | null = null;
       const wanted = centsIn(cents, chosen.price);
       if (from) {
@@ -110,6 +119,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (used) setPayment(keepPayment({ ...used, deposit: opened.address }));
       setDeposit(opened);
     },
+    async ready(chosen, step) {
+      if (!config || !account) throw new ApiError('OFFLINE', "We can't reach our service. Try again in a minute.");
+      const mine = await ownAccount(step);
+      if (config.friendbotUrl) {
+        step('Putting free test money in your account.');
+        await api('/test-money', { account: mine, currency: chosen.code });
+      }
+      return mine;
+    },
     async signIn() {
       if (!account) return;
       setAddress(await account.signIn());
@@ -117,7 +135,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async ring(ask) {
       if (!config || !deposit) return;
       const quote = await api<Quote>('/quotes', { deposit: deposit.address, ...ask });
-      setCall(new Call(config, deposit, quote, sound.current!, setCallView));
+      setCall(new Call(config, deposit.key, quote, sound.current!, setCallView));
+    },
+    async ringFree({ pool, key, seconds, expires, signature }) {
+      if (!config?.collect) throw new ApiError('OFFLINE', "We can't reach our service. Try again in a minute.");
+      const pass = key.publicKey();
+      const quote = await api<Quote>('/free-quotes', { pool, pass, seconds, expires, signature: bytesToHex(signature) });
+      const ref = { networkPassphrase: config.passphrase, contract: config.collect.contract, pool };
+      const number = quote.collect!.call;
+      setCall(new Call(config, (second) => signTalked(ref, number, second, key), quote, sound.current!, setCallView));
     },
     putDown() {
       setCall(null);
@@ -128,7 +154,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setDeposit(null);
       setHeld(null);
     },
-  }), [config, offline, account, address, deposit, held, currency, call, callView, payment, refresh]);
+    };
+  }, [config, offline, account, address, deposit, held, currency, call, callView, payment, refresh]);
 
   return (
     <Context value={value}>

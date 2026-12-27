@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api, type Receipt as BillData } from '../lib/api.ts';
+import { checkCollectBill } from '@tolvo/collect';
 import { checkBill, type Finding } from '@tolvo/ledger';
 import { useSession } from '../lib/session.tsx';
 import { Bill } from '../parts/Bill.tsx';
-import { friendly } from './Phone.tsx';
+import { friendly } from '../lib/friendly.ts';
 
 const MARK = { yes: 'Yes', no: 'No', unknown: "Can't tell" };
 
@@ -32,7 +33,10 @@ export function ReceiptPage({ id }: { id: string }) {
     setBusy(true);
     setProblem(null);
     try {
-      setFound(await checkBill(bill, { passphrase: config.passphrase, depositCode: config.depositCode, node: node || config.rpcUrl, history: config.historyUrl }));
+      const against = { passphrase: config.passphrase, node: node || config.rpcUrl, history: config.historyUrl };
+      setFound(bill.collect
+        ? await checkCollectBill({ ...bill, collect: bill.collect }, { ...against, collectCode: config.collect!.code })
+        : await checkBill(bill, { ...against, depositCode: config.depositCode }));
     } catch {
       setFound([{ what: 'The node answered', result: 'no', detail: "That Stellar node didn't reply. Try another address." }]);
     } finally {
