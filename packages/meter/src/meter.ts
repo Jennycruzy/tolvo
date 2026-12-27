@@ -33,13 +33,16 @@ export interface Bill {
 export class Meter {
   readonly terms: MeterTerms;
   readonly limit: number;
+  readonly #check: (second: number, total: bigint, signature: Uint8Array) => boolean;
   #signatures: Uint8Array[] = [];
   #answeredAt: number | null = null;
   #bill: Bill | null = null;
 
-  constructor(terms: MeterTerms) {
+  /** `check` decides whether a signature pays for a second. By default it is a signed total on the deposit. */
+  constructor(terms: MeterTerms, check?: (second: number, total: bigint, signature: Uint8Array) => boolean) {
     if (terms.ratePerSecond <= 0n) throw new RangeError('Rate must be positive');
     this.terms = terms;
+    this.#check = check ?? ((_second, total, signature) => verifyTotal(terms, total, signature, terms.payerKey));
     this.limit = Math.min(
       terms.maxSeconds,
       secondsAffordable(terms.deposited, terms.settledBefore, terms.ratePerSecond),
@@ -68,7 +71,7 @@ export class Meter {
       return second > this.terms.maxSeconds ? 'over_limit' : 'over_deposit';
     }
     if (total !== this.#total(second)) return 'wrong_amount';
-    if (!verifyTotal(this.terms, total, signature, this.terms.payerKey)) return 'bad_signature';
+    if (!this.#check(second, total, signature)) return 'bad_signature';
     this.#signatures.push(Uint8Array.from(signature));
     return null;
   }

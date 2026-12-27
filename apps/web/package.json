@@ -12,6 +12,7 @@
     "@fontsource-variable/martian-mono": "^5.2.0",
     "@stellar/stellar-sdk": "^17.5.0",
     "@telnyx/webrtc": "^2.29.0",
+    "@tolvo/collect": "*",
     "@tolvo/ledger": "*",
     "@tolvo/meter": "*",
     "libphonenumber-js": "^1.12.0",

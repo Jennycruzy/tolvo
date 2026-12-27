@@ -1,0 +1,117 @@
+import { rpc } from '@stellar/stellar-sdk';
+import { findInHistory, type Bill, type Finding, type Moved } from '@tolvo/ledger';
+import { verifyTalked } from './messages.ts';
+import { readCode, readPass, readPool, type PassState, type Pool } from './pool.ts';
+
+/** The part of a bill that only a call the company paid for has. */
+export interface CollectPart {
+  contract: string;
+  pool: number;
+  /** The caller's public key. It says nothing about who they are. */
+  pass: string;
+  call: number;
+  /** The transaction that set the money aside before the phone rang. */
+  startHash: string | null;
+}
+
+export type CollectBill = Bill & { collect: CollectPart };
+
+export interface CollectAgainst {
+  passphrase: string;
+  /** Hash of the public collect-calls contract code. */
+  collectCode: string;
+  node: string;
+  history: string | null;
+}
+
+export interface CollectFacts {
+  passphrase: string;
+  collectCode: string;
+  code: string | null;
+  pool: Pool | null;
+  pass: PassState;
+  /** Undefined when the history service gave no answer. */
+  collected: Moved | null | undefined;
+  /** Seconds on Stellar's clock between the two transactions, or null when unknown. */
+  clock: number | null;
+}
+
+/** Compares a bill the company paid with what Stellar says. Pure: the same facts give the same findings. */
+export function judgeCollectBill(bill: CollectBill, facts: CollectFacts): Finding[] {
+  const { pool, collected } = facts;
+  if (!pool) return [{ what: 'The company\'s pool exists on Stellar', result: 'no', detail: 'This node has no pool with that number.' }];
+  const seconds = bill.seconds ?? 0;
+  let charge: bigint, price: bigint;
+  try {
+    [charge, price] = [BigInt(bill.charge ?? '0'), BigInt(bill.ratePerSecond)];
+  } catch {
+    return [{ what: 'The bill can be read', result: 'no', detail: 'An amount on this bill is not a whole number.' }];
+  }
+  if (!Number.isSafeInteger(seconds) || seconds < 0) return [{ what: 'The bill can be read', result: 'no', detail: 'The seconds on this bill are not a whole number.' }];
+
+  const findings: Finding[] = [
+    { what: 'The pool runs the public contract code', result: facts.code === facts.collectCode ? 'yes' : 'no', detail: `Code ${facts.code?.slice(0, 12) ?? 'not found'}…` },
+    {
+      what: 'The total is the pool\'s fixed price times the seconds',
+      result: price === pool.pricePerSecond && charge === price * BigInt(seconds) ? 'yes' : 'no',
+      detail: `${pool.pricePerSecond} × ${seconds}`,
+    },
+  ];
+  if (seconds === 0) {
+    findings.push({ what: 'Nothing was charged', result: charge === 0n && !bill.settleHash ? 'yes' : 'no', detail: 'No seconds were talked.' });
+    return findings;
+  }
+  const { contract, pool: number, pass, call } = bill.collect;
+  const signature = Uint8Array.from((/^[0-9a-f]{128}$/.exec(bill.signature ?? '')?.[0] ?? '').match(/../g) ?? [], (pair) => parseInt(pair, 16));
+  findings.push({
+    what: "The caller's browser signed exactly these seconds",
+    result: verifyTalked({ networkPassphrase: facts.passphrase, contract, pool: number }, pass, call, seconds, signature) ? 'yes' : 'no',
+    detail: `Checked with the pass ${pass.slice(0, 8)}…, for its call number ${call}`,
+  });
+  findings.push({
+    what: 'Stellar counts these seconds on the pass',
+    result: facts.pass.used >= seconds && facts.pass.calls >= call ? 'yes' : bill.state === 'settled' ? 'no' : 'unknown',
+    detail: `${facts.pass.used} seconds paid for with this pass so far.`,
+  });
+  findings.push({
+    what: "Stellar's own clock allows that many seconds",
+    result: facts.clock === null ? 'unknown' : facts.clock >= seconds ? 'yes' : 'no',
+    detail: facts.clock === null ? 'The history service did not give both times.' : `${facts.clock} seconds passed between setting the money aside and collecting it. We billed ${seconds}.`,
+  });
+  findings.push({
+    what: 'The transaction moved exactly this amount',
+    result: collected === undefined || (collected === null && !bill.settleHash) ? 'unknown' : collected?.toRecipient === charge ? 'yes' : 'no',
+    detail: collected ? `From the company's pool to ${pool.collector.slice(0, 6)}…, the only address its calls can pay.` : 'Not found in the history service yet.',
+  });
+  if (bill.carrier) {
+    findings.push({
+      what: "Our seconds match the phone company's",
+      result: Math.abs(bill.carrier.seconds - seconds) <= 1 ? 'yes' : 'no',
+      detail: `Ours ${seconds}, theirs ${bill.carrier.seconds}. This is our copy of their record; they do not sign it.`,
+    });
+  }
+  return findings;
+}
+
+async function closedAt(history: string, hash: string): Promise<number> {
+  const answer = await fetch(`${history.replace(/\/$/, '')}/transactions/${hash}`, { signal: AbortSignal.timeout(15_000) });
+  if (!answer.ok) throw new Error(`History service answered ${answer.status}`);
+  return Date.parse(((await answer.json()) as { created_at: string }).created_at) / 1000;
+}
+
+/** Checks a bill the company paid, from public sources only. Our service is never asked. */
+export async function checkCollectBill(bill: CollectBill, against: CollectAgainst): Promise<Finding[]> {
+  const { contract, pool: number, pass, startHash } = bill.collect;
+  const server = new rpc.Server(against.node, { allowHttp: against.node.startsWith('http://') });
+  const [code, pool, state] = await Promise.all([readCode(server, contract), readPool(server, contract, number), readPass(server, contract, number, pass)]);
+  const known = (hash: string | null) => hash !== null && /^[0-9a-f]{64}$/.test(hash);
+  let collected: CollectFacts['collected'];
+  let clock: number | null = null;
+  if (against.history && pool && known(bill.settleHash)) {
+    collected = await findInHistory(against.history, bill.settleHash!, contract, pool.collector).catch(() => undefined);
+    if (known(startHash)) {
+      clock = await Promise.all([closedAt(against.history, startHash!), closedAt(against.history, bill.settleHash!)]).then(([from, to]) => to - from, () => null);
+    }
+  }
+  return judgeCollectBill(bill, { passphrase: against.passphrase, collectCode: against.collectCode, code, pool, pass: state, collected, clock });
+}

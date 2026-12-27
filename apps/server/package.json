@@ -6,6 +6,7 @@
   "dependencies": {
     "@hono/node-server": "^1.19.0",
     "@stellar/stellar-sdk": "^17.5.0",
+    "@tolvo/collect": "*",
     "@tolvo/ledger": "*",
     "@tolvo/meter": "*",
     "hono": "^4.10.0",

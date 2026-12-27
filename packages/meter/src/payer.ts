@@ -19,13 +19,14 @@ export interface SignedSecond {
 export class Payer {
   readonly terms: PayerTerms;
   readonly limit: number;
-  readonly #key: Keypair;
+  readonly #sign: (second: number, total: bigint) => Uint8Array;
   #signed = 0;
   #stopped = false;
 
-  constructor(terms: PayerTerms, key: Keypair) {
+  /** `key` signs running totals on the deposit. A function in its place signs whatever pays for a second. */
+  constructor(terms: PayerTerms, key: Keypair | ((second: number, total: bigint) => Uint8Array)) {
     this.terms = terms;
-    this.#key = key;
+    this.#sign = typeof key === 'function' ? key : (_second, total) => signTotal(terms, total, key);
     this.limit = Math.min(
       terms.maxSeconds,
       secondsAffordable(terms.deposited, terms.settledBefore, terms.ratePerSecond),
@@ -53,7 +54,7 @@ export class Payer {
     while (this.#signed < target) {
       const second = ++this.#signed;
       const total = totalAt(this.terms.settledBefore, this.terms.ratePerSecond, second);
-      fresh.push({ second, total, signature: signTotal(this.terms, total, this.#key) });
+      fresh.push({ second, total, signature: this.#sign(second, total) });
     }
     return fresh;
   }
