@@ -59,13 +59,18 @@ Our contract's code on both networks is byte for byte what [`contracts/collect`]
 
 ### Built on what Stellar shipped in 2026
 
-- **Payment channels, for a person.** The [one-way channel contract](https://github.com/stellar-experimental/one-way-channel) is what
-  Stellar's kit for machine payments (MPP) uses, so that software can pay software in tiny steps. Tolvo uses it for a person: a live phone
-  line stays up only while they keep paying, and they hold the stop button. Tolvo does not speak the MPP protocol itself.
-- **Dollars from another chain, through Circle CCTP.** A caller who holds USDC elsewhere does not have to get Stellar money first.
-  The dollars are burned on Arc and minted on Stellar into the caller's own account. We hand Circle's signed message to
-  Stellar and pay that fee, but the account is named inside the payment and we cannot change it.
-- **Smart accounts.** Smart Account Kit and OpenZeppelin's v0.8 account code turn a fingerprint into an account.
+Each of these carries part of a real phone call. Take one away and that part stops working.
+
+| From the 2026 list | What Tolvo does with it |
+|---|---|
+| **Machine payments (MPP)** | Stellar's kit for software paying software uses the [one-way channel contract](https://github.com/stellar-experimental/one-way-channel). Tolvo puts that contract in a person's hands: a live phone line stays up only while they keep paying, and they hold the stop button. Tolvo uses the contract, not the MPP protocol. |
+| **Smart Account Kit** | One fingerprint makes the caller's account. No wallet to install and no words to write down. |
+| **OpenZeppelin Contracts v0.8** | The account itself, on both networks. It holds the caller's money, and only their fingerprint can move it. |
+| **Circle CCTP** | A caller who holds USDC on Arc pays from there, with no Stellar money first. The dollars are burned on Arc and minted into the caller's own Stellar account, on the test networks. We pay the fee on Stellar and cannot change who receives them. |
+| **On-chain price feeds** | Reflector sets the dollar price of every call paid in XLM, on both networks. A price older than ten minutes starts no call. |
+
+On top of these we wrote [our own Soroban contract](contracts/collect/src/lib.rs), built with the Protocol 30 SDK and live on the main network. One company's money pays for
+many callers, and Stellar's own clock limits what we can collect.
 
 ### What each part does, and what would break without it
 
