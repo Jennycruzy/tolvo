@@ -6,8 +6,9 @@
 
 [Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
-Your bank froze your card while you live abroad. The only way back in is a US phone line, and calling credit is usually sold by card: the one that
-just stopped working. **Tolvo takes the digital dollars you already hold.** Open a web page, tap once with your fingerprint, put in a dollar or
+Ringing a US bank, airline or tax office from abroad is hard. Toll-free numbers often don't connect, a normal call can cost dollars a minute,
+chat apps can't ring a company's phone line, and Skype, which could, closed in 2025. Calling credit is usually sold by card, which is no help to
+someone paid in digital dollars, or whose bank has just frozen that card. **Tolvo takes the digital dollars you already hold.** Open a web page, tap once with your fingerprint, put in a dollar or
 two (USDC or XLM), and dial. No app, no card, no email, no password. Forty minutes on hold costs $0.80.
 
 **Who it is for:** people who live outside the US, are paid in digital dollars, and have to ring a US or Canadian bank, tax office, airline or exam
