@@ -197,6 +197,9 @@ Never use it for emergency calls.
 
 ### Three calls paid with real money, on Stellar's main network
 
+We rang real phone lines through the live site and paid with real money on Stellar. In all three calls our seconds matched the phone company's
+exactly, and every transaction is here for you to look up.
+
 **A caller pays in dollars.** A Chrome visit to the real-money site sent in 0.251 USDC and rang the US government's time line. The browser stopped
 paying and the phone line dropped 4.3 seconds later. We billed 30 seconds, the phone company recorded 30, and one transaction collected
 0.010002 USDC. The caller took back the other 0.240998 USDC without our service taking part, and sent it to their own wallet.
