@@ -337,3 +337,89 @@ test('money behind a company\'s own line is taken only from the account that pro
   pools.get(1)!.sponsor = Keypair.random().publicKey();
   await assert.rejects(mine.accept(1), refused('POOL_REFUSED'));
 });
+
+/** Stellar takes the start, but the answer never reaches us. */
+const loseAnswer = (invitation: Invitation) => {
+  refuse = (fn) => {
+    if (fn !== 'start') return;
+    refuse = null;
+    run('start', [1, Keypair.fromPublicKey(invitation.key.publicKey()).rawPublicKey(), 180, 0n, null, 180]);
+    throw new Error('socket hang up');
+  };
+};
+
+test("money set aside by a start we never heard back about is found and freed", async () => {
+  const invitation = newPass();
+  loseAnswer(invitation);
+  const { quote, pay } = await begin(invitation);
+  await pay(0);
+  await flush();
+  assert.deepEqual(dialled, []);
+  assert.equal(store.call(quote.id)!.code, 'HOLD_FAILED');
+  assert.deepEqual(sent.map(({ fn }) => fn), ['release']);
+  assert.equal(pools.get(1)!.held, 0n);
+});
+
+test('a start that may still land is waited for, and its pass rests until then', async () => {
+  const invitation = newPass();
+  refuse = (fn) => { if (fn === 'start') throw new ChainError('unconfirmed', 'late', 'ab'.repeat(32)); };
+  const { quote, pay } = await begin(invitation);
+  await pay(0);
+  await flush();
+  assert.equal(store.call(quote.id)!.state, 'ended');
+  await assert.rejects(desk.quoteFree(shown(invitation), 'v'), refused('PASS_IN_CALL'));
+  // It lands after all.
+  refuse = null;
+  run('start', [1, Keypair.fromPublicKey(invitation.key.publicKey()).rawPublicKey(), 180, 0n, null, 180]);
+  await desk.settleWaiting();
+  assert.deepEqual([store.call(quote.id)!.state, pools.get(1)!.held], ['settled', 0n]);
+});
+
+test('a start that never lands stops being waited for once it no longer can', async () => {
+  const invitation = newPass();
+  refuse = (fn) => { if (fn === 'start') throw new ChainError('unconfirmed', 'late', 'ab'.repeat(32)); };
+  const { quote, pay } = await begin(invitation);
+  await pay(0);
+  await flush();
+  mock.timers.tick(91_000);
+  await desk.settleWaiting();
+  assert.equal(store.call(quote.id)!.state, 'settled');
+  refuse = null;
+  await desk.quoteFree(shown(invitation), 'v');
+});
+
+test('hanging up while the money is being set aside frees it', async () => {
+  const { quote, pay } = await begin();
+  refuse = (fn) => { if (fn === 'start') desk.hangUp(quote.id); };
+  await pay(0);
+  await flush();
+  assert.deepEqual(dialled, []);
+  assert.deepEqual([store.call(quote.id)!.state, pools.get(1)!.held], ['settled', 0n]);
+});
+
+test('a collection we never heard back about is billed as the ledger has it, on a pass used before', async () => {
+  const invitation = newPass();
+  const talkFor = async (length: number) => {
+    const { quote, pay, talk } = await begin(invitation);
+    await pay(0);
+    desk.answered(quote.id, Date.now());
+    await talk(0, length);
+    return quote.id;
+  };
+  desk.hangUp(await talkFor(6));
+  await flush();
+  const second = await talkFor(9);
+  refuse = (fn) => {
+    if (fn !== 'collect') return;
+    refuse = null;
+    run('collect', [1, Keypair.fromPublicKey(invitation.key.publicKey()).rawPublicKey(), 9]);
+    throw new ChainError('unconfirmed', 'late');
+  };
+  desk.hangUp(second);
+  await flush();
+  mock.timers.tick(2_100);
+  await flush();
+  const row = store.call(second)!;
+  assert.deepEqual([row.state, row.seconds, row.charge], ['settled', 9, String(PRICE * 9n)]);
+  assert.equal(pools.get(1)!.paid, PRICE * 15n, 'paid once');
+});

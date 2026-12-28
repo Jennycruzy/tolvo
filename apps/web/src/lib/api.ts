@@ -70,6 +70,11 @@ export interface Status {
   lines: number; linesFree: number; budgetCents: number; budgetLeftCents: number; hourLeft: number | null;
   today: { calls: number; seconds: number; realCalls: number };
   last: { at: number; real: boolean; seconds: number; code: string | null } | null;
+  /** Null where a limit does not apply. */
+  limits: {
+    callSeconds: number; callsAnHour: number | null; callsAnHourEach: number | null; dialledADayEach: number | null;
+    callsADayToCompany: number; callsADayToPrivate: number | null; codesADay: number | null; depositCents: number;
+  };
 }
 
 export interface DepositView {

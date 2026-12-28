@@ -132,7 +132,7 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 164 tests
+npm test                                  # 183 tests
 (cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
 npm run soak                              # work the deployed contract hard on the test network, about two minutes
 node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
@@ -188,7 +188,7 @@ Never use it for emergency calls.
 | `npm run verify` | about 25 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | under a minute | 164 tests of the money rules, the call rules and the bill check. |
+| `npm test` | under a minute | 183 tests of the money rules, the call rules, the fees we pay and the bill check. |
 | [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
 
 ## Check it yourself
@@ -419,14 +419,16 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 |---|---|---|
 | We collect more than you talked | The contract pays only a total your browser signed, and we collect the total for the exact second the call ended, not the furthest one we hold. The bill check shows it either way. | `bills the exact second, not the furthest one signed` · `hanging up early never collects the seconds paid ahead` |
 | You talk without paying | The line is not connected until five seconds are paid for, and it drops when talked reaches paid. | `nothing rings until five seconds are paid for` · `talked never passes paid, and the charge is always rate times seconds` |
-| You take the deposit back in the middle of a call | The server re-reads the deposit every ten seconds during a call. When it sees the deposit closing it ends the call and collects the seconds used, well inside the waiting time. | `taking the money back mid-call ends the call and still collects it` |
+| You take the deposit back in the middle of a call | The server re-reads the deposit before the phone rings, when it is answered, and every ten seconds after that. When it sees money leaving it ends the call and collects the seconds used, well inside the waiting time. | `taking the money back mid-call ends the call and still collects it` · `the deposit is looked at again before the phone rings, and once more when it is answered` |
+| Someone saves up a price and uses it after another call, so its first seconds are already paid for | A price holds only while nothing has happened to the deposit since it was given. | `a price given before another call cannot be used after it, or its first seconds would be free` |
 | Someone opens a look-alike deposit | The code and every setting are read from Stellar before a call is priced. | `refuses look-alike deposits` |
 | We invent a real call, or change what it cost us | The phone company's signed charge names the bill, and the check refuses a changed, borrowed or home-made one. | `a changed, borrowed or home-made charge is refused` |
 | Someone forges a message from the phone company | Messages count only with the phone company's signature and a fresh time. | `accepts only fresh messages signed by the phone company` |
-| A company is billed for a call that was over, or never happened | The contract compares the seconds with its own clock and with the moment the company stopped the line. A call nobody answers is released at once. | `a_call_can_never_cost_more_than_the_clock_allows` · `seconds after the stop are never billed, even if the caller signed them` |
+| A company is billed for a call that was over, or never happened | The contract compares the seconds with its own clock and with the moment the company stopped the line. A call nobody answers is released at once. If Stellar's answer to our own request is lost, the server looks on the ledger for the money and frees it. | `a_call_can_never_cost_more_than_the_clock_allows` · `seconds after the stop are never billed, even if the caller signed them` |
 | Someone uses the browser phone without paying | Every browser call is held by the phone company until our server, having seen payment, connects it. | `hangs up a browser call that nobody paid for` |
-| Our fee account is drained | Fees are paid only for making an account, opening a deposit or a company's line set up our way, and the owner's own few requests on it. | `refuses any deposit setting we did not choose` |
-| Someone makes accounts all day at our cost, where fees are real money | Three accounts a day for one visitor, and a daily ceiling for everyone. Above it new visitors wait, and taking money out still works. | `where fees are real money, a day has a ceiling, and taking money out still works above it` |
+| Our fee account is drained | Fees are paid only for making an account, opening a deposit or a company's line set up our way, and the owner's own few requests on it. Paying a fee means signing the transaction, so every one is checked after its trial run and refused if our signature would also approve moving our money. | `refuses any deposit setting we did not choose` · `paying a stranger's fee never approves moving our own money` |
+| Someone makes accounts all day at our cost, where fees are real money | Three accounts a day for one visitor, and a daily ceiling for everyone. Above it new visitors wait, and taking money out still works. Requests still on their way count too. | `where fees are real money, a day has a ceiling, and taking money out still works above it` · `many requests at once cannot slip under the day's fee ceiling together` |
+| One visitor stops the service for everyone | A malformed address or an oversized message closes that visitor's own connection and nothing else. | `no address, however malformed, can stop the service` · `a message that is too long closes its own connection and nothing else` |
 | Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
 | Our service disappears | You ask the contract for the rest and take it after the wait. Six of the seven recorded runs end this way (the other stops at the bill), and in the four Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
 | The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
@@ -434,6 +436,23 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | Someone adds a phone that isn't theirs | The code is read out on that phone, works for ten minutes and allows five tries. One phone is rung with a code at most twice a day, everyone together gets three a day on each site, and pressing 9 stops them for good. | `a number becomes a line only after its code is typed back` · `nobody can be pestered with codes` · `pressing 9 stops every later call to that phone, even on a line already added` |
 | A company's own number leaks | It is kept encrypted, because callers have to reach it. The contract and the bill carry a random name instead. | `the number is sealed in the database, and its line does not give it away` |
 | Your dialled numbers leak | They are never stored. Limits use a keyed one-way mark. No number appears on a bill, in a log or in this repository. | `real lines are limited, and the dialled number is stored nowhere` |
+
+### The limits, in one place
+
+The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) shows the numbers in force on each site, read from the server that enforces them.
+
+| | Free site | Real-money site |
+|---|---|---|
+| Real calls an hour, everyone together | 6 | 4 |
+| Longest call to a company | 90 seconds | 10 minutes |
+| Numbers a visitor may dial themselves | The listed lines only | Ten a day, from the directory |
+| Calls to any one company | 20 a day | 20 a day |
+| New company lines, each proved by a code | 3 a day | 3 a day |
+| Largest deposit | $5 | $5 |
+| Network fees we pay | Free test money | 5 XLM a day for new visitors, and as much again for people taking money out |
+
+In your own copy with `TYPED_CALLS=on`, a private number is rung at most four times a day, never twice within two minutes, and never at all once
+it is on the never-call list.
 
 What you do trust us with: we hold signatures for up to five seconds past the end of your call, worth under a fifth of
 a cent at the US rate. If we ever collected them, your bill check would say so.
@@ -451,6 +470,24 @@ From `npm run measure`, on a small shared server. The two timings are the range 
 | Transactions for a whole call, however long | 1 |
 | Line drops after the payments stop | 3.7 to 4.7 s, over the recorded runs |
 | Rest of the deposit back with the caller, without us | 65 to 75 s, over the recorded runs |
+
+## Reading the code
+
+Six files hold the rules that matter. In this order:
+
+| | File | What to look for |
+|---|---|---|
+| 1 | [`contracts/collect/src/lib.rs`](contracts/collect/src/lib.rs) | Our contract. `start` sets money aside, `collect` pays for seconds, `stop` ends it. The rule is in the comment at the top. |
+| 2 | [`packages/meter/src/meter.ts`](packages/meter/src/meter.ts) | Seconds talked never pass seconds paid. No network, no clock of its own, no phone. |
+| 3 | [`apps/server/src/desk.ts`](apps/server/src/desk.ts) | One call from its price to its bill, and what happens at every way it can end, a restart included. |
+| 4 | [`apps/server/src/fees.ts`](apps/server/src/fees.ts) and [`chain.ts`](apps/server/src/chain.ts) | What we pay fees for, and why our signature on a visitor's request can never move our money. |
+| 5 | [`packages/ledger/src/check.ts`](packages/ledger/src/check.ts) | The bill check, which runs without us. |
+
+Three habits hold everywhere: money is a whole number of the smallest unit, never a decimal; anything about to be sent to Stellar that sets
+money aside is written down first, so a lost answer can be put right; and every refusal has a code and one plain sentence, in
+[`codes.ts`](apps/server/src/codes.ts). The tests beside each part are named after the rule they hold.
+
+To change something, run `npm run typecheck && npm test`. Neither needs a key.
 
 ## Layout
 

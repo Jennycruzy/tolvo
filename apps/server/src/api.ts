@@ -43,6 +43,9 @@ interface Parts {
 /** Accounts one visitor can have us pay for in a day, where fees are real money. */
 const ACCOUNTS_PER_VISITOR = 3;
 
+/** What a request we are still sending is taken to cost until we know, in units of XLM. */
+const FEE_ON_ITS_WAY = 5_000_000n;
+
 /** Counts requests per visitor and minute. */
 class Pace {
   readonly #counts = new Map<string, number>();
@@ -84,6 +87,8 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
   const app = new Hono();
   const pace = new Pace();
   const { network } = config;
+  /** Requests whose fee is not written down yet, so many at once cannot slip under the day's ceiling together. */
+  const paying = new Set<{ who: string; kind: string }>();
 
   /** What a deposit can be held in right now, dollars first, each with its price. A missing price means none is fresh. */
   const currencies = async () => {
@@ -202,15 +207,28 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
     });
     if (wanted.kind === 'use_deposit' && store.deposit(wanted.deposit)?.service_gone) throw new Refusal('SERVICE_GONE');
     if (config.dailyFees !== null) {
-      const { units, accounts } = store.feesSince(Date.now() - 86_400_000, who);
+      const known = store.feesSince(Date.now() - 86_400_000, who);
+      const units = known.units + BigInt(paying.size) * FEE_ON_ITS_WAY;
+      const accounts = known.accounts + [...paying].filter((one) => one.who === who && one.kind === 'make_account').length;
       const coming = wanted.kind === 'make_account' || wanted.kind === 'open_deposit' || wanted.kind === 'open_pool';
       // New visitors stop first. Money that is already here can go home on a further share kept for that.
       if (units >= (coming ? config.dailyFees : config.dailyFees * 2n)) throw new Refusal('FEES_SPENT');
       if (wanted.kind === 'make_account' && accounts >= ACCOUNTS_PER_VISITOR) throw new Refusal('TOO_MANY');
     }
-    const send = () => chain.sendForStranger(hostCall(func, auth), config.feeKey);
-    const sent = await (wanted.kind === 'open_pool' ? againIfBeaten(send) : send());
-    if (config.dailyFees !== null) store.addFee(Date.now(), who, wanted.kind, sent.fee);
+    const wrote = (fee: bigint) => { if (config.dailyFees !== null && fee > 0n) store.addFee(Date.now(), who, wanted.kind, fee); };
+    const send = async () => {
+      try {
+        const sent = await chain.sendForStranger(hostCall(func, auth), config.feeKey);
+        wrote(sent.fee);
+        return sent;
+      } catch (error) {
+        if (error instanceof ChainError) wrote(error.fee);
+        throw error;
+      }
+    };
+    const mine = { who, kind: wanted.kind };
+    paying.add(mine);
+    const sent = await (wanted.kind === 'open_pool' ? againIfBeaten(send) : send()).finally(() => paying.delete(mine));
     // Someone may send money to a new account and never open a deposit. They must still be able to send it on.
     if (wanted.kind === 'make_account' && typeof sent.returned === 'string') store.addAccount(sent.returned);
     if (wanted.kind === 'open_deposit' && typeof sent.returned === 'string') await desk.acceptDeposit(sent.returned);
@@ -303,7 +321,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
     if (!known) throw new Refusal('DEPOSIT_UNKNOWN');
     const { signature } = await read<{ signature?: string }>(c);
     const message = Buffer.from(`tolvo: stop serving ${address}`);
-    if (!signature || !Keypair.fromPublicKey(known.payer_key).verify(message, Buffer.from(signature, 'hex'))) {
+    if (!/^[0-9a-f]{128}$/.test(signature ?? '') || !Keypair.fromPublicKey(known.payer_key).verify(message, Buffer.from(signature!, 'hex'))) {
       throw new Refusal('BAD_REQUEST');
     }
     desk.vanish(address);
@@ -400,6 +418,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       credit: phone?.credit ?? null,
       realCalls: telnyx !== null && !config.realCallsOff,
       ...desk.status(),
+      limits: { ...desk.limits, depositCents: config.maxDepositCents, codesADay: ownLines?.open ? config.codeCallsPerDay : null },
       today: store.totalsSince(Date.now() - 86_400_000),
       last: last ? { at: last.at, real: last.real === 1, seconds: last.seconds ?? 0, code: last.code } : null,
     });

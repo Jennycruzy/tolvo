@@ -16,10 +16,13 @@ export class ChainError extends Error {
   readonly reason: 'refused' | 'too_expensive' | 'failed' | 'unconfirmed';
   /** Set when the network took the transaction, whatever happened next. */
   readonly hash: string | null;
-  constructor(reason: ChainError['reason'], message: string, hash: string | null = null) {
+  /** What the network may have charged for it, in units of XLM. A transaction that failed costs its fee too. */
+  readonly fee: bigint;
+  constructor(reason: ChainError['reason'], message: string, hash: string | null = null, fee = 0n) {
     super(message);
     this.reason = reason;
     this.hash = hash;
+    this.fee = fee;
   }
 }
 
@@ -162,10 +165,10 @@ export class Chain {
         };
       }
       if (seen.status === rpc.Api.GetTransactionStatus.FAILED) {
-        throw new ChainError('failed', `Transaction ${sent.hash} failed`, sent.hash);
+        throw new ChainError('failed', `Transaction ${sent.hash} failed`, sent.hash, fee);
       }
     }
-    throw new ChainError('unconfirmed', `Transaction ${sent.hash} is not confirmed yet`, sent.hash);
+    throw new ChainError('unconfirmed', `Transaction ${sent.hash} is not confirmed yet`, sent.hash, fee);
   }
 }
 

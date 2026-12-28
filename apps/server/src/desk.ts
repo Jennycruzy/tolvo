@@ -31,6 +31,8 @@ const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 /** With an hourly limit on real calls, one visitor can't use them all. */
 const REAL_CALLS_PER_VISITOR_HOUR = 4;
+/** Numbers one visitor may dial themselves in a day, unless told otherwise. */
+const DIALLED_PER_VISITOR_DAY = 3;
 /** What a minute costs us, in micro-dollars. Used only for the daily budget. */
 const OUR_COST_PER_MINUTE = 9_000;
 
@@ -115,6 +117,8 @@ export class Desk implements PhoneEvents {
   /** Passes wait here between the quote and the call, like typed numbers. */
   readonly #passes = new Map<string, ShownPass>();
   readonly #settling = new Map<string, Promise<void>>();
+  /** Deposits being sent back right now. */
+  readonly #closing = new Set<string>();
 
   constructor(chain: Chain, store: Store, price: (token: string) => Promise<Price>, settings: DeskSettings, collect: Collect | null = null) {
     this.#chain = chain;
@@ -165,6 +169,7 @@ export class Desk implements PhoneEvents {
     if (!known) throw new Refusal('DEPOSIT_UNKNOWN');
     if (known.service_gone) throw new Refusal('SERVICE_GONE');
     if (this.#callOn(ask.deposit)) throw new Refusal('DEPOSIT_IN_CALL');
+    if (this.#closing.has(ask.deposit)) throw new Refusal('DEPOSIT_CLOSING');
 
     const line = ask.line === undefined ? null : this.#asLong(findLine(ask.line));
     if (ask.line !== undefined && !line) throw new Refusal('BAD_REQUEST');
@@ -188,7 +193,10 @@ export class Desk implements PhoneEvents {
     if (deposit.closesAt !== null) throw new Refusal('DEPOSIT_CLOSING');
     const rate = perSecond(microDollarsToUnits(target.pricePerMinute, price));
     const deposited = deposit.balance + deposit.settled;
-    if (secondsAffordable(deposited, deposit.settled, rate) < SHORTEST_CALL) throw new Refusal('DEPOSIT_LOW');
+    // A node that is a moment behind still shows the total from before the last call. We know better.
+    const collected = this.#store.lastTotal(ask.deposit);
+    const settled = collected > deposit.settled ? collected : deposit.settled;
+    if (secondsAffordable(deposited, settled, rate) < SHORTEST_CALL) throw new Refusal('DEPOSIT_LOW');
 
     const now = Date.now();
     const row = {
@@ -198,7 +206,7 @@ export class Desk implements PhoneEvents {
       country: target.country,
       real: real ? 1 : 0,
       rate: rate.toString(),
-      settled_before: deposit.settled.toString(),
+      settled_before: settled.toString(),
       deposited: deposited.toString(),
       max_seconds: target.maxSeconds,
       price_value: price.value.toString(),
@@ -241,7 +249,7 @@ export class Desk implements PhoneEvents {
     const real = line.number !== null;
     if (real) this.#allowReal(visitor, line.id);
     if (line.company && this.#store.callsToLine(line.id, Date.now() - DAY_MS) >= CALLS_PER_COMPANY_PER_DAY) throw new Refusal('NUMBER_LIMIT');
-    if (this.#callWith(shown.pass)) throw new Refusal('PASS_IN_CALL');
+    if (this.#callWith(shown.pass) || this.#store.passWaiting(shown.pass)) throw new Refusal('PASS_IN_CALL');
     const { call, seconds } = await collect.judge(shown, pool, line.maxSeconds);
 
     const now = Date.now();
@@ -276,6 +284,7 @@ export class Desk implements PhoneEvents {
     const shown = this.#passes.get(callId) ?? null;
     if (row.pass && !shown) throw new Refusal('QUOTE_GONE');
     if (shown ? this.#callWith(shown.pass) : this.#callOn(row.deposit)) throw new Refusal(shown ? 'PASS_IN_CALL' : 'DEPOSIT_IN_CALL');
+    if (!shown) this.#stillPrices(row);
     const phone = row.real ? this.#phones.real : this.#phones.echo;
     const number = this.#numbers.get(callId) ?? null;
     if (!phone || (row.real && !number)) throw new Refusal('PHONE_COMPANY_DOWN');
@@ -300,6 +309,13 @@ export class Desk implements PhoneEvents {
     this.#store.updateCall(callId, { state: 'ringing' });
     // A caller who never pays, or a phone company that never replies, must not hold a line.
     live.timer = setTimeout(() => this.#end(live, live.dialled ? 'NO_ANSWER' : 'PAYMENT_STOPPED', Date.now()), 60_000);
+  }
+
+  /** A price starts from what the deposit had paid when we gave it. Once anything has happened to the deposit, it is no good. */
+  #stillPrices(row: CallRow): void {
+    if (this.#closing.has(row.deposit)) throw new Refusal('DEPOSIT_CLOSING');
+    if (this.#store.callsFor(row.deposit).some((call) => call.state === 'ended')) throw new Refusal('DEPOSIT_IN_CALL');
+    if (this.#store.lastTotal(row.deposit) > BigInt(row.settled_before)) throw new Refusal('QUOTE_GONE');
   }
 
   /** Takes signed seconds from the browser. */
@@ -333,6 +349,7 @@ export class Desk implements PhoneEvents {
     this.#store.updateCall(callId, { state: 'talking', answered_at: answeredAt });
     live.tell({ type: 'answered', talkedMs: now - answeredAt });
     this.#schedule(live);
+    if (!live.shown) void this.#checkDeposit(live);
     live.watch = live.shown
       ? setInterval(() => void this.#checkPool(live), LOOK_AT_POOL_MS)
       : setInterval(() => void this.#checkDeposit(live), 10_000);
@@ -368,6 +385,19 @@ export class Desk implements PhoneEvents {
     this.#store.block(this.markOf(number), Date.now());
   }
 
+  /** The limits we hold calls to, for anyone to read. The rules below use the same numbers. */
+  get limits() {
+    const { realCallsPerHour, dialledCallsPerDay, typedCalls = 'on' } = this.#settings;
+    return {
+      callSeconds: this.longestCall,
+      callsAnHour: realCallsPerHour || null,
+      callsAnHourEach: realCallsPerHour ? REAL_CALLS_PER_VISITOR_HOUR : null,
+      dialledADayEach: typedCalls === 'off' ? null : dialledCallsPerDay ?? DIALLED_PER_VISITOR_DAY,
+      callsADayToCompany: CALLS_PER_COMPANY_PER_DAY,
+      callsADayToPrivate: typedCalls === 'on' ? CALLS_PER_NUMBER_PER_DAY : null,
+    };
+  }
+
   /** What the status page shows. Nothing here says who called. */
   status(now = Date.now()): { lines: number; linesFree: number; budgetCents: number; budgetLeftCents: number; hourLeft: number | null } {
     const { realLines, dailyBudgetCents, realCallsPerHour: hourly } = this.#settings;
@@ -393,11 +423,18 @@ export class Desk implements PhoneEvents {
     if (!known) throw new Refusal('DEPOSIT_UNKNOWN');
     if (known.service_gone) throw new Refusal('SERVICE_GONE');
     if (this.#callOn(address)) throw new Refusal('DEPOSIT_IN_CALL');
-    await this.#settling.get(address);
-    const deposit = await this.#chain.readDeposit(address);
-    if (!deposit) throw new Refusal('DEPOSIT_UNKNOWN');
-    const { hash } = await this.#chain.close(address, deposit.settled, signature, this.#settings.collectKey);
-    return { hash };
+    if (this.#closing.has(address)) throw new Refusal('DEPOSIT_CLOSING');
+    this.#closing.add(address);
+    try {
+      await this.#settling.get(address);
+      const deposit = await this.#chain.readDeposit(address);
+      if (!deposit) throw new Refusal('DEPOSIT_UNKNOWN');
+      const { hash } = await this.#chain.close(address, deposit.settled, signature, this.#settings.collectKey);
+      this.#store.dropQuotes(address);
+      return { hash };
+    } finally {
+      this.#closing.delete(address);
+    }
   }
 
   /** After a restart: hang up whatever was live and bill only what is certain, in the caller's favour. */
@@ -447,7 +484,7 @@ export class Desk implements PhoneEvents {
     }
     if (line !== 'typed') return;
     if (this.#spentCents(now, true) >= budget * TYPED_SHARE) throw new Refusal('TEST_LIMIT');
-    if (this.#store.realCallsBy(visitor, now - DAY_MS) >= (this.#settings.dialledCallsPerDay ?? 3)) throw new Refusal('TEST_LIMIT');
+    if (this.#store.realCallsBy(visitor, now - DAY_MS) >= (this.#settings.dialledCallsPerDay ?? DIALLED_PER_VISITOR_DAY)) throw new Refusal('TEST_LIMIT');
   }
 
   /** Protects whoever owns the number: no call if they asked for none, and no ringing it again and again. */
@@ -471,22 +508,31 @@ export class Desk implements PhoneEvents {
     live.dialled = true;
     if (live.shown) {
       live.tell({ type: 'setting_aside' });
+      // Written down first: if we stop here, or never hear back, settling looks for the money and frees it.
+      this.#store.updateCall(live.id, { hold: 'sending' });
       try {
         const { hash, call } = await this.#collectCalls!.start(live.shown, live.meter.limit);
-        this.#store.updateCall(live.id, { start_hash: hash });
+        this.#store.updateCall(live.id, { start_hash: hash, hold: 'held' });
         // The caller signs for one call number only, so any other number could never be collected.
         if (call !== this.#store.call(live.id)!.pass_call) {
+          this.#store.updateCall(live.id, { hold: 'none' });
           await this.#collectCalls!.release(live.shown.pool, live.shown.pass);
           return this.#end(live, 'HOLD_FAILED', Date.now());
         }
       } catch (error) {
         console.error('setting money aside:', (error as Error).message);
-        // It may have gone through all the same. With its hash kept, settling finds out and frees the money.
+        if (error instanceof ChainError && error.reason !== 'unconfirmed') this.#store.updateCall(live.id, { hold: 'none' });
+        // Anything else may have gone through all the same.
         if (error instanceof ChainError && error.hash) this.#store.updateCall(live.id, { start_hash: error.hash });
+        if (live.over) return this.#settleAndTell(live);
         return this.#end(live, 'HOLD_FAILED', Date.now());
       }
-      // They hung up while the money was being set aside. The call is over, so nobody else will free it.
-      if (live.over) return void this.#collectCalls!.release(live.shown.pool, live.shown.pass).catch((error: Error) => console.error('releasing:', error.message));
+      // They hung up while the money was being set aside. Settling frees it.
+      if (live.over) return this.#settleAndTell(live);
+    } else {
+      // The deposit was read when we gave the price. Its owner may have taken the money back since.
+      await this.#checkDeposit(live);
+      if (live.over) return;
     }
     try {
       const { loginToken } = await live.phone.prepare({ id: live.id, number: live.number, maxSeconds: live.meter.limit });
@@ -508,10 +554,11 @@ export class Desk implements PhoneEvents {
     }, Math.max(0, cutOffAt - HANG_UP_LEAD_MS - Date.now()));
   }
 
-  /** The caller can start taking the money back at any moment, even mid-call. */
+  /** The caller can start taking the money back at any moment, even mid-call. What was put in never shrinks otherwise. */
   async #checkDeposit(live: Live): Promise<void> {
     const deposit = await this.#chain.readDeposit(live.meter.terms.deposit).catch(() => null);
-    if (deposit && deposit.closesAt !== null) this.#end(live, 'DEPOSIT_CLOSING', Date.now());
+    if (!deposit) return;
+    if (deposit.closesAt !== null || deposit.balance + deposit.settled < live.meter.terms.deposited) this.#end(live, 'DEPOSIT_CLOSING', Date.now());
   }
 
   /** The company can stop its line at any moment. Its stop is on Stellar, so we find out by looking. */
@@ -538,10 +585,15 @@ export class Desk implements PhoneEvents {
     void live.phone.hangUp(live.id).catch((error: Error) => console.error('hang up:', error.message));
     this.#live.delete(live.id);
     live.tell({ type: 'ended', code, sentence: SENTENCES[code], seconds: bill.seconds, charge: bill.charge.toString() });
-    void this.#settle(live.id).then(() => {
-      const row = this.#store.call(live.id);
-      if (row?.state === 'settled') live.tell({ type: 'settled', hash: row.settle_hash });
-    });
+    void this.#settleAndTell(live);
+  }
+
+  async #settleAndTell(live: Live): Promise<void> {
+    // An earlier look may have begun before we knew whether the money was set aside.
+    await this.#settling.get(live.id);
+    await this.#settle(live.id);
+    const row = this.#store.call(live.id);
+    if (row?.state === 'settled') live.tell({ type: 'settled', hash: row.settle_hash });
   }
 
   #settle(callId: string): Promise<void> {
@@ -562,6 +614,8 @@ export class Desk implements PhoneEvents {
     for (let tries = 0; tries < 3; tries++) {
       try {
         const done = await this.#collectCalls!.finish(pool, this.#store.call(row.id)!, (second) => this.#store.keptSecond(row.id, second));
+        // Too early to say. The call stays on the list of those to settle, and is looked at again.
+        if (!done) return;
         this.#store.updateCall(row.id, { ...done, state: 'settled' });
         this.#store.dropSeconds(row.id);
         return;

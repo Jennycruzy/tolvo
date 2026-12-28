@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test';
 import { Address, Contract, Keypair, Operation, nativeToScVal, type xdr } from '@stellar/stellar-sdk';
 import type { Deposit } from '@tolvo/ledger';
 import { buildApi } from '../src/api.ts';
-import type { Chain } from '../src/chain.ts';
+import { ChainError, type Chain } from '../src/chain.ts';
 import { config, type Config } from '../src/config.ts';
 import { Desk } from '../src/desk.ts';
 import { TESTNET } from '../src/network.ts';
@@ -22,15 +22,18 @@ let desk: Desk;
 let app: ReturnType<typeof buildApi>;
 let build: (dollars?: TestDollars, over?: Partial<Config>) => ReturnType<typeof buildApi>;
 let made: { returned: unknown; fee: bigint };
+let sending: Promise<void> | undefined;
+let failing: Error | undefined;
 let phoneHealth: { up: boolean; credit: string | null } | null;
 
 beforeEach(async () => {
+  sending = failing = undefined;
   const deposit: Deposit = {
     address: ADDRESS, codeHash: TESTNET.depositCode, token: TESTNET.tokens.XLM, caller: ADDRESS, payerKey: payerKey.publicKey(),
     recipient: config.collectKey.publicKey(), refundWait: TESTNET.refundWait, settled: 0n, balance: 100_000_000n, closesAt: null,
   };
   const chain = { network: TESTNET, ledger: async () => 6_400_000, readDeposit: async (address: string) => (address === ADDRESS ? { ...deposit } : null),
-    send: async () => ({ hash: 'hash', ledger: 1, ...made }), sendForStranger: async () => ({ hash: 'hash', ledger: 1, ...made }) } as unknown as Chain;
+    send: async () => ({ hash: 'hash', ledger: 1, ...made }), sendForStranger: async () => { await sending; if (failing) throw failing; return { hash: 'hash', ledger: 1, ...made }; } } as unknown as Chain;
   const dollar = { value: 100_000_000_000_000n, at: price.at };
   const prices = { xlm: async () => price, of: async (token: string) => (token === TESTNET.tokens.USDC ? dollar : price) } as unknown as Prices;
   store = new Store(':memory:');
@@ -309,4 +312,44 @@ test('the two sites lead to each other, and the real-money one opens at the phon
   assert.equal((await json(get('/api/config'))).otherSite, other);
   app = build(undefined, { otherSite: other, network: { ...TESTNET, friendbotUrl: null } });
   assert.equal((await get('/')).headers.get('location'), '/app');
+});
+
+test("many requests at once cannot slip under the day's fee ceiling together", async () => {
+  made = { returned: ADDRESS, fee: 6_000_000n };
+  app = build(undefined, { dailyFees: 10_000_000n });
+  let go = () => {};
+  sending = new Promise((done) => { go = done; });
+  const answers = Array.from({ length: 10 }, () => post('/api/fees', newAccount()));
+  await new Promise((next) => setTimeout(next, 50));
+  go();
+  const statuses = (await Promise.all(answers)).map(({ status }) => status);
+  assert.equal(statuses.filter((status) => status === 200).length, 2);
+});
+
+test('a transaction that failed still used up its fee', async () => {
+  app = build(undefined, { dailyFees: 10_000_000n });
+  failing = new ChainError('failed', 'trapped', 'ab'.repeat(32), 10_000_000n);
+  assert.equal((await post('/api/fees', newAccount())).status, 502);
+  failing = undefined;
+  assert.equal((await json(post('/api/fees', newAccount()))).error, 'FEES_SPENT');
+});
+
+test('a badly formed signature is a bad request, not a fault of ours', async () => {
+  const { status } = await post(`/api/deposits/${ADDRESS}/vanish`, { signature: 'zz' });
+  assert.equal(status, 400);
+});
+
+test('the status page gives the limits the server really holds calls to', async () => {
+  const { limits } = await json(get('/api/status'));
+  assert.deepEqual(limits, {
+    callSeconds: 90, callsAnHour: null, callsAnHourEach: null, dialledADayEach: 3, callsADayToCompany: 20, callsADayToPrivate: 4, depositCents: 500, codesADay: null,
+  });
+  const number = '+1 303 555 0199';
+  for (let i = 0; i < limits.callsADayToPrivate; i++) {
+    store.addCall({
+      id: `past-${i}`, deposit: ADDRESS, line: 'typed', country: 'US', real: 1, rate: '1', settled_before: '0', deposited: '0', max_seconds: 90, price_value: '1',
+      price_at: 0, quoted_at: Date.now() - 600_000, visitor: 'old', state: 'settled', number_mark: desk.markOf('+13035550199'),
+    });
+  }
+  assert.equal((await json(post('/api/quotes', { deposit: ADDRESS, number }))).error, 'NUMBER_LIMIT');
 });

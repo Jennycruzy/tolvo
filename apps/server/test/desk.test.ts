@@ -409,3 +409,65 @@ test('callers with real money get long enough to wait on hold, on dialled number
   assert.equal(await longest({ line: 'jetblue' }), 600);
   assert.equal(await longest({ line: 'time-colorado' }), 120);
 });
+
+/** Talks for some seconds on a call that has begun, then hangs up and lets it settle. */
+async function talkAndHangUp({ quote, pay }: Awaited<ReturnType<typeof start>>, seconds: number) {
+  await pay(0);
+  desk.answered(quote.id, Date.now());
+  for (let second = 1; second <= seconds; second++) { mock.timers.tick(1_000); await pay(second); }
+  desk.hangUp(quote.id);
+  await flush();
+}
+
+test('a price given before another call cannot be used after it, or its first seconds would be free', async () => {
+  const saved = await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'visitor');
+  await talkAndHangUp(await start(), 8);
+  assert.equal(settled.length, 1);
+  assert.throws(() => desk.begin(saved.id, () => undefined), refused('QUOTE_GONE'));
+});
+
+test('no call begins on a deposit whose last call is not collected yet', async () => {
+  const saved = await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'visitor');
+  chain.settle = () => new Promise(() => undefined);
+  await talkAndHangUp(await start(), 3);
+  assert.throws(() => desk.begin(saved.id, () => undefined), refused('DEPOSIT_IN_CALL'));
+});
+
+test('a node that is behind cannot make a call start from an old total', async () => {
+  const before = { ...deposit };
+  await talkAndHangUp(await start(), 8);
+  const collected = settled[0]!.total;
+  chain.readDeposit = async () => before;
+  assert.equal((await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'visitor')).settledBefore, collected.toString());
+});
+
+test('money sent back while a price was open rings nobody', async () => {
+  let sendBack = () => {};
+  chain.close = () => new Promise((done) => {
+    sendBack = () => { deposit.balance = 0n; done({ hash: 'closed', ledger: 1, returned: null, fee: 0n }); };
+  });
+  const saved = await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'visitor');
+  const closing = desk.close(ADDRESS, new Uint8Array(64));
+  await flush();
+  assert.throws(() => desk.begin(saved.id, () => undefined), refused('DEPOSIT_CLOSING'));
+  await assert.rejects(desk.quote({ deposit: ADDRESS, line: 'echo' }, 'visitor'), refused('DEPOSIT_CLOSING'));
+  sendBack();
+  await closing;
+  assert.throws(() => desk.begin(saved.id, () => undefined), refused('QUOTE_GONE'));
+});
+
+test('the deposit is looked at again before the phone rings, and once more when it is answered', async () => {
+  const early = await start();
+  deposit.balance = 0n;
+  await early.pay(0);
+  await flush();
+  assert.deepEqual(told.map(({ type }) => type), ['ended', 'settled'], 'taken out without us: nothing was dialled');
+
+  deposit.balance = 100_000_000n;
+  const late = await start();
+  await late.pay(0);
+  deposit.closesAt = 5;
+  desk.answered(late.quote.id, Date.now());
+  await flush();
+  assert.equal(store.call(late.quote.id)!.code, 'DEPOSIT_CLOSING');
+});

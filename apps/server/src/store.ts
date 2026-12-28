@@ -44,10 +44,13 @@ CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) 
 /** Columns added after the first release. Each is added once to a database made before it. */
 const ADDED: [table: string, column: string, type: string][] = [
   ['calls', 'number_mark', 'TEXT'], ['calls', 'pass', 'TEXT'], ['calls', 'pass_call', 'INTEGER'], ['calls', 'start_hash', 'TEXT'],
-  ['calls', 'carrier_notice', 'TEXT'],
+  ['calls', 'carrier_notice', 'TEXT'], ['calls', 'hold', 'TEXT'],
 ];
 
 export type CallState = 'quoted' | 'ringing' | 'talking' | 'ended' | 'settled' | 'failed';
+
+/** `sending`: it may or may not reach Stellar. `held`: it did. `none`: it certainly did not. */
+export type Hold = 'sending' | 'held' | 'none';
 
 export interface CallRow {
   id: string; deposit: string; line: string; country: string; real: number;
@@ -65,6 +68,8 @@ export interface CallRow {
   number_mark: string | null;
   /** Set when a company pays: the caller's pass, the call's number on it, and the transaction that set the money aside. */
   pass: string | null; pass_call: number | null; start_hash: string | null;
+  /** What we know about setting that money aside. Null before we try, and on calls older than this column. */
+  hold: Hold | null;
 }
 
 export interface DepositRow {
@@ -134,6 +139,30 @@ export class Store {
     return this.db
       .prepare("SELECT * FROM calls WHERE deposit = ? AND state <> 'quoted' ORDER BY quoted_at DESC LIMIT 50")
       .all(deposit) as unknown as CallRow[];
+  }
+
+  /** The highest total this service has collected, or is about to collect, from a deposit. */
+  lastTotal(deposit: string): bigint {
+    const rows = this.db.prepare("SELECT total FROM calls WHERE deposit = ? AND pass IS NULL AND total IS NOT NULL").all(deposit) as { total: string }[];
+    return rows.reduce((most, { total }) => (BigInt(total) > most ? BigInt(total) : most), 0n);
+  }
+
+  /** Prices we offered on a deposit that nobody has taken up. */
+  dropQuotes(deposit: string): void {
+    this.db.prepare("DELETE FROM calls WHERE deposit = ? AND state = 'quoted'").run(deposit);
+  }
+
+  /** Seconds paid for with a pass on calls before this one. */
+  passSecondsBefore(row: Pick<CallRow, 'deposit' | 'pass' | 'pass_call'>): number {
+    const sum = this.db
+      .prepare("SELECT coalesce(sum(seconds), 0) AS n FROM calls WHERE deposit = ? AND pass = ? AND pass_call < ? AND state = 'settled'")
+      .get(row.deposit, row.pass, row.pass_call) as { n: number };
+    return sum.n;
+  }
+
+  /** True while a call on this pass is over but its money is not sorted out yet. */
+  passWaiting(pass: string): boolean {
+    return this.db.prepare("SELECT 1 FROM calls WHERE pass = ? AND state = 'ended' LIMIT 1").get(pass) !== undefined;
   }
 
   keepSecond(call: string, second: number, signature: string): void {

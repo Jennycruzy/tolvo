@@ -17,6 +17,9 @@ const SHORTEST_CALL = 20;
 /** What we keep behind each of our own lines, in micro-dollars, unless told otherwise. We add to it below three tenths. */
 const OWN_POOL = 500_000n;
 
+/** A transaction we send is good for one minute. After this long, one that has not appeared never will. */
+const START_LANDS_WITHIN_MS = 90_000;
+
 /** How a pool is written wherever a deposit's address would be. */
 export const poolName = (contract: string, pool: number) => `${contract}:${pool}`;
 
@@ -130,14 +133,23 @@ export class Collect {
 
   /**
    * Collects a finished call. Safe to repeat: the contract pays for a call once. If the company stopped the
-   * line while the call was ending, only the seconds before the stop are billed.
+   * line while the call was ending, only the seconds before the stop are billed. Null means it is too early to say:
+   * the money may still be on its way to being set aside, and would then need freeing.
    */
-  async finish(pool: number, row: CallRow, signed: (second: number) => string | null): Promise<Finished> {
-    if (!row.pass || !row.start_hash) return {};
+  async finish(pool: number, row: CallRow, signed: (second: number) => string | null): Promise<Finished | null> {
+    const hold = row.hold ?? (row.start_hash ? 'held' : 'none');
+    if (!row.pass || hold === 'none') return {};
     const [open, state] = await Promise.all([this.read(pool), readPass(this.#chain.rpc, this.contract, pool, row.pass)]);
     if (!open) throw new Error('The pool cannot be read');
-    // Already collected or released by an attempt whose answer never reached us.
-    if (state.calls !== row.pass_call || !state.live) return state.calls === row.pass_call && state.used > 0 ? {} : nothing;
+    if (state.calls !== row.pass_call || !state.live) {
+      if (hold === 'sending' && this.#now() - (row.ended_at ?? 0) < START_LANDS_WITHIN_MS) return null;
+      if (hold === 'held' && state.calls < row.pass_call!) throw new Error('The node has not seen the call yet');
+      // Already collected or released by an attempt whose answer never reached us. The ledger says which, and how much.
+      const paid = state.calls === row.pass_call ? Math.min(state.used - this.#store.passSecondsBefore(row), row.seconds ?? 0) : 0;
+      if (paid <= 0) return nothing;
+      const charge = (open.pricePerSecond * BigInt(paid)).toString();
+      return { seconds: paid, signature: paid === row.seconds ? row.signature : signed(paid), charge, total: charge };
+    }
 
     let seconds = Math.min(row.seconds ?? 0, state.live.seconds);
     if (open.stoppedAt !== null) seconds = Math.min(seconds, Math.max(0, open.stoppedAt - state.live.startedAt));
