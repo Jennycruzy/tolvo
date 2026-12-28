@@ -89,8 +89,20 @@ export class Chain {
 
   /** Sends one operation, paying its fee from `payer`. Refuses if the network asks for more than `maxFee`. */
   send(operation: xdr.Operation, payer: Keypair, maxFee = 20_000_000n): Promise<Sent> {
+    return this.#queue(operation, payer, maxFee, false);
+  }
+
+  /**
+   * Sends somebody else's request and pays its fee, and nothing more. The account that pays a fee also signs the
+   * transaction, and Stellar would take that signature as its approval for whatever the request moves.
+   */
+  sendForStranger(operation: xdr.Operation, payer: Keypair, maxFee = 20_000_000n): Promise<Sent> {
+    return this.#queue(operation, payer, maxFee, true);
+  }
+
+  #queue(operation: xdr.Operation, payer: Keypair, maxFee: bigint, feeOnly: boolean): Promise<Sent> {
     const id = payer.publicKey();
-    const turn = (this.#lines.get(id) ?? Promise.resolve()).then(() => this.#send(operation, payer, maxFee));
+    const turn = (this.#lines.get(id) ?? Promise.resolve()).then(() => this.#send(operation, payer, maxFee, feeOnly));
     this.#lines.set(id, turn.catch(() => undefined));
     return turn;
   }
@@ -110,7 +122,7 @@ export class Chain {
     return turn;
   }
 
-  async #send(operation: xdr.Operation, payer: Keypair, maxFee: bigint): Promise<Sent> {
+  async #send(operation: xdr.Operation, payer: Keypair, maxFee: bigint, feeOnly: boolean): Promise<Sent> {
     const source = await this.rpc.getAccount(payer.publicKey());
     const draft = new TransactionBuilder(source, { fee: '10000', networkPassphrase: this.network.passphrase })
       .addOperation(operation)
@@ -119,6 +131,8 @@ export class Chain {
     const trial = await this.rpc.simulateTransaction(draft);
     if (rpc.Api.isSimulationError(trial)) throw new ChainError('refused', trial.error.split('\n')[0]!);
     const ready = rpc.assembleTransaction(draft, trial).build();
+    // Looked at after the trial run, which fills in any approval the request left out.
+    if (feeOnly && approvesAsPayer(ready)) throw new ChainError('refused', 'We pay the fee for that request, not its money.');
     if (BigInt(ready.fee) > maxFee) throw new ChainError('too_expensive', `Fee ${ready.fee} is above the ceiling`);
     ready.sign(payer);
     return this.#confirm(ready);
@@ -153,6 +167,12 @@ export class Chain {
     }
     throw new ChainError('unconfirmed', `Transaction ${sent.hash} is not confirmed yet`, sent.hash);
   }
+}
+
+/** Whether signing this transaction would also approve moving the signer's own money. */
+export function approvesAsPayer(transaction: Transaction): boolean {
+  return transaction.operations.some((operation) => operation.type === 'invokeHostFunction'
+    && (operation.auth ?? []).some((entry) => entry.credentials.type === 'sorobanCredentialsSourceAccount'));
 }
 
 export function hostCall(func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]): xdr.Operation {

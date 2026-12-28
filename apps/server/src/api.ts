@@ -188,6 +188,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
     const wanted = readSponsored(func, {
       network,
       recipient: config.collectKey.publicKey(),
+      ours: [config.feeKey.publicKey(), config.collectKey.publicKey()],
       maxDeposit: (token) => {
         const price = offered.find((currency) => currency.token === token)?.price;
         return price ? centsToUnits(config.maxDepositCents, price) : null;
@@ -207,7 +208,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       if (units >= (coming ? config.dailyFees : config.dailyFees * 2n)) throw new Refusal('FEES_SPENT');
       if (wanted.kind === 'make_account' && accounts >= ACCOUNTS_PER_VISITOR) throw new Refusal('TOO_MANY');
     }
-    const send = () => chain.send(hostCall(func, auth), config.feeKey);
+    const send = () => chain.sendForStranger(hostCall(func, auth), config.feeKey);
     const sent = await (wanted.kind === 'open_pool' ? againIfBeaten(send) : send());
     if (config.dailyFees !== null) store.addFee(Date.now(), who, wanted.kind, sent.fee);
     // Someone may send money to a new account and never open a deposit. They must still be able to send it on.

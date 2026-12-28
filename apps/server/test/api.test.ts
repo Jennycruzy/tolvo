@@ -30,7 +30,7 @@ beforeEach(async () => {
     recipient: config.collectKey.publicKey(), refundWait: TESTNET.refundWait, settled: 0n, balance: 100_000_000n, closesAt: null,
   };
   const chain = { network: TESTNET, ledger: async () => 6_400_000, readDeposit: async (address: string) => (address === ADDRESS ? { ...deposit } : null),
-    send: async () => ({ hash: 'hash', ledger: 1, ...made }) } as unknown as Chain;
+    send: async () => ({ hash: 'hash', ledger: 1, ...made }), sendForStranger: async () => ({ hash: 'hash', ledger: 1, ...made }) } as unknown as Chain;
   const dollar = { value: 100_000_000_000_000n, at: price.at };
   const prices = { xlm: async () => price, of: async (token: string) => (token === TESTNET.tokens.USDC ? dollar : price) } as unknown as Prices;
   store = new Store(':memory:');

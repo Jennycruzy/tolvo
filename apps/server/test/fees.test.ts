@@ -7,9 +7,11 @@ import { TESTNET } from '../src/network.ts';
 const caller = 'CDNYMUBPMPBD3B2YD5KMRRPEVELV4SR5Y4KML3VWKSVJJAXLO3S6FFH6';
 const known = 'CDVWJW2T4IVR6BHPD6654JDZQXL4JUKLTI2TE3KGMTD2LRHV5HZC4ZNZ';
 const recipient = Keypair.random().publicKey();
+const feePayer = Keypair.random().publicKey();
 const rules: FeeRules = {
   network: TESTNET,
   recipient,
+  ours: [feePayer, recipient],
   maxDeposit: (token) => (token === TESTNET.tokens.XLM ? 500n : null),
   knownDeposit: (address) => address === known,
   knownCaller: (address) => address === caller,
@@ -22,14 +24,14 @@ const func = (operation: xdr.Operation) => {
   assert.ok(body.type === 'invokeHostFunction');
   return body.invokeHostFunctionOp.hostFunction;
 };
-const open = (over: { code?: string; to?: string; amount?: bigint; wait?: number; token?: string } = {}) =>
+const open = (over: { code?: string; to?: string; amount?: bigint; wait?: number; token?: string; from?: string } = {}) =>
   func(Operation.createCustomContract({
     address: new Address(caller),
     wasmHash: Buffer.from(over.code ?? TESTNET.depositCode, 'hex'),
     salt: Buffer.alloc(32),
     constructorArgs: [
       new Address(over.token ?? TESTNET.tokens.XLM).toScVal(),
-      new Address(caller).toScVal(),
+      new Address(over.from ?? caller).toScVal(),
       nativeToScVal(Keypair.random().rawPublicKey(), { type: 'bytes' }),
       new Address(over.to ?? recipient).toScVal(),
       nativeToScVal(over.amount ?? 500n, { type: 'i128' }),
@@ -88,4 +90,17 @@ test("pays to send a caller's own money to their wallet, and nobody else's", () 
   assert.throws(() => readSponsored(send(known), rules), NotSponsored, 'an account we never made');
   assert.throws(() => readSponsored(send(caller, caller), rules), NotSponsored, 'a token we do not take');
   for (const fn of ['approve', 'burn', 'transfer_from']) assert.throws(() => readSponsored(send(caller, TESTNET.tokens.XLM, fn), rules), NotSponsored, fn);
+});
+
+test('no request may name one of our own accounts as the one who pays', () => {
+  const contract = new Contract(TESTNET.collect!.contract);
+  for (const mine of rules.ours) {
+    const all = { ...rules, knownCaller: () => true };
+    assert.throws(() => readSponsored(open({ from: mine }), all), NotSponsored, 'a deposit');
+    assert.throws(() => readSponsored(func(new Contract(TESTNET.tokens.XLM).call('transfer', new Address(mine).toScVal(),
+      new Address(caller).toScVal(), nativeToScVal(5n, { type: 'i128' }))), all), NotSponsored, 'a payment');
+    assert.throws(() => readSponsored(func(contract.call('open', new Address(mine).toScVal(), new Address(TESTNET.tokens.XLM).toScVal(),
+      new Address(recipient).toScVal(), nativeToScVal(Keypair.random().rawPublicKey(), { type: 'bytes' }), nativeToScVal('echo', { type: 'string' }),
+      nativeToScVal(3_334n, { type: 'i128' }), nativeToScVal(400n, { type: 'i128' }))), all), NotSponsored, 'a line');
+  }
 });

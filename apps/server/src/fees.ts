@@ -14,6 +14,8 @@ export interface FeeRules {
   network: Network;
   /** Address deposits must pay out to. */
   recipient: string;
+  /** Accounts whose keys this service holds. A request may never name one of them as the one who pays. */
+  ours: readonly string[];
   /** Largest deposit accepted for each token, in units. */
   maxDeposit: (token: string) => bigint | null;
   knownDeposit: (address: string) => boolean;
@@ -56,6 +58,7 @@ function readCreate(args: xdr.CreateContractArgsV2, rules: FeeRules): Sponsored 
   if (typeof token !== 'string' || typeof caller !== 'string' || typeof amount !== 'bigint') {
     return refuse('Unexpected deposit settings.');
   }
+  if (rules.ours.includes(caller)) return refuse('That account is ours, not yours.');
   if (!(payerKey instanceof Uint8Array) || payerKey.length !== 32) return refuse('Bad signing key.');
   if (recipient !== rules.recipient) return refuse('The deposit must pay this service.');
   if (Number(wait) !== network.refundWait) return refuse('Unexpected waiting time.');
@@ -72,7 +75,7 @@ function readCall(args: xdr.InvokeContractArgs, rules: FeeRules): Sponsored {
   if (Object.values(rules.network.tokens).includes(deposit)) {
     const [from] = args.args.map((value) => scValToNative(value) as unknown);
     if (fn !== 'transfer') return refuse('We do not pay for that request.');
-    if (typeof from !== 'string' || !rules.knownCaller(from)) return refuse('That is not an account we know.');
+    if (typeof from !== 'string' || rules.ours.includes(from) || !rules.knownCaller(from)) return refuse('That is not an account we know.');
     return { kind: 'send_out', account: from };
   }
   if (!rules.knownDeposit(deposit)) return refuse('That is not a deposit we know.');
@@ -92,6 +95,7 @@ function readPoolCall(fn: string, args: xdr.ScVal[], rules: FeeRules): Sponsored
   if (typeof sponsor !== 'string' || typeof token !== 'string' || typeof price !== 'bigint' || typeof amount !== 'bigint') {
     return refuse('Unexpected settings for this line.');
   }
+  if (rules.ours.includes(sponsor)) return refuse('That account is ours, not yours.');
   if (!(passKey instanceof Uint8Array) || passKey.length !== 32) return refuse('Bad signing key.');
   if (collector !== rules.recipient) return refuse('Calls on this line must pay this service.');
   if (!rules.poolLine(String(line), sponsor)) return refuse('Money cannot be put behind that line here.');
