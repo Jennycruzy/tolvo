@@ -59,6 +59,9 @@ async function free(): Promise<void> {
     await button.click();
     await talking(page);
     const wait = (Date.now() - pressed) / 1000;
+    await page.waitForTimeout(700);
+    const hangUp = await page.getByRole('button', { name: 'Hang up' }).boundingBox();
+    assert.ok(hangUp && hangUp.y >= 0 && hangUp.y + hangUp.height <= page.viewportSize()!.height, 'Hang up is on the screen, wherever the call was started');
     step(`free: ${LINE} answered ${wait.toFixed(1)} s after the first press, with no account`);
     assert.equal(await page.evaluate(() => localStorage.length), 0, 'nothing was stored: there is no account');
     await page.waitForTimeout(talk);

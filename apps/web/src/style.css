@@ -21,6 +21,7 @@ body, h1, h2, p, dl, dd, ul, ol, fieldset { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 html { scroll-behavior: smooth; }
 body { min-height: 100vh; }
+.payphone { scroll-margin-top: 10px; }
 a { color: inherit; text-underline-offset: 3px; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }

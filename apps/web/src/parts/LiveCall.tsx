@@ -27,6 +27,12 @@ function useCall() {
 
 export function CallPhone() {
   const { call, view, quote, live, over, seconds, spent, putDown, free } = useCall();
+  // On a small screen the call may have been started far down a list. Hanging up must never need a search.
+  useEffect(() => {
+    const phone = document.querySelector('.payphone');
+    const { top = 0, bottom = 0 } = phone?.getBoundingClientRect() ?? {};
+    if (top < 0 || bottom > window.innerHeight) phone?.scrollIntoView({ block: 'start' });
+  }, []);
   useEffect(() => {
     if (!live) return;
     const press = (event: KeyboardEvent) => { if (/^[0-9*#]$/.test(event.key)) call.press(event.key); };
