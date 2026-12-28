@@ -1,8 +1,8 @@
 # Tolvo
 
-**Call real phones from your browser and pay by the second. Hang up, and the rest of your money is still yours.**
+**Call real phones from your browser and pay by the second. When you hang up, you keep the money you didn't use.**
 
-![A call on the echo line. Stop paying is pressed, the seconds already paid for run out, and the line dies](docs/img/line-dies.gif)
+![A call on the echo line. Stop paying is pressed, the seconds already paid for run out, and the call ends](docs/img/line-dies.gif)
 
 [Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
@@ -19,21 +19,21 @@ board. The UN counts [304 million people](https://www.un.org/en/global-issues/mi
 **And the companies they ring.** Big US banks already offer to pay for these calls: [Bank of America](https://www.bankofamerica.com/customer-service/contact-us/international/),
 [Capital One](https://www.capitalone.com/support-center/credit-cards/call-us-outside-US/) and [U.S. Bank](https://www.usbank.com/customer-service/knowledge-base/KB0072919.html)
 each publish a number for customers abroad to call collect. The customer first has to find a phone operator who will place the call. With Tolvo a company
-puts money behind its line and shares a link, and whoever opens it rings free. [More on both](#who-it-is-for).
+adds its number, puts in some USDC and shares a link, and anyone who opens the link can call for free. [More on both](#who-it-is-for).
 
 - **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC. That is one of
   [three real calls](#three-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
   the phone company's in all three.
-- **The payment is the phone line.** Your browser signs for one more second, every second. Stop paying and a real phone line drops
+- **The call lasts only while you pay.** Your browser approves the payment for each second as you talk. If you stop paying, the call ends
   about four seconds later.
-- **A company can pay instead.** It adds its own number by hearing a code on it, puts money behind the line and shares a link. Anyone with
-  the link rings free, with no account.
+- **A company can pay instead.** It adds its own number by hearing a code on it, puts in some money and shares a link. Anyone with
+  the link can call for free, without an account.
   That runs on [our own Stellar contract](contracts/collect/src/lib.rs), live on the main network.
-- **You don't have to trust us.** We can never collect more than you signed, you can take the rest back even if we are gone, and every bill
-  can be checked in your own browser.
+- **Your money is safe if we shut down.** It is held by a contract on Stellar. We can only collect the seconds you approved, you can take the
+  rest back without us, and you can check every bill in your own browser.
 
-The seconds already paid for run out, our server hangs up at that moment, and the contract on Stellar holds us to what you signed. It is
-the one rule the whole product is built on: **seconds talked never pass seconds paid.**
+**You can't be on a call you haven't paid for, and we can't charge you for more than you approved.** Our server hangs up when the seconds you
+paid for are used up, and the contract on Stellar refuses to pay us for more seconds than you signed.
 
 ## Try it in 30 seconds
 
@@ -46,8 +46,8 @@ No account, no wallet, no money, any browser:
 Real calls are limited to a few each hour. If this hour's are used up, the **Echo line** beside it is simulated but paid for on Stellar in the
 same way.
 
-**Want to see the payment hold up the line?** In Chrome, press **Start with $2** on the same page. Your fingerprint makes the account and the test
-money is free. Start a call, press **Stop paying**, and the line dies about four seconds later.
+**To pay for a call yourself:** in Chrome, press **Start with $2** on the same page. Your fingerprint makes the account and the test
+money is free. Start a call, press **Stop paying**, and the call ends about four seconds later.
 
 ## How Tolvo uses Stellar
 
@@ -67,11 +67,11 @@ Our contract's code on both networks is byte for byte what [`contracts/collect`]
 
 ### Built on what Stellar shipped in 2026
 
-Each of these carries part of a real phone call. Take one away and that part stops working.
+This is what each one does in Tolvo.
 
 | From the 2026 list | What Tolvo does with it |
 |---|---|
-| **Machine payments (MPP)** | Stellar's kit for software paying software uses the [one-way channel contract](https://github.com/stellar-experimental/one-way-channel). Tolvo puts that contract in a person's hands: a live phone line stays up only while they keep paying, and they hold the stop button. Tolvo uses the contract, not the MPP protocol. |
+| **Machine payments (MPP)** | Stellar's kit for software paying software uses the [one-way channel contract](https://github.com/stellar-experimental/one-way-channel). Tolvo uses it for a person making a phone call: the call lasts as long as they keep paying, and they can stop at any time. Tolvo uses the contract, not the MPP protocol. |
 | **Smart Account Kit** | One fingerprint makes the caller's account. No wallet to install and no words to write down. |
 | **OpenZeppelin Contracts v0.8** | The account itself, on both networks. It holds the caller's money, and only their fingerprint can move it. |
 | **Circle CCTP** | A caller who holds USDC on Arc pays from there, with no Stellar money first. The dollars are burned on Arc and minted into the caller's own Stellar account, on the test networks. We pay the fee on Stellar and cannot change who receives them. |
@@ -195,7 +195,7 @@ Never use it for emergency calls.
 | Path | Time | What you will see |
 |---|---|---|
 | **[Call a company free](https://usetolvo.space/app)** in any browser | 30 seconds, no account | Press **Call free** beside a line. The most the call can cost is set aside on Stellar, then the phone rings. Hang up, open the bill and check it. |
-| **[Be the company](https://usetolvo.space/app/company)** in Chrome | 1 minute | Put $2 of test money behind a line. Ring it as your own caller, on the same screen, then press **Stop the line** while the call is going. The caller's line dies and the rest of the money comes straight back. |
+| **[Be the company](https://usetolvo.space/app/company)** in Chrome | 1 minute | Put $2 of test money behind a line. Ring it as your own caller, on the same screen, then press **Stop the line** while the call is going. The caller's call ends and the rest of the money comes straight back. |
 | **[Pay for your own call](https://usetolvo.space/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to ten minutes, and send what is left back to your wallet. The US time line there is free to ring. |
