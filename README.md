@@ -11,7 +11,12 @@ just stopped working. **Tolvo takes the digital dollars you already hold.** Open
 two (USDC or XLM), and dial. No app, no card, no email, no password. Forty minutes on hold costs $0.80.
 
 **Who it is for:** people who live outside the US, are paid in digital dollars, and have to ring a US or Canadian bank, tax office, airline or exam
-board. And companies that want those people to reach them free. [More on them](#who-it-is-for).
+board. The UN counts [304 million people](https://www.un.org/en/global-issues/migration) living outside their home country.
+
+**And the companies they ring.** Big US banks already offer to pay for these calls: [Bank of America](https://www.bankofamerica.com/customer-service/contact-us/international/),
+[Capital One](https://www.capitalone.com/support-center/credit-cards/call-us-outside-US/) and [U.S. Bank](https://www.usbank.com/customer-service/knowledge-base/KB0072919.html)
+each publish a number for customers abroad to call collect. The customer first has to find a phone operator who will place the call. With Tolvo a company
+puts money behind its line and shares a link, and whoever opens it rings free. [More on both](#who-it-is-for).
 
 - **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC. That is one of
   [three real calls](#three-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
@@ -300,6 +305,8 @@ The [recorded runs](docs/recorded-runs.md#collect-calls) show it on Stellar, cal
 
 ## Who it is for
 
+### The person calling
+
 A freelancer outside the US, paid in digital dollars, who has to ring a US or Canadian company: the bank that locked
 their account, the tax office, an airline, an exam board. As an example, picture a designer paid in USDC whose payment
 account is frozen and whose only way back in is a phone line that opens at 8 a.m. Eastern.
@@ -310,7 +317,8 @@ the card is exactly what a frozen account takes away. The dollars in their walle
 
 With Tolvo they keep a small deposit in the dollars they are already paid in, dial, wait on hold, talk, hang up, and
 see what it cost. US and Canadian numbers
-cost $0.02 a minute, charged by the second, so forty minutes on hold costs $0.80.
+cost $0.02 a minute, charged by the second, so forty minutes on hold costs $0.80. For comparison, EE in the UK
+[lists £4.64 a minute](https://ee.co.uk/help/mobile/roaming/call-abroad/countries/usa) as its standard pay monthly rate for calling the USA, before any add-on.
 
 The [directory](https://usetolvo.space/app/directory) lists 57 lines people abroad really have to ring:
 banks and card companies, money transfer services, tax and immigration offices, airlines, exam boards. Each number
@@ -322,6 +330,18 @@ similar price, from credit that starts at $5, paid through Stripe. The first dif
 bank account, only USDC or XLM. The second is who holds the money. With calling credit, you pay
 first and the company keeps the balance and the meter. Here the balance stays in a contract that pays only for seconds
 your browser signed, the bill can be checked without us, and what is left comes back without asking us.
+
+### The company being called
+
+A company with customers abroad wants them to get through, above all when a card is lost or an account is locked. Banks
+already pay for that with collect calls. [Bank of America](https://www.bankofamerica.com/customer-service/contact-us/international/) tells
+customers they must use their own country's operator, and [Capital One](https://www.capitalone.com/support-center/credit-cards/call-us-outside-US/)
+sends them to a list of operators to find one.
+
+On Tolvo the company proves a number is its own, puts USDC behind it and shares a link. Its customer opens the link and rings,
+with no operator, account or money of their own. Each call has a most it can cost, the company pays only for seconds the caller signed, it can stop
+the line at any moment, and the money nobody used comes back. This is [our own contract](#collect-calls-on-our-own-contract), live on
+Stellar's main network. We have no connection with the banks named here.
 
 ## How a call works
 
@@ -383,6 +403,19 @@ The [status page](https://usetolvo.space/app/status) shows the numbers in force 
 
 In your own copy with `TYPED_CALLS=on`, a private number is rung at most four times a day, never twice within two minutes, and never at all once
 it is on the never-call list.
+
+### Phone rules
+
+Our calls go through Telnyx, whose [acceptable use policy](https://telnyx.com/acceptable-use-policy) bans harassment, misleading caller
+numbers and unwanted automatic calls. This is how Tolvo is built to keep to it:
+
+- **Who can be rung.** On both live sites, only the listed lines and lines whose owner proved the number with a code. A private person's
+  number can't be dialled. Emergency, premium and satellite numbers are always refused.
+- **No bulk calling.** There is no way to load a list of numbers. A deposit holds one call at a time, and the hourly and daily limits above cover everyone.
+- **No false caller number.** Every call goes out from Tolvo's own number, marked private. A caller can't choose or fake one.
+- **A way out.** Anyone can put their phone on the [never-call list](https://usetolvo.space/app/never-call), and pressing 9 on a code call does the same.
+- **Privacy.** We don't record calls, and the numbers people dial are never stored.
+- **Emergencies.** Tolvo can't reach emergency services, and says so before a caller's first dialled call.
 
 What you do trust us with: we hold signatures for up to five seconds past the end of your call, worth under a fifth of
 a cent at the US rate. If we ever collected them, your bill check would say so.
