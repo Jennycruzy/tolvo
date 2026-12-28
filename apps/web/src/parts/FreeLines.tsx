@@ -13,9 +13,10 @@ export function useFreeCall() {
   const [problem, setProblem] = useState<string | null>(null);
   const free = new Set(config?.collect?.freeLines);
   const full = config?.realCallsLeft === 0;
-  // The government's clock first: a real phone made to be rung by anyone. Then the line that always answers.
-  const rank = (line: { real: boolean; company: boolean }) => (line.company ? 2 : line.real ? 0 : 1);
-  const lines = (config?.lines.filter((line) => free.has(line.id)) ?? []).sort((a, b) => rank(a) - rank(b));
+  // Real phones first, the government's clock at the top: it is made to be rung by anyone. The echo line closes the short list.
+  const offered = config?.lines.filter((line) => free.has(line.id)) ?? [];
+  const real = offered.filter((line) => line.real).sort((a, b) => Number(a.company) - Number(b.company));
+  const lines = [...real.slice(0, SHOWN - 1), ...offered.filter((line) => !line.real), ...real.slice(SHOWN - 1)];
   const best = lines.find((line) => !(line.real && full)) ?? null;
 
   const call = async (line: string) => {

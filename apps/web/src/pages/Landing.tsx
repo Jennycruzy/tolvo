@@ -89,7 +89,7 @@ export function Landing() {
         <section className="band finish">
           <h2>Ring a real phone. This one's on us.</h2>
           <Link href="/app" className="button">Make a free call</Link>
-          <p>No account and no card. The US government's clock usually picks up in about ten seconds.</p>
+          <p>No account and no card. The US government's clock usually picks up in about fifteen seconds.</p>
         </section>
       </main>
       <footer className="bar"><span>Tolvo</span><Link href="/app">Make a call</Link></footer>

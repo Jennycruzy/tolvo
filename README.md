@@ -32,7 +32,7 @@ the one rule the whole product is built on: **seconds talked never pass seconds 
 No account, no wallet, no money, any browser:
 
 1. Open **[tolvo.38.49.219.205.sslip.io/app](https://tolvo.38.49.219.205.sslip.io/app)**.
-2. Press **Call free** beside **US time line, Colorado**. A real phone line answers in about ten seconds, and you hear the US government's clock.
+2. Press **Call free** beside **US time line, Colorado**. A real phone line answers in about fifteen seconds, and you hear the US government's clock.
 3. Press **Hang up**, then **Open the bill and check it**. Your own browser checks the bill against Stellar and against the phone company's signed charge.
 
 Real calls are limited to a few each hour. If this hour's are used up, the **Echo line** beside it is simulated but paid for on Stellar in the
