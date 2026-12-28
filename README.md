@@ -4,7 +4,7 @@
 
 ![A call on the echo line. Stop paying is pressed, the seconds already paid for run out, and the line dies](docs/img/line-dies.gif)
 
-[Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
+[Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
 Your bank froze your card while you live abroad. The only way back in is a US phone line, and calling credit is usually sold by card: the one that
 just stopped working. **Tolvo takes the digital dollars you already hold.** Open a web page, tap once with your fingerprint, put in a dollar or
@@ -31,7 +31,7 @@ the one rule the whole product is built on: **seconds talked never pass seconds 
 
 No account, no wallet, no money, any browser:
 
-1. Open **[tolvo.38.49.219.205.sslip.io/app](https://tolvo.38.49.219.205.sslip.io/app)**.
+1. Open **[usetolvo.space/app](https://usetolvo.space/app)**.
 2. Press **Call free** beside **US time line, Colorado**. A real phone line answers in about fifteen seconds, and you hear the US government's clock.
 3. Press **Hang up**, then **Open the bill and check it**. Your own browser checks the bill against Stellar and against the phone company's signed charge.
 
@@ -168,7 +168,7 @@ main network's rules, and `e2e/real-money.ts` is the whole visit in Chrome.
 | Money behind the lines | Ours: test money on the free site, real XLM on the real-money one. The companies listed are not partners. A company can add its own number, or try it with the echo line or a US time line. Nobody can put money behind a listed company's line. |
 | Accounts, deposits, signed totals, collection, refunds | Real. The free site runs on Stellar's test network and the real-money site on its main network. Every one has a transaction you can look up. |
 | The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
-| The phone network | Real. Calls go through Telnyx. The free site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
+| The phone network | Real. Calls go through Telnyx. The free site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://usetolvo.space/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
 | Dollars paid on Arc | Real test USDC, moved by Circle's own contracts on both test networks. The test wallet is a throwaway key made in your browser, and we give it the test dollars. |
 | The phone company's record on a bill | Its charge for the call is signed by Telnyx and checked in your browser. The exact second it recorded is our copy. Calls made before 27 December carry only the copy. |
 
@@ -181,12 +181,12 @@ Never use it for emergency calls.
 
 | Path | Time | What you will see |
 |---|---|---|
-| **[Call a company free](https://tolvo.38.49.219.205.sslip.io/app)** in any browser | 30 seconds, no account | Press **Call free** beside a line. The most the call can cost is set aside on Stellar, then the phone rings. Hang up, open the bill and check it. |
-| **[Be the company](https://tolvo.38.49.219.205.sslip.io/app/company)** in Chrome | 1 minute | Put $2 of test money behind a line. Ring it as your own caller, on the same screen, then press **Stop the line** while the call is going. The caller's line dies and the rest of the money comes straight back. |
-| **[Pay for your own call](https://tolvo.38.49.219.205.sslip.io/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
+| **[Call a company free](https://usetolvo.space/app)** in any browser | 30 seconds, no account | Press **Call free** beside a line. The most the call can cost is set aside on Stellar, then the phone rings. Hang up, open the bill and check it. |
+| **[Be the company](https://usetolvo.space/app/company)** in Chrome | 1 minute | Put $2 of test money behind a line. Ring it as your own caller, on the same screen, then press **Stop the line** while the call is going. The caller's line dies and the rest of the money comes straight back. |
+| **[Pay for your own call](https://usetolvo.space/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
-| **[Pay with real money](https://tolvo-real.38.49.219.205.sslip.io/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to ten minutes, and send what is left back to your wallet. The US time line there is free to ring. |
-| **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
+| **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to ten minutes, and send what is left back to your wallet. The US time line there is free to ring. |
+| **Make the service vanish**, on the [Money](https://usetolvo.space/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
 | `npm run verify` | about 25 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
@@ -284,7 +284,7 @@ once took 50 calls and 155 attempts to cheat: seconds that had not passed, someo
 aside. All 155 were refused, and Stellar matched a separate count after each of the 110 steps. The soak also found a fault, now fixed: two
 lines opened within the same few seconds were promised the same number and the second one failed. It is now sent again and gets the next.
 
-**A company adds its own line** on [the company page](https://tolvo.38.49.219.205.sslip.io/app/company). It types a US or Canadian number, we ring it
+**A company adds its own line** on [the company page](https://usetolvo.space/app/company). It types a US or Canadian number, we ring it
 and read out six digits, and it types them back. Only the account that proved the number can put money behind it: the pool on Stellar names
 that account, and our server refuses any other. Whoever answers can press 9 and is never rung again.
 
@@ -304,7 +304,7 @@ With Tolvo they keep a small deposit in the dollars they are already paid in, di
 see what it cost. US and Canadian numbers
 cost $0.02 a minute, charged by the second, so forty minutes on hold costs $0.80.
 
-The [directory](https://tolvo.38.49.219.205.sslip.io/app/directory) lists 57 lines people abroad really have to ring:
+The [directory](https://usetolvo.space/app/directory) lists 57 lines people abroad really have to ring:
 banks and card companies, money transfer services, tax and immigration offices, airlines, exam boards. Each number
 was read from the organisation's own page, and each entry links to that page. An entry with no official page is not
 listed. We have no connection with any of them.
@@ -355,13 +355,13 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | Our fee account is drained | Fees are paid only for making an account, opening a deposit or a company's line set up our way, and the owner's own few requests on it. Paying a fee means signing the transaction, so every one is checked after its trial run and refused if our signature would also approve moving our money. | `refuses any deposit setting we did not choose` · `paying a stranger's fee never approves moving our own money` |
 | Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
 | Our service disappears | You ask the contract for the rest and take it after the wait. Six of the seven recorded runs end this way (the other stops at the bill), and in the four Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
-| The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
+| The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://usetolvo.space/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
 
 The [full list](docs/safety.md) has 19 of these, each with the test that holds it.
 
 ### The limits, in one place
 
-The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) shows the numbers in force on each site, read from the server that enforces them.
+The [status page](https://usetolvo.space/app/status) shows the numbers in force on each site, read from the server that enforces them.
 
 | | Free site | Real-money site |
 |---|---|---|
