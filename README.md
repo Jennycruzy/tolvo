@@ -8,8 +8,10 @@
 
 Ringing a US bank, airline or tax office from abroad is hard. Toll-free numbers often don't connect, a normal call can cost dollars a minute,
 chat apps can't ring a company's phone line, and Skype, which could, closed in 2025. Calling credit is usually sold by card, which is no help to
-someone paid in digital dollars, or whose bank has just frozen that card. **Tolvo takes the digital dollars you already hold.** Open a web page, tap once with your fingerprint, put in a dollar or
-two (USDC or XLM), and dial. No app, no card, no email, no password. Forty minutes on hold costs $0.80.
+someone paid in digital dollars, or whose bank has just frozen that card.
+
+**Tolvo takes the digital dollars you already hold.** Open a web page, tap once with your fingerprint, put in a dollar or two (USDC or XLM), and
+dial. No app, no card, no email, no password. Forty minutes on hold costs $0.80.
 
 **Who it is for:** people who live outside the US, are paid in digital dollars, and have to ring a US or Canadian bank, tax office, airline or exam
 board. The UN counts [304 million people](https://www.un.org/en/global-issues/migration) living outside their home country.
@@ -142,7 +144,7 @@ npm run demo -- --dollars                 # the same, paid in test dollars it bu
 npm run demo -- https://your.site --record   # against a running site, and keep the run as evidence
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
-npm run measure                           # the numbers above
+npm run measure                           # the numbers under Measured
 npm test                                  # 186 tests
 (cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
 npm run soak                              # work the deployed contract hard on the test network, about two minutes
@@ -308,13 +310,16 @@ The [recorded runs](docs/recorded-runs.md#collect-calls) show it on Stellar, cal
 
 ### The person calling
 
-A freelancer outside the US, paid in digital dollars, who has to ring a US or Canadian company: the bank that locked
-their account, the tax office, an airline, an exam board. As an example, picture a designer paid in USDC whose payment
-account is frozen and whose only way back in is a phone line that opens at 8 a.m. Eastern.
+Someone outside the US, paid in digital dollars, who has to ring a US or Canadian company. A freelancer with a question for the tax office.
+A traveller whose flight was cancelled. A student whose exam booking went wrong. A customer whose bank locked the account and will only sort it
+out by phone.
 
-That call is harder than it should be. Toll-free numbers often cannot be reached from abroad. A chat app cannot ring a
-bank. Skype did this job for about twenty years and closed in May 2025. Calling credit is bought in advance, usually by card, and
-the card is exactly what a frozen account takes away. The dollars in their wallet still work.
+That call is harder than it should be:
+
+- Toll-free numbers often cannot be reached from abroad.
+- A normal international call can cost dollars a minute, and much of it is spent on hold.
+- A chat app cannot ring a bank. Skype did this job for about twenty years and closed in May 2025.
+- Calling credit is bought in advance, usually by card. Someone paid in digital dollars may not have one, and a frozen account takes it away.
 
 With Tolvo they keep a small deposit in the dollars they are already paid in, dial, wait on hold, talk, hang up, and
 see what it cost. US and Canadian numbers
@@ -405,6 +410,9 @@ The [status page](https://usetolvo.space/app/status) shows the numbers in force 
 In your own copy with `TYPED_CALLS=on`, a private number is rung at most four times a day, never twice within two minutes, and never at all once
 it is on the never-call list.
 
+What you do trust us with: we hold signatures for up to five seconds past the end of your call, worth under a fifth of
+a cent at the US rate. If we ever collected them, your bill check would say so.
+
 ### Phone rules
 
 Our calls go through Telnyx, whose [acceptable use policy](https://telnyx.com/acceptable-use-policy) bans harassment, misleading caller
@@ -417,9 +425,6 @@ numbers and unwanted automatic calls. This is how Tolvo is built to keep to it:
 - **A way out.** Anyone can put their phone on the [never-call list](https://usetolvo.space/app/never-call), and pressing 9 on a code call does the same.
 - **Privacy.** We don't record calls, and the numbers people dial are never stored.
 - **Emergencies.** Tolvo can't reach emergency services, and says so before a caller's first dialled call.
-
-What you do trust us with: we hold signatures for up to five seconds past the end of your call, worth under a fifth of
-a cent at the US rate. If we ever collected them, your bill check would say so.
 
 ## Measured
 
