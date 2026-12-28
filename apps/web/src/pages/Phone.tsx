@@ -5,7 +5,7 @@ import { useSession } from '../lib/session.tsx';
 import { PaidFrom } from '../parts/PaidFrom.tsx';
 import { amount, beside, countryName, perMinute } from '../lib/format.ts';
 import { friendly } from '../lib/friendly.ts';
-import { FreeLines } from '../parts/FreeLines.tsx';
+import { FreeLines, useFreeCall } from '../parts/FreeLines.tsx';
 import { LiveCall } from '../parts/LiveCall.tsx';
 import { Drums, Keypad, Payphone, Window } from '../parts/Payphone.tsx';
 
@@ -69,6 +69,7 @@ function Companies() {
 
 function FirstVisit() {
   const { begin, config, offline, address, signIn } = useSession();
+  const free = useFreeCall();
   const [coin, setCents] = useState<number | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   // Smaller coins where the money is the visitor's own.
@@ -95,7 +96,19 @@ function FirstVisit() {
   return (
     <div className="desk">
       <Payphone label="Start">
-        <Window top={<span>Put in a deposit to start</span>} main={<Drums seconds={0} />} bottom={<span>Nothing paid yet</span>} />
+        <Window
+          top={<span>{free.best ? 'Ready. No account needed' : 'Put in a deposit to start'}</span>}
+          main={<Drums seconds={0} />} bottom={<span>{free.best ? 'This call is free' : 'Nothing paid yet'}</span>}
+        />
+        {free.best && (
+          <>
+            <button type="button" className="big" disabled={free.busy !== null || step !== null} onClick={() => void free.call(free.best!.id)}>
+              {free.busy ? 'One moment' : free.best.real ? 'Ring the US time line free' : 'Ring the echo line free'}
+            </button>
+            <p className="status" role="status">{free.problem ?? (free.best.real ? "A real phone answers: the US government's clock." : `${free.full ? "This hour's real calls are used up. " : ''}The echo line is simulated, and the payments for it are the same.`)}</p>
+            <p className="or">or pay for your own calls</p>
+          </>
+        )}
         <fieldset className="coins" disabled={step !== null}>
           <legend>Deposit</legend>
           {coins.map((value) => (
@@ -122,7 +135,7 @@ function FirstVisit() {
             )}
           </fieldset>
         )}
-        <button type="button" className="big" disabled={!currency || step !== null} onClick={() => void start(elsewhere ? 'test wallet' : undefined)}>
+        <button type="button" className={free.best ? 'plain' : 'big'} disabled={!currency || step !== null} onClick={() => void start(elsewhere ? 'test wallet' : undefined)}>
           {step ? 'One moment' : `Start with ${inDollars(cents)}`}
         </button>
         {elsewhere && step === null && hasWallet() && (
@@ -130,9 +143,9 @@ function FirstVisit() {
         )}
         <p className="status" role="status">{step ?? problem ?? (offline ? "We can't reach our service right now. Try again in a minute." : '')}</p>
       </Payphone>
-      <aside className="side side-first">
-        <FreeLines />
-        <h1>{config?.collect?.freeLines.length ? 'Or pay for your own calls' : 'Start your phone'}</h1>
+      <aside className="side">
+        <FreeLines {...free} />
+        {free.best ? <h2>Or pay for your own calls</h2> : <h1>Start your phone</h1>}
         {config && !config.friendbotUrl && <p className="note">The contracts that hold the money are public code that hasn't been audited, so deposits stop at $5. Put in only what you mean to spend.</p>}
         <p>Your fingerprint, face or device PIN makes your account. We pay the network fees, so there is nothing to set up.</p>
         {elsewhere && <p>Your dollars are on {other.name}, Circle's own chain, and none are on Stellar. A test wallet in this browser pays from there, Circle moves the dollars across, and they reach your account a few seconds later. You need no Stellar money and no network fee.</p>}

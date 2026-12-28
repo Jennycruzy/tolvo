@@ -74,7 +74,7 @@ export function Directory() {
           {book.lines.length} company and office lines in the US and Canada. Each number was read on the organisation's own page on {day(book.checkedOn)}, and each entry links to that page. We have no connection with any of them.
         </p>
         <p className="lead">{HOLD_MINUTES} minutes on hold costs {dollars(rate * HOLD_MINUTES)}.</p>
-        {config?.typedCalls === 'off' && <p className="note">These lines can't be dialled from here right now. The public time lines on <Link href="/app">the phone</Link> may be open.</p>}
+        {config?.typedCalls === 'off' && <p className="note">{book.lines.some((line) => line.line) ? 'You can ring the lines with a Call button from here.' : 'These lines are here to read.'}{config.otherSite && <> <a href="/real">With your own money</a> you can dial every one of them.</>}</p>}
         <label className="field">
           <span>Find a line</span>
           <input type="search" value={wanted} placeholder="Bank, airline, tax, passport" onChange={(event) => setWanted(event.target.value)} />

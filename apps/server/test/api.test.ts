@@ -309,6 +309,7 @@ test('the two sites lead to each other, and the real-money one opens at the phon
   assert.equal((await get('/real')).headers.get('location'), '/app', 'alone, there is nowhere else to go');
   app = build(undefined, { otherSite: other });
   assert.equal((await get('/real')).headers.get('location'), `${other}/app`);
+  assert.equal((await get('/real/calls/abc')).headers.get('location'), `${other}/app/calls/abc`);
   assert.equal((await json(get('/api/config'))).otherSite, other);
   app = build(undefined, { otherSite: other, network: { ...TESTNET, friendbotUrl: null } });
   assert.equal((await get('/')).headers.get('location'), '/app');

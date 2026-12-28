@@ -3,18 +3,20 @@ import { askForPass } from '../lib/pool.ts';
 import { useSession } from '../lib/session.tsx';
 import { friendly } from '../lib/friendly.ts';
 
-/** Lines with money already behind them. One press and the phone rings: no account, no deposit. */
-export function FreeLines() {
+/** Companies shown before the reader asks for the rest. */
+const SHOWN = 6;
+
+/** Lines with money already behind them, and what it takes to ring one. */
+export function useFreeCall() {
   const { config, ringFree } = useSession();
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const free = new Set(config?.collect?.freeLines);
-  const lines = config?.lines.filter((line) => free.has(line.id)) ?? [];
-  if (lines.length === 0) return null;
-  // The government's clock first: a real phone made to be rung by anyone. The simulated line comes last.
-  const rank = (line: (typeof lines)[number]) => (!line.real ? 2 : line.company ? 1 : 0);
-  const companies = lines.some((line) => line.company);
   const full = config?.realCallsLeft === 0;
+  // The government's clock first: a real phone made to be rung by anyone. Then the line that always answers.
+  const rank = (line: { real: boolean; company: boolean }) => (line.company ? 2 : line.real ? 0 : 1);
+  const lines = (config?.lines.filter((line) => free.has(line.id)) ?? []).sort((a, b) => rank(a) - rank(b));
+  const best = lines.find((line) => !(line.real && full)) ?? null;
 
   const call = async (line: string) => {
     setBusy(line);
@@ -27,13 +29,23 @@ export function FreeLines() {
       setBusy(null);
     }
   };
+  return { lines, best, full, busy, problem, call };
+}
+
+/** One press and the phone rings: no account, no deposit. */
+export function FreeLines({ lines, full, busy, call }: ReturnType<typeof useFreeCall>) {
+  const { config } = useSession();
+  const [all, setAll] = useState(false);
+  if (lines.length === 0) return null;
+  const companies = lines.some((line) => line.company);
+  const shown = all ? lines : lines.slice(0, SHOWN);
 
   return (
     <section className="free" aria-label="Call free">
       <h1>Call free, right now</h1>
       <p>No account and no money needed. Each line has {config?.friendbotUrl ? 'test ' : ''}money behind it that pays for your call, second by second.</p>
       <ul className="companies">
-        {lines.sort((a, b) => rank(a) - rank(b)).map((line) => (
+        {shown.map((line) => (
           <li key={line.id}>
             <p><strong>{line.name}</strong><br />{line.real ? line.about : 'Simulated. A pip each second and your own voice back.'}</p>
             <button type="button" className="plain" aria-label={`Call ${line.name} free`} disabled={busy !== null || (line.real && full)} onClick={() => void call(line.id)}>
@@ -42,8 +54,8 @@ export function FreeLines() {
           </li>
         ))}
       </ul>
-      <p role="status">{problem ?? `${full ? "This hour's real calls are used up, but the echo line still answers. " : ''}${companies ? "A recorded menu answers the companies' lines. Please hang up before a person picks up unless you need one." : ''}`}</p>
-      {companies && <p>We put the money there ourselves. We have no connection with these companies.</p>}
+      {lines.length > SHOWN && !all && <button type="button" className="quiet" onClick={() => setAll(true)}>Show {lines.length - SHOWN} more companies</button>}
+      {companies && <p>A recorded menu answers the companies' lines. Please hang up before a person picks up unless you need one. We have no connection with these companies.</p>}
     </section>
   );
 }

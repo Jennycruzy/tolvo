@@ -114,14 +114,14 @@ if (NETWORK.collect) {
   console.log('');
 }
 
-// Whatever the README shows must exist. A hash or address nobody can find is treated as a failure.
+// Whatever the README and the recorded runs show must exist. A hash or address nobody can find is treated as a failure.
 if (NETWORK === TESTNET && existsSync('README.md')) {
-  const text = readFileSync('README.md', 'utf8');
+  const text = ['README.md', 'docs/recorded-runs.md'].filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8')).join('\n');
   const known = new Set([...evidence.runs, ...readEvidence(evidenceFile('mainnet')).runs].flatMap((run) => [...Object.values(run.transactions), run.deposit]).concat(['testnet', 'mainnet'].flatMap(readCollect).flatMap((run) => Object.values(run.transactions))));
   const hashes = [...new Set(text.match(/\b[0-9a-f]{64}\b/g) ?? [])];
   // Main network contracts named in the README are checked in the main network's own half.
   const contracts = [...new Set(text.match(/\bC[A-Z2-7]{55}\b/g) ?? [])].filter((address) => address !== MAINNET.collect!.contract && address !== MAINNET.fingerprintVerifier);
-  console.log(`README: ${hashes.length} hashes and ${contracts.length} contract addresses`);
+  console.log(`README and recorded runs: ${hashes.length} hashes and ${contracts.length} contract addresses`);
   for (const hash of hashes) {
     if (known.has(hash)) line(true, `${hash}`, 'a recorded run, checked above');
     else if ((await past(hash))?.successful) line(true, `${hash}`, `transaction in ledger ${(await past(hash))!.ledger}`);

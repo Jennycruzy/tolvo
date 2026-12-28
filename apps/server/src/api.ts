@@ -448,6 +448,8 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
   // The home page tells the story of the free site. The real-money one starts at the phone.
   if (config.otherSite && !network.friendbotUrl) app.get('/', (c) => c.redirect('/app'));
   app.get('/real', (c) => c.redirect(config.otherSite && network.friendbotUrl ? `${config.otherSite}/app` : '/app'));
+  // The home page links to a bill paid with real money. That bill lives on the other site.
+  app.get('/real/calls/:id', (c) => c.redirect(`${network.friendbotUrl ? config.otherSite ?? '' : ''}/app/calls/${encodeURIComponent(c.req.param('id'))}`));
   app.use('/*', serveStatic({ root: config.webRoot }));
   app.get('/app/*', serveStatic({ root: config.webRoot, path: 'app.html' }));
   app.get('/app', serveStatic({ root: config.webRoot, path: 'app.html' }));

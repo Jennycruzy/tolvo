@@ -1,44 +1,16 @@
-import { useEffect, useState } from 'react';
 import { Link } from '../lib/router.tsx';
-import { Drums, PayLine, Payphone, Window } from '../parts/Payphone.tsx';
+import { CompanyMoney, ExampleCall, PrintedBill, SignedSeconds } from '../parts/Scenes.tsx';
 
-/** Example rate, two cents a minute, for the picture on this page only. */
-const EXAMPLE_PER_SECOND = 0.02 / 60;
-/** The transaction that collected a call paid with real dollars. Its bill is in evidence/mainnet.json. */
+/** The call paid with real dollars that this page talks about. The run is in evidence/mainnet.json. */
 const PAID_CALL = 'https://stellar.expert/explorer/public/tx/eed7b17ebbe8cfa6647b17594248436692eed3f0b5f8693400917c00516807b2';
-const STOP_AT = 9;
-const DEAD_AT = 14;
-
-function ExampleCall() {
-  const [second, setSecond] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setSecond(DEAD_AT);
-    const timer = window.setInterval(() => setSecond((now) => (now >= DEAD_AT + 4 ? 0 : now + 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const stopped = second >= STOP_AT;
-  const dead = second >= DEAD_AT;
-  const shown = Math.min(second, DEAD_AT);
-  return (
-    <Payphone label="Example of a call">
-      <Window
-        dark={dead}
-        top={<><span>{dead ? 'Line dead' : stopped ? 'Payments stopped' : 'Talking'}</span><span>Paid until 0:{String(Math.min(shown + 5, DEAD_AT)).padStart(2, '0')}</span></>}
-        main={<><Drums seconds={shown} dark={dead} /><PayLine alive={!stopped} /></>}
-        bottom={<><span>${(shown * EXAMPLE_PER_SECOND).toFixed(4)}</span><span>of $2.00</span></>}
-      />
-      <div className={`stop stop-picture${stopped ? ' pressed' : ''}`} aria-hidden="true">Stop paying</div>
-      <p className="status">Example of a call at 2 cents a minute.</p>
-    </Payphone>
-  );
-}
+const PAID_BILL = '/real/calls/d652a769ff7623c97469b58a';
 
 export function Landing() {
   return (
     <div className="landing">
       <header className="bar">
         <Link href="/" className="logo">Tolvo</Link>
-        <nav aria-label="Main"><a href="#how">How it works</a><a href="#limits">Limits</a><Link href="/app">Open the phone</Link></nav>
+        <nav aria-label="Main"><a href="#how">How it works</a><a href="#companies">For companies</a><a href="#limits">Limits</a><Link href="/app">Open the phone</Link></nav>
       </header>
       <main>
         <section className="hero">
@@ -62,31 +34,36 @@ export function Landing() {
           <div>
             <p>You live abroad and you're paid in digital dollars. The only way back into your account is a US phone line. A chat app can't ring it, toll-free numbers often can't be reached from another country, and calling credit is usually sold by card.</p>
             <p>Tolvo takes the dollars you already hold. Open a page, dial, wait on hold and get it sorted. You pay only for the time you were on the line, and no card is involved.</p>
-            <ul className="numbers">
-              <li><strong>57</strong> bank, tax, airline and exam lines in <Link href="/app/directory">the directory</Link>, each with the official page its number came from</li>
-              <li><strong>23</strong> of them are toll-free numbers</li>
-              <li><strong>$0.80</strong> for forty minutes on hold</li>
-            </ul>
           </div>
+          <ul className="numbers">
+            <li><strong>57</strong> bank, tax, airline and exam lines in <Link href="/app/directory">the directory</Link>, each with the official page its number came from</li>
+            <li><strong>23</strong> of them are toll-free numbers, which often can't be reached from abroad</li>
+            <li><strong>$0.80</strong> for forty minutes on hold</li>
+          </ul>
         </section>
 
         <section className="band ink" id="how">
           <h2>The payment is what keeps the line alive</h2>
-          <div className="steps">
-            <p><strong>Put in a dollar or two, in USDC or XLM.</strong> It sits in a contract on Stellar that can only pay us for seconds you approve.</p>
-            <p><strong>Talk.</strong> Your browser signs a new total each second. Nothing goes to the network while you speak.</p>
-            <p><strong>Stop paying and the line dies.</strong> You are never more than five seconds ahead.</p>
-            <p><strong>Hang up.</strong> One transaction collects the seconds you used. The rest waits for your next call, or goes back to you.</p>
-          </div>
+          <SignedSeconds />
         </section>
 
-        <section className="band split paper" id="companies">
+        <section className="band split paper with-picture" id="companies">
           <h2>Or let the company pay</h2>
           <div>
             <p>Bank of America tells customers abroad to <a href="https://www.bankofamerica.com/customer-service/contact-us/international/" target="_blank" rel="noreferrer">call collect through their country's operator</a>, so the bank pays for the call. You have to find an operator who still does that.</p>
             <p>With Tolvo a company puts money behind its line on Stellar and shares a link. Anyone with the link rings free. The company can stop at any moment, and what callers didn't use comes straight back.</p>
             <p>It takes about a minute: type your number, we ring it with a code, and it's your line. <Link href="/app/company">Add your own number</Link>, or try it with one of ours.</p>
           </div>
+          <CompanyMoney />
+        </section>
+
+        <section className="band trust">
+          <div>
+            <h2>You don't have to trust us with the money</h2>
+            <p>We can't take more than your browser signed. This is the bill from that one-cent call. Every bill can be checked like this, in your own browser, against a public Stellar node.</p>
+            <p>If we vanished tomorrow, your fingerprint alone gets the rest back. <Link href="/app/money">There's a button</Link> that lets you try exactly that.</p>
+          </div>
+          <PrintedBill bill={PAID_BILL} transaction={PAID_CALL} />
         </section>
 
         <section className="band ink">
@@ -98,15 +75,7 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="band split paper">
-          <h2>You don't have to trust us with the money</h2>
-          <div>
-            <p>We can't take more than your browser signed. Every bill can be checked in your own browser against a public Stellar node.</p>
-            <p>If we vanished tomorrow, your fingerprint alone gets the rest back. There's a button that lets you try exactly that.</p>
-          </div>
-        </section>
-
-        <section className="band split" id="limits">
+        <section className="band split paper small-print" id="limits">
           <h2>What it doesn't do</h2>
           <ul className="limits">
             <li>It can't reach emergency services. Use a normal phone.</li>
@@ -115,6 +84,12 @@ export function Landing() {
             <li>This site gives you free test money, and rings two US government time lines, ten company lines and a simulated echo line, a few times an hour. <a href="/real">With your own USDC or XLM</a> you can dial any line in the directory and talk for ten minutes.</li>
             <li>Deposits are capped at $5, because the contracts are unaudited.</li>
           </ul>
+        </section>
+
+        <section className="band finish">
+          <h2>Ring a real phone. This one's on us.</h2>
+          <Link href="/app" className="button">Make a free call</Link>
+          <p>No account and no card. The US government's clock usually picks up in about ten seconds.</p>
         </section>
       </main>
       <footer className="bar"><span>Tolvo</span><Link href="/app">Make a call</Link></footer>

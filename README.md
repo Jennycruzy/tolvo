@@ -2,7 +2,9 @@
 
 **Call real phones from your browser and pay by the second. Hang up, and the rest of your money is still yours.**
 
-[Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
+![A call on the echo line. Stop paying is pressed, the seconds already paid for run out, and the line dies](docs/img/line-dies.gif)
+
+[Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
 Your bank froze your card while you live abroad. The only way back in is a US phone line, and calling credit is usually sold by card: the one that
 just stopped working. **Tolvo takes the digital dollars you already hold.** Open a web page, tap once with your fingerprint, put in a dollar or
@@ -21,8 +23,6 @@ board. And companies that want those people to reach them free. [More on them](#
   That runs on [our own Stellar contract](contracts/collect/src/lib.rs), live on the main network.
 - **You don't have to trust us.** We can never collect more than you signed, you can take the rest back even if we are gone, and every bill
   can be checked in your own browser.
-
-![The call screen a few seconds after Stop paying was pressed](docs/img/stopped-paying.png)
 
 The seconds already paid for run out, our server hangs up at that moment, and the contract on Stellar holds us to what you signed. It is
 the one rule the whole product is built on: **seconds talked never pass seconds paid.**
@@ -123,7 +123,7 @@ All of them are optional. Copy [`.env.example`](.env.example) to `.env` to chang
 | `NUMBER_HASH_KEY` | Turns dialled numbers into marks, so none is stored, and encrypts the numbers companies add | Random, made at each start |
 | `PORT`, `HOST`, `DATABASE_PATH` | Where it listens and keeps its records | `8890`, `127.0.0.1`, `data/tolvo.sqlite` |
 
-### Other commands
+<details><summary><strong>Every other command</strong></summary>
 
 ```
 npm run demo                              # the whole loop without a browser
@@ -142,6 +142,8 @@ CURRENCY=ARC node e2e/loop.ts http://localhost:8890   # the same, paid with doll
 node e2e/wallet.ts http://localhost:8890  # paid from a visitor's own wallet on Arc
 node e2e/money.ts http://localhost:8890   # add to a deposit, send it all back, start again in the other currency
 ```
+
+</details>
 
 ### Real phone calls
 
@@ -185,7 +187,7 @@ Never use it for emergency calls.
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **[Pay with real money](https://tolvo-real.38.49.219.205.sslip.io/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to ten minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Make the service vanish**, on the [Money](https://tolvo.38.49.219.205.sslip.io/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | about 25 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
+| `npm run verify` | about 25 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
 | `npm test` | under a minute | 183 tests of the money rules, the call rules, the fees we pay and the bill check. |
@@ -221,69 +223,6 @@ most the call could cost aside before the phone rang, then paid for the 21 secon
 
 These are our recorded runs. `node scripts/verify.ts mainnet` checks all three again
 on public Stellar servers, without asking ours.
-
-### A real phone call, paid in test dollars
-
-A Chrome visit to the free site rang the US government's time line in Colorado. The browser stopped paying and the real
-phone line dropped 4.7 seconds later. We billed 14 seconds, the phone company recorded 14, and one Stellar
-transaction collected 0.0046676 USDC. Then the visitor took the rest back with our service switched off.
-
-| Account made | Deposit opened | Call collected | Asked for the rest | Rest returned |
-|---|---|---|---|---|
-| [`58264e0a…283eab`](https://stellar.expert/explorer/testnet/tx/58264e0a432dc0c28868aafc8c610d5cd87d67959d5a317aa6feed3865283eab) | [`45b19d5a…b76a2d`](https://stellar.expert/explorer/testnet/tx/45b19d5a3d7e104a668a8259c43537a3b23b876cbef2762f6d9c8ff39ab76a2d) | [`98c7aa98…29715e`](https://stellar.expert/explorer/testnet/tx/98c7aa984c6da9dc4fbbb99c94f4a9b75c891dc9c07bc12c773f9a197229715e) | [`e6cc08af…db893f`](https://stellar.expert/explorer/testnet/tx/e6cc08af78f22ba63bdc10bff440bb5c3248205f813ae33c94f4df7d60db893f) | [`65bc5d00…44f2fe`](https://stellar.expert/explorer/testnet/tx/65bc5d009ea1c0d91fb43810353b9df8644bfe8397716f9249f370ff6944f2fe) |
-
-![The bill for a call to a real phone line, with seven checks, each answered Yes](docs/img/real-call-bill.png)
-
-### A call to a real company line
-
-The same page then rang a line from our directory: Wells Fargo's number for credit card customers outside the US. A
-recorded voice answered with "Thank you for calling Wells Fargo" and read out its menu. Then the browser stopped paying,
-and the line dropped 4.1 seconds later. We billed 25 seconds, the phone company recorded 25, and
-the caller paid 0.008335 USDC. We have no connection with Wells Fargo.
-
-| Account made | Deposit opened | Call collected |
-|---|---|---|
-| [`4d8bfd65…1c7d9c`](https://stellar.expert/explorer/testnet/tx/4d8bfd65f360a034f396762ca23d9d44fffa4610be310c31fb6c7275ec1c7d9c) | [`9a158a96…fc7d31`](https://stellar.expert/explorer/testnet/tx/9a158a9672dd8e5d76c0cff19aefadc724ae4b4d02d3309f1f774f32dffc7d31) | [`19407e8c…9c0914`](https://stellar.expert/explorer/testnet/tx/19407e8cb17714cd1a1676f6734e8b93eece796b9b9504a9c0685b036c9c0914) |
-
-This visit ends at the bill: a public Stellar node refused a request when the refund was asked for, and the page gave up.
-It now asks again, and `FLAKY=1 node e2e/loop.ts` runs a whole visit in which the node
-refuses the first request of each kind while the money is taken back.
-
-### Paid from another chain
-
-This caller had no money on Stellar. They paid 2 USDC on Arc, and 12 seconds later it was in their account on Stellar, paying
-for a call by the second. They needed no XLM and paid no transfer fee. This run rang the echo line.
-
-| Paid on Arc | Arrived on Stellar | Deposit opened | Call collected | Asked for the rest | Rest returned |
-|---|---|---|---|---|---|
-| [`0x0dac9603…9bb9c4`](https://explorer.testnet.arc.io/tx/0x0dac9603908163e00979a61b3487bdd045ffa2d4cdc23ac74eeff479629bb9c4) | [`de4cc6a1…785fd7`](https://stellar.expert/explorer/testnet/tx/de4cc6a12c9bd84b89c46911c4d9140952b9d5d85a1d54f4752d25e04f785fd7) | [`40c5317a…021128`](https://stellar.expert/explorer/testnet/tx/40c5317a61ea6cd1f2f90d5354a16e309840d4ed5baa5a0c43bf979d36021128) | [`ba787c0b…b513e5`](https://stellar.expert/explorer/testnet/tx/ba787c0b45024ca5ca6108acce3ff3a957fd84182a197928c6fe983896b513e5) | [`68c626b0…a7f974`](https://stellar.expert/explorer/testnet/tx/68c626b06000a946daecd021bb24d284d642e2d91e0b6c02f9eadfce28a7f974) | [`3328456c…494bea`](https://stellar.expert/explorer/testnet/tx/3328456cf778bbfd620ebdc7241343f5b0e5b1ad30d45d6537fc074857494bea) |
-
-### The whole loop, in dollars and in XLM
-
-Four more runs, on the echo line, are recorded in [`evidence/testnet.json`](evidence/testnet.json): two made by real Chrome visits to the
-live site with a fingerprint account, and two made by the headless demo. One of each paid in dollars and one in XLM.
-Every line is on Stellar's test network.
-
-| Step | Chrome visit, dollars (USDC) | Chrome visit, XLM | Headless demo, dollars (USDC) | Headless demo, XLM |
-|---|---|---|---|---|
-| Fingerprint account made, our service paid the fee | [`bee1d31b…452d55`](https://stellar.expert/explorer/testnet/tx/bee1d31b9d0e6a7d30b37c1d8caa429f078cee3c772cfe09dc93284d62452d55) | [`2233af63…84ba63`](https://stellar.expert/explorer/testnet/tx/2233af636ac4351e4ada544d083d642d70e6c573f5a3e7171fd6c64adf84ba63) |  |  |
-| Deposit opened | [`47ed34ef…9ae026`](https://stellar.expert/explorer/testnet/tx/47ed34efcb7b6d3064b93d5eddf029e9aa06d9bb9dcffb249e997fea7c9ae026) | [`cf9df5f9…13fae7`](https://stellar.expert/explorer/testnet/tx/cf9df5f96a27018d237f8486472a5f2d47453fd2fe8e40f8a6fcc7b0b513fae7) | [`3660a7ce…c472e4`](https://stellar.expert/explorer/testnet/tx/3660a7ce6ac2f693620e5b0248fae5bfdaeed55a294bff0fbf68a3bd62c472e4) | [`81a940f9…e5c6db`](https://stellar.expert/explorer/testnet/tx/81a940f9ba0154bf6ff44bb614a77cae5f672ef0287e8952629062ce10e5c6db) |
-| 14 seconds collected, in one transaction | [`5e55ed0c…2c893b`](https://stellar.expert/explorer/testnet/tx/5e55ed0ca6f7bcdfb3905e921bb7dc479c289ff6710bd59e980bcd05572c893b) | [`9f9cd5e2…df694a`](https://stellar.expert/explorer/testnet/tx/9f9cd5e2ee78b43f2d9374c1f87e915f792431249b45b8cf46c755758ddf694a) | [`bd99718c…ad5f7b`](https://stellar.expert/explorer/testnet/tx/bd99718c5628cca90e48338f962129e6a9bcd464cf0bbc2c2478d47ba8ad5f7b) | [`9cbb3e25…03e6d5`](https://stellar.expert/explorer/testnet/tx/9cbb3e2519946edda259909077a3921cf9954a6a6bc6bc996e19dcd06d03e6d5) |
-| Caller asked for the rest, with our service switched off | [`3014ed1e…f7045f`](https://stellar.expert/explorer/testnet/tx/3014ed1e1f54624b86e30c49048c2cc9b311f4bd612761a2605933c521f7045f) | [`6e56ae34…d777ae`](https://stellar.expert/explorer/testnet/tx/6e56ae34d1e2f8a490d1166a324768c7af9c88e3b29361d15aee81f49ed777ae) | [`f8edfa91…8e9ea0`](https://stellar.expert/explorer/testnet/tx/f8edfa91d4d5c1ec13f2384fa1949ca51196a3a2adbf2460629a9a938c8e9ea0) | [`9f645870…f0a755`](https://stellar.expert/explorer/testnet/tx/9f645870d1115ebfde05c5f222ad68e067001dbbcd183d7ff57b69cf1ef0a755) |
-| The rest returned to the caller | [`5bb2c6ff…ab8cdd`](https://stellar.expert/explorer/testnet/tx/5bb2c6ff694aa9a7a663e2d57f800a89e55d361bace52aa8ecec722f7cab8cdd) | [`633d43ca…5e2cfb`](https://stellar.expert/explorer/testnet/tx/633d43ca203a8ef93f8fd4d8b2dd9106f12b4a5237ce21899959aaf1595e2cfb) | [`faea559f…6aba07`](https://stellar.expert/explorer/testnet/tx/faea559f208d99d6afe44e70ceca5410f1d75549ffb5bf9d7dcbd254326aba07) | [`2fad8f3b…10680a`](https://stellar.expert/explorer/testnet/tx/2fad8f3be85a17b8114c2f5ba6506371468ec113c3158903913e7c37f310680a) |
-| The deposit | [`CCVKAJ27…YFJL7`](https://stellar.expert/explorer/testnet/contract/CCVKAJ272N3ORJ5JERKBNNRJSKQTOGUL32XWY7HCC5AKW3NI557YFJL7) | [`CCHC4EWR…PMSWF`](https://stellar.expert/explorer/testnet/contract/CCHC4EWRTDUFZXGGDD6VDLAWTHNXOARLOQTQNHHKQHSNO4SWHV7PMSWF) | [`CANKTE42…GVXNV`](https://stellar.expert/explorer/testnet/contract/CANKTE42FGTXRG62KJDABKVZIFMOHX726XTBUPMXVOWCUZSDT37GVXNV) | [`CBDOOUIG…NWYNF`](https://stellar.expert/explorer/testnet/contract/CBDOOUIGW6WMOHRS6LEOYWBANFSFAK3IDRFFZAHD6Q4CQGX7KO7NWYNF) |
-| The bill | 0.0046676 USDC | 0.0389746 XLM | 0.0046676 USDC | 0.0390474 XLM |
-
-What the runs stand on: deposit contract code `aec4018844380c755946487a0b8d25b9665d17373f75a2e5731f1e0d8f7a3565`,
-fingerprint account code `c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1`, test USDC
-`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` and the XLM price feed
-`CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`. The real call's deposit is
-`CAQA75KEB33HTD63QIJW2BXNFKNN3NF52XU5MHE6FSGUVDLP7IYVDE6V`.
-
-`npm run verify` prints PASS or FAIL for every transaction and address above, and for each run it also confirms that the deposit ended
-empty, that our service paid the fees while the visitor signed up, and that our service's account took no part in the
-refund. It reads a public Stellar node and Stellar's public history service, so it keeps working after a node has
-dropped old transactions. If the test network is reset, it says so instead of failing.
 
 ### Every bill can be checked by the person who paid it
 
@@ -349,14 +288,7 @@ lines opened within the same few seconds were promised the same number and the s
 and read out six digits, and it types them back. Only the account that proved the number can put money behind it: the pool on Stellar names
 that account, and our server refuses any other. Whoever answers can press 9 and is never rung again.
 
-Four recorded calls on the free site, which `npm run verify` checks again:
-
-| | Set aside before ringing | Stopped | Collected | Measured |
-|---|---|---|---|---|
-| A caller with no account rings a real phone, the US time line, free | [`b4215812…`](https://stellar.expert/explorer/testnet/tx/b4215812ee4bed68c76f2f210c399cd159660606729965266aec7a3892a2bcdd) | | [`19ea8b8a…`](https://stellar.expert/explorer/testnet/tx/19ea8b8a0264f71a58461023bc6ce96e4de987fef4464d317fa53e0eff5bf15b) | Answered 13 s after the first press |
-| A company stops its line during a call | [`2bc9bbe4…`](https://stellar.expert/explorer/testnet/tx/2bc9bbe4b8d1628d7612dddc65fa631bc207fc4deae704358d3f6f2c32c6e8f5) | [`8ff842ba…`](https://stellar.expert/explorer/testnet/tx/8ff842ba3aca872aad59f594142a39975db779a3479a8a224b37a75b96a92b75) | [`0130670d…`](https://stellar.expert/explorer/testnet/tx/0130670d37ca08b4a04546204562ed3b717b83fb4a3d21299b9295625c23df74) | The caller's line dropped 5.9 s after the stop was pressed |
-| The time line again, with the phone company's signature on the bill | [`9822742e…`](https://stellar.expert/explorer/testnet/tx/9822742e64e57ee293c52d4e2ce4106a5c1c92c866dc401ce9e8788230d49105) | | [`276fe488…`](https://stellar.expert/explorer/testnet/tx/276fe488c3007c0a3f313c68f2e4d8049e0f0b6e550176001493956e5cccf2eb) | 13 seconds by our count and by theirs, eight checks answered Yes |
-| A company stops its line again | [`d46fa188…`](https://stellar.expert/explorer/testnet/tx/d46fa1888c053adc9f4d91ad289f24640707b64fb43df2e67813eaffcc448eab) | [`37271ce4…`](https://stellar.expert/explorer/testnet/tx/37271ce463bd28592885bc9e077249d9e6d8f0124a52273fa1de372f4476df04) | [`e59477c5…`](https://stellar.expert/explorer/testnet/tx/e59477c5e30ec0ebe1bccbe7eb748baab0372d246710d63105c6f69fb1abc972) | Dropped 6.0 s after the stop |
+The [recorded runs](docs/recorded-runs.md#collect-calls) show it on Stellar, call by call.
 
 ## Who it is for
 
@@ -419,23 +351,13 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 |---|---|---|
 | We collect more than you talked | The contract pays only a total your browser signed, and we collect the total for the exact second the call ended, not the furthest one we hold. The bill check shows it either way. | `bills the exact second, not the furthest one signed` · `hanging up early never collects the seconds paid ahead` |
 | You talk without paying | The line is not connected until five seconds are paid for, and it drops when talked reaches paid. | `nothing rings until five seconds are paid for` · `talked never passes paid, and the charge is always rate times seconds` |
-| You take the deposit back in the middle of a call | The server re-reads the deposit before the phone rings, when it is answered, and every ten seconds after that. When it sees money leaving it ends the call and collects the seconds used, well inside the waiting time. | `taking the money back mid-call ends the call and still collects it` · `the deposit is looked at again before the phone rings, and once more when it is answered` |
-| Someone saves up a price and uses it after another call, so its first seconds are already paid for | A price holds only while nothing has happened to the deposit since it was given. | `a price given before another call cannot be used after it, or its first seconds would be free` |
-| Someone opens a look-alike deposit | The code and every setting are read from Stellar before a call is priced. | `refuses look-alike deposits` |
-| We invent a real call, or change what it cost us | The phone company's signed charge names the bill, and the check refuses a changed, borrowed or home-made one. | `a changed, borrowed or home-made charge is refused` |
-| Someone forges a message from the phone company | Messages count only with the phone company's signature and a fresh time. | `accepts only fresh messages signed by the phone company` |
 | A company is billed for a call that was over, or never happened | The contract compares the seconds with its own clock and with the moment the company stopped the line. A call nobody answers is released at once. If Stellar's answer to our own request is lost, the server looks on the ledger for the money and frees it. | `a_call_can_never_cost_more_than_the_clock_allows` · `seconds after the stop are never billed, even if the caller signed them` |
-| Someone uses the browser phone without paying | Every browser call is held by the phone company until our server, having seen payment, connects it. | `hangs up a browser call that nobody paid for` |
 | Our fee account is drained | Fees are paid only for making an account, opening a deposit or a company's line set up our way, and the owner's own few requests on it. Paying a fee means signing the transaction, so every one is checked after its trial run and refused if our signature would also approve moving our money. | `refuses any deposit setting we did not choose` · `paying a stranger's fee never approves moving our own money` |
-| Someone makes accounts all day at our cost, where fees are real money | Three accounts a day for one visitor, and a daily ceiling for everyone. Above it new visitors wait, and taking money out still works. Requests still on their way count too. | `where fees are real money, a day has a ceiling, and taking money out still works above it` · `many requests at once cannot slip under the day's fee ceiling together` |
-| One visitor stops the service for everyone | A malformed address or an oversized message closes that visitor's own connection and nothing else. | `no address, however malformed, can stop the service` · `a message that is too long closes its own connection and nothing else` |
 | Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
 | Our service disappears | You ask the contract for the rest and take it after the wait. Six of the seven recorded runs end this way (the other stops at the bill), and in the four Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
 | The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
-| Dollars paid on another chain get lost on the way | The browser keeps the payment until it is used, and the server keeps trying to deliver it after the visitor has gone. A failed step or a reload uses the same payment again. A payment not addressed through Circle's forwarder to a Stellar account is never delivered by us. | `a payment is delivered once, however many times the browser asks` · `FLAKY=1 node e2e/wallet.ts` |
-| Someone adds a phone that isn't theirs | The code is read out on that phone, works for ten minutes and allows five tries. One phone is rung with a code at most twice a day, everyone together gets three a day on each site, and pressing 9 stops them for good. | `a number becomes a line only after its code is typed back` · `nobody can be pestered with codes` · `pressing 9 stops every later call to that phone, even on a line already added` |
-| A company's own number leaks | It is kept encrypted, because callers have to reach it. The contract and the bill carry a random name instead. | `the number is sealed in the database, and its line does not give it away` |
-| Your dialled numbers leak | They are never stored. Limits use a keyed one-way mark. No number appears on a bill, in a log or in this repository. | `real lines are limited, and the dialled number is stored nowhere` |
+
+The [full list](docs/safety.md) has 19 of these, each with the test that holds it.
 
 ### The limits, in one place
 
