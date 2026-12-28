@@ -20,7 +20,7 @@ try {
     if (scripts) {
       await page.getByText('Payments stopped').waitFor({ timeout: 15_000 });
       if (shots) await page.screenshot({ path: `${shots}/home-${name}-${width}.png` });
-      await page.getByRole('link', { name: 'Call a company free' }).click();
+      await page.getByRole('link', { name: 'Make a free call now' }).click();
       await page.waitForURL('**/app');
       await page.reload();
       await page.locator('.payphone, .lines, main').first().waitFor();

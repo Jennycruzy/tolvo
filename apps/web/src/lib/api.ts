@@ -38,6 +38,8 @@ export interface CollectConfig {
   freeLines: string[];
   /** Lines a visitor can put money behind. */
   companyLines: string[];
+  /** Whether a company can add its own number, by hearing a code on it. */
+  ownNumber: boolean;
 }
 
 export interface Receipt {

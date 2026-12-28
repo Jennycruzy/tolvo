@@ -18,6 +18,7 @@ import { NotSponsored, readSponsored } from './fees.ts';
 import { CHECKED_ON, LISTED, isListed } from './directory.ts';
 import { LINES } from './lines.ts';
 import { readNumber } from './numbers.ts';
+import type { OwnLines } from './own-lines.ts';
 import type { TelnyxLine } from './phone/telnyx.ts';
 import type { Prices } from './prices.ts';
 import type { CallRow, Store } from './store.ts';
@@ -35,6 +36,8 @@ interface Parts {
   arrivals?: Arrivals;
   /** Absent where our own contract is not deployed: nobody can pay for someone else's call there. */
   collect?: Collect;
+  /** Absent where we cannot ring a company with a code. */
+  ownLines?: OwnLines;
 }
 
 /** Accounts one visitor can have us pay for in a day, where fees are real money. */
@@ -77,7 +80,7 @@ function receipt(row: CallRow, chain: Chain, store: Store) {
   };
 }
 
-export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals, collect }: Parts): Hono {
+export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals, collect, ownLines }: Parts): Hono {
   const app = new Hono();
   const pace = new Pace();
   const { network } = config;
@@ -150,6 +153,8 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
         freeLines: shownLines.filter((line) => free.has(line.id)).map((line) => line.id),
         /** Lines a visitor can put money behind. */
         companyLines: shownLines.filter((line) => canSponsor(line.id)).map((line) => line.id),
+        /** Whether a company can add its own number here. */
+        ownNumber: ownLines?.open ?? false,
       } : null,
       realCalls,
       typedCalls: realCalls ? config.typedCalls : 'off',
@@ -191,7 +196,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       knownCaller: (address) => store.isCaller(address),
       // The price may have moved a little between the page asking and the visitor approving.
       leastPrice: (token) => (least.has(token) ? (least.get(token)! * 95n) / 100n : null),
-      poolLine: canSponsor,
+      poolLine: (line, sponsor) => collect?.mayFund(line, sponsor) ?? false,
       knownPool: (pool) => collect !== undefined && store.deposit(poolName(collect.contract, pool)) !== undefined,
     });
     if (wanted.kind === 'use_deposit' && store.deposit(wanted.deposit)?.service_gone) throw new Refusal('SERVICE_GONE');
@@ -310,6 +315,22 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
     const { line, pass } = await read<{ line?: string; pass?: string }>(c);
     if (!collect || typeof line !== 'string' || !StrKey.isValidEd25519PublicKey(pass ?? '')) throw new Refusal('BAD_REQUEST');
     return c.json(collect.invite(line, pass!));
+  });
+
+  // A company adds its own number. We ring it once and read out a code.
+  app.post('/api/own-lines', async (c) => {
+    const who = visitor(c);
+    pace.check(who, 'own-lines', 5);
+    const { number, account } = await read<{ number?: string; account?: string }>(c);
+    if (!ownLines || typeof number !== 'string' || number.length > 40 || !StrKey.isValidContract(account ?? '')) throw new Refusal('BAD_REQUEST');
+    return c.json(await ownLines.ask(number, account!, who));
+  });
+
+  app.post('/api/own-lines/:claim/code', async (c) => {
+    pace.check(visitor(c), 'codes', 10);
+    const { code } = await read<{ code?: string }>(c);
+    if (!ownLines || !/^\d{6}$/.test(code ?? '')) throw new Refusal('CODE_WRONG');
+    return c.json(ownLines.confirm(c.req.param('claim'), code!));
   });
 
   // The calls made on a company's money. The company sees how long each lasted, never who called.

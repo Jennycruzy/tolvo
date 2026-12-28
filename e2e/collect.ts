@@ -49,7 +49,7 @@ async function free(): Promise<void> {
   const { page, done } = await openSite('/', width);
   try {
     // The real-money site opens at the phone, without the front page.
-    const front = page.getByRole('link', { name: 'Call a company free' }).first();
+    const front = page.getByRole('link', { name: 'Make a free call now' }).first();
     if (!new URL(page.url()).pathname.startsWith('/app')) await front.click();
     const button = page.getByRole('button', { name: `Call ${LINE} free` });
     await button.waitFor({ timeout: 60_000 });

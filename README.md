@@ -4,9 +4,9 @@
 
 [Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://tolvo.38.49.219.205.sslip.io) · [Live site, real money](https://tolvo-real.38.49.219.205.sslip.io/app) · [How it works](docs/how-it-works.md) · [Recorded runs](evidence/testnet.json) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
-Your bank locks your account while you live abroad, and the only way back in is a US phone line. A chat app can't ring it, and Skype
-closed in May 2025. With Tolvo you open a web page, tap once with your fingerprint, put in a dollar or two (USDC or XLM), and dial. No app,
-no card, no email, no password. Forty minutes on hold costs $0.80.
+Your bank froze your card while you live abroad. The only way back in is a US phone line, and calling credit is usually sold by card: the one that
+just stopped working. **Tolvo takes the digital dollars you already hold.** Open a web page, tap once with your fingerprint, put in a dollar or
+two (USDC or XLM), and dial. No app, no card, no email, no password. Forty minutes on hold costs $0.80.
 
 **Who it is for:** people who live outside the US, are paid in digital dollars, and have to ring a US or Canadian bank, tax office, airline or exam
 board. And companies that want those people to reach them free. [More on them](#who-it-is-for).
@@ -16,7 +16,8 @@ board. And companies that want those people to reach them free. [More on them](#
   the phone company's in all three.
 - **The payment is the phone line.** Your browser signs for one more second, every second. Stop paying and a real phone line drops
   about four seconds later.
-- **A company can pay instead.** It puts money behind its line and shares a link, and anyone with the link rings free, with no account.
+- **A company can pay instead.** It adds its own number by hearing a code on it, puts money behind the line and shares a link. Anyone with
+  the link rings free, with no account.
   That runs on [our own Stellar contract](contracts/collect/src/lib.rs), live on the main network.
 - **You don't have to trust us.** We can never collect more than you signed, you can take the rest back even if we are gone, and every bill
   can be checked in your own browser.
@@ -118,7 +119,8 @@ All of them are optional. Copy [`.env.example`](.env.example) to `.env` to chang
 | `COLLECT_KEY`, `FEE_KEY` | Two Stellar accounts: one collects, one pays network fees | Throwaway test accounts, made at each start |
 | `STELLAR_NETWORK` | `testnet`, `mainnet` or `rehearsal` | `testnet` |
 | `TELNYX_API_KEY`, `TELNYX_CONNECTION_ID`, `TELNYX_PUBLIC_KEY`, `CALLER_NUMBER` | Real phone calls | The echo line only |
-| `NUMBER_HASH_KEY` | Turns phone numbers into marks, so none is stored | Random, made at each start |
+| `TELNYX_CODE_APP_ID` | Lets a company add its own number by hearing a code on it | Our lines only |
+| `NUMBER_HASH_KEY` | Turns dialled numbers into marks, so none is stored, and encrypts the numbers companies add | Random, made at each start |
 | `PORT`, `HOST`, `DATABASE_PATH` | Where it listens and keeps its records | `8890`, `127.0.0.1`, `data/tolvo.sqlite` |
 
 ### Other commands
@@ -130,7 +132,7 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers above
-npm test                                  # 154 tests
+npm test                                  # 164 tests
 (cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
 npm run soak                              # work the deployed contract hard on the test network, about two minutes
 node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
@@ -161,7 +163,7 @@ main network's rules, and `e2e/real-money.ts` is the whole visit in Chrome.
 
 | | |
 |---|---|
-| Money behind the lines | Ours: test money on the free site, real XLM on the real-money one. The companies listed are not partners. A visitor playing the company can choose the echo line or one of the US time lines, never a company's line. |
+| Money behind the lines | Ours: test money on the free site, real XLM on the real-money one. The companies listed are not partners. A company can add its own number, or try it with the echo line or a US time line. Nobody can put money behind a listed company's line. |
 | Accounts, deposits, signed totals, collection, refunds | Real. The free site runs on Stellar's test network and the real-money site on its main network. Every one has a transaction you can look up. |
 | The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
 | The phone network | Real. Calls go through Telnyx. The free site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://tolvo.38.49.219.205.sslip.io/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
@@ -186,7 +188,7 @@ Never use it for emergency calls.
 | `npm run verify` | about 25 seconds | Every transaction in the tables below is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | under a minute | 154 tests of the money rules, the call rules and the bill check. |
+| `npm test` | under a minute | 164 tests of the money rules, the call rules and the bill check. |
 | [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
 
 ## Check it yourself
@@ -343,7 +345,9 @@ once took 50 calls and 155 attempts to cheat: seconds that had not passed, someo
 aside. All 155 were refused, and Stellar matched a separate count after each of the 110 steps. The soak also found a fault, now fixed: two
 lines opened within the same few seconds were promised the same number and the second one failed. It is now sent again and gets the next.
 
-Today the money behind the lines on the site is ours.
+**A company adds its own line** on [the company page](https://tolvo.38.49.219.205.sslip.io/app/company). It types a US or Canadian number, we ring it
+and read out six digits, and it types them back. Only the account that proved the number can put money behind it: the pool on Stellar names
+that account, and our server refuses any other. Whoever answers can press 9 and is never rung again.
 
 Four recorded calls on the free site, which `npm run verify` checks again:
 
@@ -361,8 +365,8 @@ their account, the tax office, an airline, an exam board. As an example, picture
 account is frozen and whose only way back in is a phone line that opens at 8 a.m. Eastern.
 
 That call is harder than it should be. Toll-free numbers often cannot be reached from abroad. A chat app cannot ring a
-bank. Calling credit is bought in advance, by card, in blocks you may never use. Skype did this job for about twenty
-years and closed in May 2025.
+bank. Skype did this job for about twenty years and closed in May 2025. Calling credit is bought in advance, usually by card, and
+the card is exactly what a frozen account takes away. The dollars in their wallet still work.
 
 With Tolvo they keep a small deposit in the dollars they are already paid in, dial, wait on hold, talk, hang up, and
 see what it cost. US and Canadian numbers
@@ -374,7 +378,8 @@ was read from the organisation's own page, and each entry links to that page. An
 listed. We have no connection with any of them.
 
 Browser calling is not new. [Yadaphone](https://www.capterra.co.uk/software/1079396/Yadaphone), for one, sells it at a
-similar price, from credit that starts at $5. The difference is who holds the money. With calling credit, you pay
+similar price, from credit that starts at $5, paid through Stripe. The first difference is what you need to have: Tolvo needs no card and no
+bank account, only USDC or XLM. The second is who holds the money. With calling credit, you pay
 first and the company keeps the balance and the meter. Here the balance stays in a contract that pays only for seconds
 your browser signed, the bill can be checked without us, and what is left comes back without asking us.
 
@@ -426,6 +431,8 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | Our service disappears | You ask the contract for the rest and take it after the wait. Six of the seven recorded runs end this way (the other stops at the bill), and in the four Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
 | The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://tolvo.38.49.219.205.sslip.io/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
 | Dollars paid on another chain get lost on the way | The browser keeps the payment until it is used, and the server keeps trying to deliver it after the visitor has gone. A failed step or a reload uses the same payment again. A payment not addressed through Circle's forwarder to a Stellar account is never delivered by us. | `a payment is delivered once, however many times the browser asks` · `FLAKY=1 node e2e/wallet.ts` |
+| Someone adds a phone that isn't theirs | The code is read out on that phone, works for ten minutes and allows five tries. One phone is rung with a code at most twice a day, everyone together gets three a day on each site, and pressing 9 stops them for good. | `a number becomes a line only after its code is typed back` · `nobody can be pestered with codes` · `pressing 9 stops every later call to that phone, even on a line already added` |
+| A company's own number leaks | It is kept encrypted, because callers have to reach it. The contract and the bill carry a random name instead. | `the number is sealed in the database, and its line does not give it away` |
 | Your dialled numbers leak | They are never stored. Limits use a keyed one-way mark. No number appears on a bill, in a log or in this repository. | `real lines are limited, and the dialled number is stored nowhere` |
 
 What you do trust us with: we hold signatures for up to five seconds past the end of your call, worth under a fifth of

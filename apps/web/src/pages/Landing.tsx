@@ -46,7 +46,7 @@ export function Landing() {
             <h1>Call real phones from your browser and pay by the second.</h1>
             <p>Hang up, and the rest of your money is still yours.</p>
             <div className="hero-actions">
-              <Link href="/app" className="button">Call a company free</Link>
+              <Link href="/app" className="button">Make a free call now</Link>
               <a href="/real" className="quiet">Pay with real USDC or XLM</a>
             </div>
           </div>
@@ -58,10 +58,10 @@ export function Landing() {
         </section>
 
         <section className="band split story">
-          <h2>Your bank locked your account, and the only way back in is a US phone line</h2>
+          <h2>Your bank froze your card. That's the card you'd buy calling credit with.</h2>
           <div>
-            <p>You live abroad and you're paid in digital dollars. A chat app can't ring a bank. Many of these numbers are toll-free, and those often can't be reached from another country. Skype did this job until it closed in May 2025.</p>
-            <p>Open a page, dial, wait on hold and get it sorted. You pay from the dollars you already hold, only for the time you were on the line.</p>
+            <p>You live abroad and you're paid in digital dollars. The only way back into your account is a US phone line. A chat app can't ring it, toll-free numbers often can't be reached from another country, and calling credit is usually sold by card.</p>
+            <p>Tolvo takes the dollars you already hold. Open a page, dial, wait on hold and get it sorted. You pay only for the time you were on the line, and no card is involved.</p>
             <ul className="numbers">
               <li><strong>57</strong> bank, tax, airline and exam lines in <Link href="/app/directory">the directory</Link>, each with the official page its number came from</li>
               <li><strong>23</strong> of them are toll-free numbers</li>
@@ -85,7 +85,7 @@ export function Landing() {
           <div>
             <p>Bank of America tells customers abroad to <a href="https://www.bankofamerica.com/customer-service/contact-us/international/" target="_blank" rel="noreferrer">call collect through their country's operator</a>, so the bank pays for the call. You have to find an operator who still does that.</p>
             <p>With Tolvo a company puts money behind its line on Stellar and shares a link. Anyone with the link rings free. The company can stop at any moment, and what callers didn't use comes straight back.</p>
-            <p>Try it now: we put test money behind ten real company lines, so you can ring them free. <Link href="/app/company">Be the company</Link> and see the other side.</p>
+            <p>It takes about a minute: type your number, we ring it with a code, and it's your line. <Link href="/app/company">Add your own number</Link>, or try it with one of ours.</p>
           </div>
         </section>
 
@@ -112,7 +112,7 @@ export function Landing() {
             <li>It can't reach emergency services. Use a normal phone.</li>
             <li>It doesn't receive calls or send texts.</li>
             <li>It won't ring a number that asked not to be rung. <Link href="/app/never-call">Take your number off our reach.</Link></li>
-            <li>This site gives you free test money, and rings ten company lines, two US government time lines and a simulated echo line, a few times an hour. <a href="/real">With your own USDC or XLM</a> you can dial any line in the directory and talk for ten minutes.</li>
+            <li>This site gives you free test money, and rings two US government time lines, ten company lines and a simulated echo line, a few times an hour. <a href="/real">With your own USDC or XLM</a> you can dial any line in the directory and talk for ten minutes.</li>
             <li>Deposits are capped at $5, because the contracts are unaudited.</li>
           </ul>
         </section>

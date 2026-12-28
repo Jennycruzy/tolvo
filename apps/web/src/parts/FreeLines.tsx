@@ -11,8 +11,8 @@ export function FreeLines() {
   const free = new Set(config?.collect?.freeLines);
   const lines = config?.lines.filter((line) => free.has(line.id)) ?? [];
   if (lines.length === 0) return null;
-  // Companies first: they are what people abroad need. The simulated line comes last.
-  const rank = (line: (typeof lines)[number]) => (line.company ? 0 : line.real ? 1 : 2);
+  // The government's clock first: a real phone made to be rung by anyone. The simulated line comes last.
+  const rank = (line: (typeof lines)[number]) => (!line.real ? 2 : line.company ? 1 : 0);
   const companies = lines.some((line) => line.company);
   const full = config?.realCallsLeft === 0;
 

@@ -12,7 +12,7 @@ const PASS_SECONDS = 180;
 const PASS_LIVES = 86_400;
 
 /** A line this visitor put money behind. The key signs passes and never leaves this browser. */
-export interface OwnPool { pool: number; key: Keypair; line: string; currency: string; opened: string }
+export interface OwnPool { pool: number; key: Keypair; line: string; currency: string; opened: string; /** The last digits of a number the company added itself. */ ending?: string }
 
 export function rememberedPool(): OwnPool | null {
   try {
@@ -26,7 +26,7 @@ export function rememberedPool(): OwnPool | null {
 export const forgetPool = () => localStorage.removeItem(STORED);
 
 /** Puts money behind a line, in our own contract. */
-export async function openPool(account: CallerAccount, config: SiteConfig, line: string, cents: number, currency: Currency): Promise<OwnPool> {
+export async function openPool(account: CallerAccount, config: SiteConfig, line: string, cents: number, currency: Currency, ending?: string): Promise<OwnPool> {
   const { contract, pricePerSecond } = config.collect!;
   const key = Keypair.random();
   const { hash, returned } = await account.send(new Contract(contract).call(
@@ -40,7 +40,7 @@ export async function openPool(account: CallerAccount, config: SiteConfig, line:
     nativeToScVal(centsIn(cents, currency.price!), { type: 'i128' }),
   ));
   if (!returned) throw new Error('The money is behind the line, but its number did not come back.');
-  const own = { pool: Number(returned), key, line, currency: currency.code, opened: hash };
+  const own = { pool: Number(returned), key, line, currency: currency.code, opened: hash, ending };
   localStorage.setItem(STORED, JSON.stringify({ ...own, key: undefined, secret: key.secret() }));
   return own;
 }

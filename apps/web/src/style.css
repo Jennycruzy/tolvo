@@ -170,6 +170,7 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
 .bill-foot { margin-top: 18px; line-height: 2; }
 .field { display: grid; gap: 6px; width: 100%; font-weight: 650; }
 .field input { width: 100%; min-height: 50px; padding: 10px 14px; font-weight: 500; font-size: 16px; background: var(--key); border: 2px solid var(--ink); border-radius: 8px; }
+.field small { font-size: 14.5px; font-weight: 500; }
 .field input::placeholder { color: #655f4c; }
 .findings { width: 100%; border-top: 2px solid var(--ink); }
 .findings li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--ink); }

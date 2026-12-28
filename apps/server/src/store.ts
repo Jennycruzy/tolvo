@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS arrivals (
 CREATE TABLE IF NOT EXISTS own_pools (line TEXT PRIMARY KEY, pool INTEGER NOT NULL, pass_key TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS accounts (address TEXT PRIMARY KEY) STRICT;
 CREATE TABLE IF NOT EXISTS fees_paid (at INTEGER NOT NULL, visitor TEXT NOT NULL, kind TEXT NOT NULL, units INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS own_lines (
+  id TEXT PRIMARY KEY, account TEXT NOT NULL, country TEXT NOT NULL, ending TEXT NOT NULL, sealed TEXT NOT NULL, at INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS code_calls (id TEXT PRIMARY KEY, mark TEXT NOT NULL, visitor TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 `;
 
@@ -66,6 +70,9 @@ export interface CallRow {
 export interface DepositRow {
   address: string; caller: string; token: string; payer_key: string; opened_at: number; service_gone: number;
 }
+
+/** A line a company added itself. The number is sealed; `ending` is its last four digits. */
+export interface OwnLineRow { id: string; account: string; country: string; ending: string; sealed: string; at: number }
 
 type Value = string | number | null;
 
@@ -223,10 +230,40 @@ export class Store {
     return row.n;
   }
 
-  /** Real calls by everyone together, answered or not. */
+  addOwnLine(row: OwnLineRow): void {
+    this.db.prepare('INSERT INTO own_lines (id, account, country, ending, sealed, at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(row.id, row.account, row.country, row.ending, row.sealed, row.at);
+  }
+
+  ownLine(id: string): OwnLineRow | undefined {
+    return this.db.prepare('SELECT * FROM own_lines WHERE id = ?').get(id) as OwnLineRow | undefined;
+  }
+
+  addCodeCall(id: string, mark: string, visitor: string, at: number): void {
+    this.db.prepare('INSERT INTO code_calls (id, mark, visitor, at) VALUES (?, ?, ?, ?)').run(id, mark, visitor, at);
+  }
+
+  dropCodeCall(id: string): void {
+    this.db.prepare('DELETE FROM code_calls WHERE id = ?').run(id);
+  }
+
+  codeCallMark(id: string): string | undefined {
+    return (this.db.prepare('SELECT mark FROM code_calls WHERE id = ?').get(id) as { mark: string } | undefined)?.mark;
+  }
+
+  /** Calls that read out a code since a moment: all, to one phone, and asked for by one visitor. */
+  codeCalls(since: number, mark: string, visitor: string): { all: number; toNumber: number; byVisitor: number; last: number | null } {
+    return this.db
+      .prepare(`SELECT count(*) AS "all", coalesce(sum(mark = ?1), 0) AS toNumber, coalesce(sum(visitor = ?2), 0) AS byVisitor,
+        max(CASE WHEN mark = ?1 THEN at END) AS last FROM code_calls WHERE at >= ?3`)
+      .get(mark, visitor, since) as { all: number; toNumber: number; byVisitor: number; last: number | null };
+  }
+
+  /** Real calls by everyone together, answered or not. Calls that read out a code count too. */
   realCallsSince(since: number): number {
     const row = this.db
-      .prepare("SELECT count(*) AS n FROM calls WHERE real = 1 AND quoted_at >= ? AND state <> 'quoted'")
+      .prepare(`SELECT (SELECT count(*) FROM calls WHERE real = 1 AND quoted_at >= ?1 AND state <> 'quoted')
+        + (SELECT count(*) FROM code_calls WHERE at >= ?1) AS n`)
       .get(since) as { n: number };
     return row.n;
   }

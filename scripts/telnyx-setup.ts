@@ -3,7 +3,7 @@
  *
  *   TELNYX_API_KEY=... node scripts/telnyx-setup.ts https://your-site
  *
- * Prints the two settings the server needs. Buys nothing.
+ * Prints the settings the server needs. Buys nothing.
  */
 import { randomBytes } from 'node:crypto';
 
@@ -24,7 +24,7 @@ async function telnyx<T>(method: string, path: string, body?: object): Promise<T
   return data;
 }
 
-type Listed = { data: { id: string; name?: string; connection_name?: string }[] };
+type Listed = { data: { id: string; name?: string; connection_name?: string; application_name?: string }[] };
 
 const profiles = await telnyx<Listed>('GET', '/outbound_voice_profiles?page[size]=100');
 const profile = {
@@ -65,5 +65,14 @@ const { data: made } = oldConnection
     });
 if (!made.outbound.call_parking_enabled) throw new Error('Calls are not being held. Do not go live like this.');
 
+// Calls our server places itself, to read a company the code that proves a number is its own.
+const apps = await telnyx<Listed>('GET', '/call_control_applications?page[size]=100');
+const app = {
+  application_name: `${NAME}-codes`, active: true, webhook_event_url: `${site}/api/telnyx`, webhook_api_version: '2',
+  outbound: { outbound_voice_profile_id: profileId },
+};
+const oldApp = apps.data.find((one) => one.application_name === app.application_name);
+const { data: { id: codeAppId } } = await telnyx<{ data: { id: string } }>(oldApp ? 'PATCH' : 'POST', `/call_control_applications${oldApp ? `/${oldApp.id}` : ''}`, app);
+
 const { data: { public: publicKey } } = await telnyx<{ data: { public: string } }>('GET', '/public_key');
-console.log(`TELNYX_CONNECTION_ID=${made.id}\nTELNYX_PUBLIC_KEY=${publicKey}`);
+console.log(`TELNYX_CONNECTION_ID=${made.id}\nTELNYX_PUBLIC_KEY=${publicKey}\nTELNYX_CODE_APP_ID=${codeAppId}`);

@@ -9,6 +9,8 @@ interface Settings {
   callerNumber: string;
   /** Asks the network not to show our number to whoever is rung. */
   hideCaller?: boolean;
+  /** The phone company's app for calls our server places itself. Without it no code can be read out. */
+  codeAppId?: string | null;
 }
 
 interface Leg {
@@ -31,7 +33,7 @@ interface Webhook {
     occurred_at: string;
     payload: {
       call_control_id: string; client_state?: string | null; to?: string; hangup_cause?: string;
-      billed_duration_secs?: number; total_cost?: string | number;
+      digits?: string; billed_duration_secs?: number; total_cost?: string | number;
     };
   };
 }
@@ -48,15 +50,22 @@ const KEY_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 /** The browser dials this instead of a number. Only our server knows which phone it stands for. */
 export const dialName = (callId: string) => `tolvo${callId}`;
 
+const codeState = (id: string) => Buffer.from(`code:${id}`).toString('base64');
+
 export class TelnyxLine implements PhoneCompany {
   readonly real = true;
   readonly #settings: Settings;
   readonly #events: PhoneEvents;
   readonly #legs = new Map<string, Leg>();
+  /** Codes waiting to be read out, by the call that will read them. */
+  readonly #codes = new Map<string, string>();
+  readonly #leaveAlone: (id: string) => void;
   readonly #seen = new Map<string, number>();
   #health: { at: number; up: boolean; credit: string | null } | null = null;
 
-  constructor(settings: Settings, events: PhoneEvents) {
+  /** `leaveAlone` hears about a phone whose owner pressed 9 during a code call. */
+  constructor(settings: Settings, events: PhoneEvents, leaveAlone: (id: string) => void = () => undefined) {
+    this.#leaveAlone = leaveAlone;
     this.#settings = settings;
     this.#events = events;
   }
@@ -72,6 +81,22 @@ export class TelnyxLine implements PhoneCompany {
       call, credentialId: credential.data.id, browserSide: null, phoneSide: null, answered: false, answeredAt: null, over: false,
     });
     return { loginToken };
+  }
+
+  /** Rings a phone and reads a code out to whoever answers. No browser is on this call. */
+  async readCode(id: string, number: string, code: string): Promise<void> {
+    if (!this.#settings.codeAppId) throw new Error('no app to call from');
+    this.#codes.set(id, code);
+    setTimeout(() => this.#codes.delete(id), KEEP_LEG_MS).unref();
+    try {
+      await this.#ask('/calls', {
+        connection_id: this.#settings.codeAppId, to: number, from: this.#settings.callerNumber,
+        privacy: this.#settings.hideCaller ? 'id' : 'none', timeout_secs: RING_SECONDS, time_limit_secs: 60, client_state: codeState(id),
+      });
+    } catch (error) {
+      this.#codes.delete(id);
+      throw error;
+    }
   }
 
   async hangUp(callId: string): Promise<void> {
@@ -103,6 +128,8 @@ export class TelnyxLine implements PhoneCompany {
     this.#seen.set(data.id, now);
 
     const side = data.payload.call_control_id;
+    const state = data.payload.client_state ? Buffer.from(data.payload.client_state, 'base64').toString() : '';
+    if (state.startsWith('code:')) return this.#codeCall(state.slice(5), side, data.event_type, data.payload.digits);
     const found = this.#find(side, data.payload);
     if (!found) {
       // Nobody paid for this. A held call with no order behind it is dropped.
@@ -158,6 +185,22 @@ export class TelnyxLine implements PhoneCompany {
   #namesNobody(body: string, leg: Leg): boolean {
     const digits = [this.#settings.callerNumber, leg.call.number ?? ''].map((number) => number.replace(/\D/g, '')).filter(Boolean);
     return !/\+\d{7,}/.test(body) && !digits.some((number) => body.includes(number));
+  }
+
+  async #codeCall(id: string, side: string, event: string, digits = ''): Promise<void> {
+    const code = this.#codes.get(id);
+    if (event === 'call.answered' && code) {
+      const said = `${[...code].join(', ')}.`;
+      await this.#command(side, 'gather_using_speak', {
+        payload: `Hello. This is Tolvo, with the code to add this phone line to our site. The code is: ${said} Again, the code is: ${said} `
+          + 'If you did not ask for this, press 9 and we will never call you again.',
+        voice: 'female', language: 'en-US', valid_digits: '9', minimum_digits: 1, maximum_digits: 1, maximum_tries: 1, timeout_millis: 5_000,
+        client_state: codeState(id),
+      });
+    } else if (event === 'call.answered' || event === 'call.gather.ended') {
+      if (digits === '9') this.#leaveAlone(id);
+      await this.#command(side, 'hangup', {}).catch(() => undefined);
+    } else if (event === 'call.hangup') this.#codes.delete(id);
   }
 
   #find(side: string, payload: Webhook['data']['payload']): { id: string; leg: Leg; isPhone: boolean } | null {

@@ -322,3 +322,18 @@ test('only a transaction Stellar undid is ever sent again', async () => {
     assert.equal(sends, 1, error.message);
   }
 });
+
+test('money behind a company\'s own line is taken only from the account that proved the number', async () => {
+  const { OwnLines } = await import('../src/own-lines.ts');
+  let code = '';
+  const ownLines = new OwnLines(store, { secret: 's', perDay: 3, realCallsPerHour: 0, realCallsOff: false, mark: (number) => number, ring: async (_id, _number, read) => { code = read; } });
+  const { claim } = await ownLines.ask('+12125550142', company.publicKey(), 'v');
+  const { line } = ownLines.confirm(claim, code);
+  const chain = { network: TESTNET, rpc: { getContractData: async (_contract: string, key: xdr.ScVal) => entry(key) } } as unknown as Chain;
+  const mine = new Collect(chain, store, { collectKey, sponsorKey, secret: 'test', price: async () => DOLLAR, accepts: () => true, ownLines });
+  pools.get(1)!.line = line;
+  assert.equal((await mine.accept(1)).line, line);
+  assert.equal(mine.lineOf(line)!.number, '+12125550142');
+  pools.get(1)!.sponsor = Keypair.random().publicKey();
+  await assert.rejects(mine.accept(1), refused('POOL_REFUSED'));
+});

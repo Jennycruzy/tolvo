@@ -1,6 +1,6 @@
 import type { Pool } from '@tolvo/collect';
 import { useCallback, useEffect, useState } from 'react';
-import { api, type Receipt } from '../lib/api.ts';
+import { api, ApiError, type Receipt } from '../lib/api.ts';
 import { amount, short } from '../lib/format.ts';
 import { friendly } from '../lib/friendly.ts';
 import { forgetPool, linkFor, newPass, openPool, poolOnLedger, rememberedPool, stopPool, type OwnPool } from '../lib/pool.ts';
@@ -10,6 +10,7 @@ import { SAID } from '../parts/Bill.tsx';
 import { CallPhone } from '../parts/LiveCall.tsx';
 import { Drums, Payphone, Window } from '../parts/Payphone.tsx';
 
+const OWN = 'own';
 const COINS = [100, 200, 500];
 
 /** The company's side: put money behind a line, watch callers use it, and stop it at any moment. */
@@ -30,15 +31,33 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const lines = config?.collect?.companyLines.map((id) => config.lines.find((line) => line.id === id)!) ?? [];
   const line = picked ?? lines[0]?.id;
+  const [number, setNumber] = useState('');
+  const [code, setCode] = useState('');
+  /** Set while a code we read out is waiting to be typed back. */
+  const [claim, setClaim] = useState<{ claim: string; ending: string } | null>(null);
+  /** The company's number, once proved. Kept if the payment after it fails, so nobody is rung twice. */
+  const [proved, setProved] = useState<{ line: string; ending: string } | null>(null);
 
   const start = async () => {
     setProblem(null);
     try {
-      const currency = config!.currencies.find(({ code }) => code === config!.collect!.currency)!;
-      await ready(currency, setStep, cents);
+      const currency = config!.currencies.find((one) => one.code === config!.collect!.currency)!;
+      const mine = await ready(currency, setStep, cents);
+      let own = line === OWN ? proved : null;
+      if (line === OWN && !own) {
+        if (!claim) {
+          setStep('Asking our phone company to ring you');
+          setClaim(await api<{ claim: string; ending: string }>('/own-lines', { number, account: mine }));
+          return;
+        }
+        setStep('Checking the code');
+        own = await api<{ line: string; ending: string }>(`/own-lines/${claim.claim}/code`, { code });
+        setProved(own);
+      }
       setStep('Putting the money behind the line. Approve it once more on your device.');
-      opened(await openPool(account!, config!, line!, cents, currency));
+      opened(await openPool(account!, config!, own?.line ?? line!, cents, currency, own?.ending));
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'CODE_GONE') { setClaim(null); setCode(''); }
       setProblem(friendly(error));
     } finally {
       setStep(null);
@@ -66,8 +85,28 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
               <span>{one.name}{one.real ? '' : ', simulated'}</span>
             </label>
           ))}
+          {config?.collect?.ownNumber && (
+            <label>
+              <input type="radio" name="line" checked={line === OWN} onChange={() => setPicked(OWN)} />
+              <span>Your own number</span>
+            </label>
+          )}
         </fieldset>
-        <button type="button" className="big" disabled={!line || !account || step !== null} onClick={() => void start()}>{step ? 'One moment' : `Put $${cents / 100} behind this line`}</button>
+        {line === OWN && !proved && (claim ? (
+          <label className="field">
+            <span>The code we read out on the phone ending {claim.ending}</span>
+            <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} disabled={step !== null} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} />
+            <small>It is ringing now, from a hidden number. The code works for ten minutes.</small>
+          </label>
+        ) : (
+          <label className="field">
+            <span>Your phone number in the US or Canada</span>
+            <input type="tel" inputMode="tel" autoComplete="tel" placeholder="+1 303 555 0123" value={number} disabled={step !== null} onChange={(event) => setNumber(event.target.value)} />
+            <small>We ring it once and read out a code, to be sure it is yours. We keep it encrypted, so your callers can reach you.</small>
+          </label>
+        ))}
+        {line === OWN && proved && <p>The phone ending {proved.ending} is yours.</p>}
+        <button type="button" className="big" disabled={!line || !account || step !== null || (line === OWN && !proved && (claim ? code.length !== 6 : number.replace(/\D/g, '').length < 10))} onClick={() => void start()}>{step ? 'One moment' : line === OWN && !proved && !claim ? 'Ring me with a code' : `Put $${cents / 100} behind ${line === OWN ? 'my' : 'this'} line`}</button>
         <p className="status" role="status">{step ?? problem ?? ''}</p>
       </section>
       <aside className="side">
@@ -75,7 +114,7 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
         <p>Banks tell customers abroad to call collect, so the bank pays. That means finding an operator in your own country who still connects such calls.</p>
         <p>Here a company puts money behind its line and gives out links. Anyone with a link rings free from a browser, on the company's existing number.</p>
         <p>Try it as the company. {config?.friendbotUrl ? 'The money is free test money, and what' : 'The money is your own, and what'} callers don't use comes back when you stop the line.</p>
-        <p>A real company would use its own number. In this test you choose between lines that nobody minds being rung.</p>
+        <p>{config?.collect?.ownNumber ? 'Add your own number and your callers reach you on it. Or pick one of our lines to see how it works.' : 'Pick one of our lines to see how it works.'}</p>
       </aside>
     </div>
   );
@@ -136,7 +175,7 @@ function Running({ own, again }: { own: OwnPool; again: () => void }) {
       <section className="panel" aria-label="The company">
         <h2>You are the company</h2>
         <p className="amount">{money(pool ? pool.free + pool.held : undefined)}</p>
-        <p>{stopped ? 'The line is stopped, and no later second can be paid for.' : `Behind your line: ${line?.name ?? 'one we list'}. Callers with your link ring free.`}</p>
+        <p>{stopped ? 'The line is stopped, and no later second can be paid for.' : `Behind your line: ${own.ending ? `your phone ending ${own.ending}` : line?.name ?? 'one we list'}. Callers with your link ring free.`}</p>
         <dl className="facts">
           <div><dt>Free to use</dt><dd>{money(pool?.free)}</dd></div>
           <div><dt>Set aside for calls going on</dt><dd>{money(pool?.held)}</dd></div>

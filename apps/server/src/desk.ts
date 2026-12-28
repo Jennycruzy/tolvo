@@ -237,7 +237,7 @@ export class Desk implements PhoneEvents {
     const pool = await collect.accept(shown.pool);
     const address = poolName(collect.contract, shown.pool);
     if (this.#store.deposit(address)!.service_gone) throw new Refusal('SERVICE_GONE');
-    const line = this.#asLong(findLine(pool.line))!;
+    const line = this.#asLong(collect.lineOf(pool.line))!;
     const real = line.number !== null;
     if (real) this.#allowReal(visitor, line.id);
     if (line.company && this.#store.callsToLine(line.id, Date.now() - DAY_MS) >= CALLS_PER_COMPANY_PER_DAY) throw new Refusal('NUMBER_LIMIT');

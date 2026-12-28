@@ -89,7 +89,7 @@ function CallNotes() {
         </>
       ) : (
         <>
-          <h1>{line?.name ?? (quote.real ? 'A real phone line' : 'Echo line')}</h1>
+          <h1>{line?.name ?? (quote.real ? "The company's own phone" : 'Echo line')}</h1>
           {quote.real && line && <p>{line.about}</p>}
           {!quote.real && <p>This line is simulated: you hear a pip each second, and your own voice back if your microphone is on. The payments are real test network payments.</p>}
           {view.note && <p className="note" role="status">{view.note}</p>}

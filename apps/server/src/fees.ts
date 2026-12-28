@@ -21,8 +21,8 @@ export interface FeeRules {
   knownCaller: (address: string) => boolean;
   /** The lowest price per second we take calls for, in units of a token. */
   leastPrice: (token: string) => bigint | null;
-  /** Lines a company may put money behind. */
-  poolLine: (line: string) => boolean;
+  /** Whether this account may put money behind this line. */
+  poolLine: (line: string, sponsor: string) => boolean;
   knownPool: (pool: number) => boolean;
 }
 
@@ -94,7 +94,7 @@ function readPoolCall(fn: string, args: xdr.ScVal[], rules: FeeRules): Sponsored
   }
   if (!(passKey instanceof Uint8Array) || passKey.length !== 32) return refuse('Bad signing key.');
   if (collector !== rules.recipient) return refuse('Calls on this line must pay this service.');
-  if (!rules.poolLine(String(line))) return refuse('Money cannot be put behind that line here.');
+  if (!rules.poolLine(String(line), sponsor)) return refuse('Money cannot be put behind that line here.');
   const ceiling = rules.maxDeposit(token);
   const least = rules.leastPrice(token);
   if (ceiling === null || least === null) return refuse('We do not take this currency.');

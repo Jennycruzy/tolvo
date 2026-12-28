@@ -10,6 +10,7 @@ import { config } from './config.ts';
 import { Desk, type ToBrowser } from './desk.ts';
 import { TestDollars, takesDollars } from './dollars.ts';
 import { LINES } from './lines.ts';
+import { OwnLines } from './own-lines.ts';
 import { EchoLine } from './phone/echo.ts';
 import { TelnyxLine } from './phone/telnyx.ts';
 import { Prices } from './prices.ts';
@@ -24,13 +25,18 @@ const testDollars = free ? new TestDollars(chain, { collect: config.collectKey, 
 const dollars = testDollars ?? { ready: await takesDollars(chain, config.collectKey) };
 const { tokens } = config.network;
 const accepts = (token: string) => token === tokens.XLM || (token === tokens.USDC && dollars.ready);
-const collect = config.network.collect ? new Collect(chain, store, {
+const ownLines: OwnLines | undefined = config.network.collect && config.telnyx?.codeAppId ? new OwnLines(store, {
+  secret: config.numberHashKey, perDay: config.codeCallsPerDay, realCallsPerHour: config.realCallsPerHour, realCallsOff: config.realCallsOff,
+  mark: (number): string => desk.markOf(number), ring: (id, number, code): Promise<void> => telnyx!.readCode(id, number, code),
+}) : undefined;
+const collect: Collect | undefined = config.network.collect ? new Collect(chain, store, {
   collectKey: config.collectKey, sponsorKey: config.feeKey, secret: config.numberHashKey, price: (token) => prices.of(token), accepts,
   // Where money is real, the account that funds our lines holds only XLM.
   ownToken: free ? tokens.USDC : tokens.XLM,
   ownPool: free ? undefined : 200_000n,
+  ownLines,
 }) : undefined;
-const desk = new Desk(chain, store, (token) => prices.of(token), {
+const desk: Desk = new Desk(chain, store, (token) => prices.of(token), {
   collectKey: config.collectKey,
   dailyBudgetCents: config.dailyBudgetCents,
   realCallsPerHour: config.realCallsPerHour,
@@ -42,7 +48,7 @@ const desk = new Desk(chain, store, (token) => prices.of(token), {
   numberHashKey: config.numberHashKey,
   accepts,
 }, collect);
-const telnyx = config.telnyx ? new TelnyxLine(config.telnyx, desk) : null;
+const telnyx = config.telnyx ? new TelnyxLine(config.telnyx, desk, (id) => ownLines?.refused(id)) : null;
 desk.usePhones({ echo: new EchoLine(desk), real: telnyx });
 
 for (const key of [config.feeKey, config.collectKey]) {
@@ -70,7 +76,7 @@ if (collect && (free ? dollars.ready : config.ownLines.length > 0)) {
 await desk.recover();
 setInterval(() => void desk.settleWaiting(), 30_000).unref();
 
-const app = buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals, collect });
+const app = buildApi({ config, chain, store, desk, prices, telnyx, dollars, arrivals, collect, ownLines });
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (at) => {
   // Fingerprint accounts are tied to a site's name. An address made of numbers is not a name, so print localhost.
   const name = config.host === '127.0.0.1' ? 'localhost' : config.host;

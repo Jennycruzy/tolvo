@@ -38,12 +38,15 @@ export const config = {
         publicKey: env.TELNYX_PUBLIC_KEY ?? '',
         callerNumber: env.CALLER_NUMBER ?? '',
         hideCaller: env.HIDE_CALLER === 'on',
+        codeAppId: env.TELNYX_CODE_APP_ID || null,
       }
     : null,
   /** Real calls stop for the day once they have cost us this much. */
   dailyBudgetCents: Number(env.DAILY_BUDGET_CENTS ?? 100),
   /** Our phone company refuses calls past an hourly number, so we say so before anyone pays. 0 means no such limit. */
   realCallsPerHour: Number(env.REAL_CALLS_PER_HOUR || 0),
+  /** Calls a day that read a company the code for its own line. 0 switches that off. */
+  codeCallsPerDay: Number(env.CODE_CALLS_PER_DAY || 3),
   /** New real calls can be switched off without stopping anything else. */
   realCallsOff: env.REAL_CALLS === 'off',
   /** What visitors may dial themselves: any US or Canadian number, only those in our directory, or none. */

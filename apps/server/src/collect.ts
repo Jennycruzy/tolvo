@@ -6,6 +6,7 @@ import { againIfBeaten, type Chain, type Sent } from './chain.ts';
 import { Refusal } from './codes.ts';
 import type { ShownPass } from './desk.ts';
 import { ECHO, LINES, findLine, type Line } from './lines.ts';
+import type { OwnLines } from './own-lines.ts';
 import { microDollarsToUnits, type Price } from './prices.ts';
 import type { CallRow, Store } from './store.ts';
 
@@ -37,6 +38,8 @@ export interface CollectSettings {
   ownToken?: string;
   /** How much we keep behind each of our own lines, in micro-dollars. */
   ownPool?: bigint;
+  /** Lines companies added themselves. */
+  ownLines?: OwnLines;
   now?: () => number;
 }
 
@@ -56,6 +59,16 @@ export class Collect {
     this.#chain = chain;
     this.#store = store;
     this.#settings = settings;
+  }
+
+  /** A line we list, or one its owner added. */
+  lineOf(id: string): Line | undefined {
+    return findLine(id) ?? this.#settings.ownLines?.find(id);
+  }
+
+  /** Whether this account may put money behind this line: a test line, or one it proved is its own. */
+  mayFund(line: string, sponsor: string): boolean {
+    return canSponsor(line) || (this.#settings.ownLines?.owns(line, sponsor) ?? false);
   }
 
   ref(pool: number): PoolRef {
@@ -78,7 +91,7 @@ export class Collect {
     if (!found) throw new Refusal('POOL_UNKNOWN');
     if (found.stoppedAt !== null) throw new Refusal('POOL_CLOSED');
     const ours = found.sponsor === this.#settings.sponsorKey.publicKey();
-    if (found.collector !== this.#settings.collectKey.publicKey() || !this.#settings.accepts(found.token) || !(ours ? findLine(found.line) : canSponsor(found.line))) {
+    if (found.collector !== this.#settings.collectKey.publicKey() || !this.#settings.accepts(found.token) || !(ours ? findLine(found.line) : this.mayFund(found.line, found.sponsor))) {
       throw new Refusal('POOL_REFUSED');
     }
     // The price was fixed when the pool opened. A tenth either way is the market moving, not a trick.

@@ -175,3 +175,21 @@ test('a phone company that refuses or times out is reported as down, not as an e
   globalThis.fetch = (async () => Response.json({ errors: [{ code: '10009', detail: 'Authentication failed' }] }, { status: 401 })) as typeof fetch;
   assert.deepEqual(await line.health(), { up: false, credit: null });
 });
+
+test('reads a code to whoever answers, and pressing 9 asks to be left alone', async () => {
+  const alone: string[] = [];
+  const codes = new TelnyxLine({ apiKey: 'k', connectionId: 'c', publicKey: rawKey, callerNumber: '+12025550100', hideCaller: true, codeAppId: 'app' }, {
+    answered: () => heard.push('answered'), ended: () => heard.push('ended'),
+  }, (id) => alone.push(id));
+  const state = { client_state: Buffer.from('code:xyz').toString('base64') };
+  await codes.readCode('xyz', NUMBER, '012345');
+  const call = asked.at(-1)!;
+  assert.deepEqual([call.path, call.body.connection_id, call.body.to, call.body.privacy], ['/calls', 'app', NUMBER, 'id']);
+  await codes.handle(message('call.initiated', 'out', state));
+  assert.deepEqual(commands(), [], 'our own call is not taken for a stranger\'s');
+  await codes.handle(message('call.answered', 'out', state));
+  assert.match(String(asked.at(-1)!.body.payload), /0, 1, 2, 3, 4, 5\./);
+  await codes.handle(message('call.gather.ended', 'out', { ...state, digits: '9' }));
+  assert.deepEqual([alone, commands()], [['xyz'], ['out/actions/gather_using_speak', 'out/actions/hangup']]);
+  assert.deepEqual(heard, [], 'no paid call was touched');
+});
