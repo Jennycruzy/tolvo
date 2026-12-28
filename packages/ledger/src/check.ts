@@ -36,6 +36,22 @@ export interface Finding {
   what: string;
   result: 'yes' | 'no' | 'unknown';
   detail: string;
+  /** The history service had not listed the transaction yet, so asking again shortly may change this answer. */
+  soon?: true;
+}
+
+/**
+ * Checks a bill, and asks again while the history service is still catching up with the network. It runs a few
+ * seconds behind, so a bill opened right after the call would otherwise get an answer that is wrong a moment later.
+ */
+export async function onceListed(check: () => Promise<Finding[]>, waits: readonly number[] = [2_000, 3_000, 4_000, 5_000]): Promise<Finding[]> {
+  let findings = await check();
+  for (const wait of waits) {
+    if (!findings.some((finding) => finding.soon)) break;
+    await new Promise((next) => setTimeout(next, wait));
+    findings = await check();
+  }
+  return findings;
 }
 
 export interface Moved {
@@ -137,7 +153,7 @@ export function judgeBill(bill: Bill, facts: Facts): Finding[] {
     const moved = 'That transaction moved exactly this amount';
     if (onNode) findings.push({ what: went, result: 'yes', detail: `Ledger ${onNode.ledger}, seen on the node` });
     else if (past) findings.push({ what: went, result: 'yes', detail: `Ledger ${past.ledger}. The node no longer keeps it, so this comes from the history service.` });
-    else if (past === null) findings.push({ what: went, result: 'no', detail: 'Neither the node nor the history service has this transaction.' });
+    else if (past === null) findings.push({ what: went, result: 'no', detail: 'Neither the node nor the history service has this transaction.', soon: true });
     else findings.push({ what: went, result: 'unknown', detail: 'A node keeps about a week of transactions, and the history service did not answer. The collected amount above is still proof.' });
 
     if (past) {
@@ -150,7 +166,7 @@ export function judgeBill(bill: Bill, facts: Facts): Finding[] {
     } else if (past === undefined) {
       findings.push({ what: moved, result: 'unknown', detail: 'The history service did not answer.' });
     } else if (onNode) {
-      findings.push({ what: moved, result: 'unknown', detail: 'The history service does not list this transaction yet. Try again in a minute.' });
+      findings.push({ what: moved, result: 'unknown', detail: 'The history service does not list this transaction yet. Try again in a minute.', soon: true });
     }
   }
 

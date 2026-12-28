@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { Keypair, Networks } from '@stellar/stellar-sdk';
 import { signTotal } from '@tolvo/meter';
-import { findInHistory, judgeBill, type Bill, type Deposit, type Facts, type Finding } from '../src/index.ts';
+import { findInHistory, judgeBill, onceListed, type Bill, type Deposit, type Facts, type Finding } from '../src/index.ts';
 
 const DEPOSIT = 'CDNYMUBPMPBD3B2YD5KMRRPEVELV4SR5Y4KML3VWKSVJJAXLO3S6FFH6';
 const CODE = 'aa'.repeat(32);
@@ -222,4 +222,24 @@ test('a transaction that moved nothing our way reports nothing', async () => {
 test('a history service that is down is an error, never a false "not found"', async () => {
   globalThis.fetch = (async () => new Response('busy', { status: 503 })) as typeof fetch;
   await assert.rejects(findInHistory('https://history.example', HASH, DEPOSIT, recipient));
+});
+
+test('a transaction the history service has not listed yet is asked about again', async () => {
+  const { bill, facts } = honest();
+  const listed = facts.past;
+  let asked = 0;
+  const findings = await onceListed(async () => judgeBill(bill, { ...facts, past: ++asked < 3 ? null : listed }), [0, 0, 0, 0]);
+  assert.equal(asked, 3);
+  assert.ok(findings.every(({ result }) => result === 'yes'));
+});
+
+test('asking again ends, and never turns a wrong bill into a right one', async () => {
+  const { bill, facts } = honest();
+  let asked = 0;
+  const never = await onceListed(async () => { asked++; return judgeBill(bill, { ...facts, onNode: null, past: null }); }, [0, 0]);
+  assert.equal(asked, 3);
+  assert.equal(about(never, 'went through'), 'no');
+  asked = 0;
+  await onceListed(async () => { asked++; return judgeBill({ ...bill, charge: '1' }, facts); }, [0, 0]);
+  assert.equal(asked, 1, 'a plain No is not asked about twice');
 });

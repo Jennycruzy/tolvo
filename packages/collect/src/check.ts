@@ -82,6 +82,7 @@ export function judgeCollectBill(bill: CollectBill, facts: CollectFacts): Findin
     what: 'The transaction moved exactly this amount',
     result: collected === undefined || (collected === null && !bill.settleHash) ? 'unknown' : collected?.toRecipient === charge ? 'yes' : 'no',
     detail: collected ? `From the company's pool to ${pool.collector.slice(0, 6)}…, the only address its calls can pay.` : 'Not found in the history service yet.',
+    ...(collected === null && bill.settleHash ? { soon: true as const } : {}),
   });
   return [...findings, ...judgeCarrier(bill)];
 }

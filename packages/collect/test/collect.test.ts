@@ -83,3 +83,10 @@ test('what cannot be looked up is said to be unknown, not fine', () => {
   all.facts.clock = null;
   assert.deepEqual(judgeCollectBill(all.bill, all.facts).filter(({ result }) => result === 'unknown').length, 2);
 });
+
+test('a call that was just collected is worth asking about again', () => {
+  const all = good();
+  assert.ok(!judgeCollectBill(all.bill, all.facts).some(({ soon }) => soon));
+  all.facts.collected = null;
+  assert.deepEqual(judgeCollectBill(all.bill, all.facts).filter(({ soon }) => soon).map(({ what }) => what), ['The transaction moved exactly this amount']);
+});

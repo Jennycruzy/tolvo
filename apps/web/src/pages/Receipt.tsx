@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type Receipt as BillData } from '../lib/api.ts';
 import { checkCollectBill } from '@tolvo/collect';
-import { checkBill, type Finding } from '@tolvo/ledger';
+import { checkBill, onceListed, type Finding } from '@tolvo/ledger';
 import { useSession } from '../lib/session.tsx';
 import { Bill } from '../parts/Bill.tsx';
 import { friendly } from '../lib/friendly.ts';
@@ -34,9 +34,9 @@ export function ReceiptPage({ id }: { id: string }) {
     setProblem(null);
     try {
       const against = { passphrase: config.passphrase, node: node || config.rpcUrl, history: config.historyUrl };
-      setFound(bill.collect
-        ? await checkCollectBill({ ...bill, collect: bill.collect }, { ...against, collectCode: config.collect!.code })
-        : await checkBill(bill, { ...against, depositCode: config.depositCode }));
+      setFound(await onceListed(() => (bill.collect
+        ? checkCollectBill({ ...bill, collect: bill.collect }, { ...against, collectCode: config.collect!.code })
+        : checkBill(bill, { ...against, depositCode: config.depositCode }))));
     } catch {
       setFound([{ what: 'The node answered', result: 'no', detail: "That Stellar node didn't reply. Try another address." }]);
     } finally {
