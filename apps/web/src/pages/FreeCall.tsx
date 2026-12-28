@@ -43,9 +43,9 @@ export function FreeCall() {
       </Payphone>
       <aside className="side">
         <h1>You've been given a free call</h1>
-        <p>Someone put money behind this line and sent you a pass. Press the button and it rings. You need no account, and nothing is charged to you.</p>
+        <p>Someone is paying for you to call this line. Press the button to call. You don't need an account and you pay nothing.</p>
         {line ? <p>{line.about}</p> : pool?.line.startsWith('own-') && <p>It is a real phone. Whoever added it proved the number is theirs by hearing a code on it.</p>}
-        {pool && !stopped && <p>There is {amount(pool.free, config?.collect?.currency ?? '')} behind the line. Only seconds you really talk come out of it.</p>}
+        {pool && !stopped && <p>There is {amount(pool.free, config?.collect?.currency ?? '')} left for calls to this line. Only the seconds you talk are paid from it.</p>}
       </aside>
     </div>
   );

@@ -11,7 +11,7 @@ export const SENTENCES = {
   PASS_IN_CALL: 'This free pass is already on a call.',
   POOL_UNKNOWN: "We can't find that company's line.",
   POOL_REFUSED: "That company's line isn't set up the way we need, so it can't pay for calls.",
-  POOL_EMPTY: "The money behind this line is used up, or set aside for other calls. Try again in a few minutes.",
+  POOL_EMPTY: "The money for this line is used up, or set aside for other calls. Try again in a few minutes.",
   POOL_CLOSED: 'The company has stopped paying for this line.',
   HOLD_FAILED: "We couldn't set the money aside on Stellar, so the phone never rang. Try again.",
   TIME_LIMIT: 'This call reached its time limit.',

@@ -142,7 +142,7 @@ Each request is simulated first and has a fee ceiling.
 A smart account is a contract, so it cannot be the source of a transaction or pay a fee. To leave with our server
 gone, the page makes a throwaway account, asks the test network's faucet to fund it, and uses it as the source of
 `close_start` and later `refund`, each authorized by the caller's passkey. On the main network any funded account can
-play that part. The **Make the service vanish** button first makes our server refuse that deposit for good, so what
+play that part. The **Switch Tolvo off** button first makes our server refuse that deposit for good, so what
 follows is the real thing, and the recorded run shows that our fee account is in neither transaction.
 
 If a caller starts leaving during a call, the server sees the deposit closing, ends the call and collects the seconds

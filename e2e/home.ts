@@ -25,9 +25,9 @@ try {
       await phone.getByRole('button', { name: 'Ring again' }).click({ timeout: 10_000 });
       const tall = (await phone.boundingBox())!.height;
       await phone.getByRole('button', { name: 'Stop paying' }).click();
-      await phone.getByText('Line dead').waitFor({ timeout: 8_000 });
+      await phone.getByText('Call ended', { exact: true }).waitFor({ timeout: 8_000 });
       await page.waitForTimeout(1_500);
-      assert.equal(await phone.getByText('Line dead').count(), 1, 'it stays theirs');
+      assert.equal(await phone.getByText('Call ended', { exact: true }).count(), 1, 'it stays theirs');
       assert.equal((await phone.boundingBox())!.height, tall, 'the page does not jump when the words change');
       // Each picture plays once when it is reached, and ends on the same thing a reader without scripts sees.
       await page.locator('.tape').scrollIntoViewIfNeeded();

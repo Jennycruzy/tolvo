@@ -16,7 +16,7 @@ export function Landing() {
         <section className="hero">
           <div>
             <h1>Call real phones from your browser and pay by the second.</h1>
-            <p>Hang up, and the rest of your money is still yours.</p>
+            <p>When you hang up, you keep the money you didn't use.</p>
             <div className="hero-actions">
               <Link href="/app" className="button">Make a free call now</Link>
               <a href="/real" className="quiet">Pay with real USDC or XLM</a>
@@ -30,10 +30,10 @@ export function Landing() {
         </section>
 
         <section className="band split story">
-          <h2>Your bank froze your card. That's the card you'd buy calling credit with.</h2>
+          <h2>Ringing a US company from abroad is harder than it should be.</h2>
           <div>
-            <p>You live abroad and you're paid in digital dollars. The only way back into your account is a US phone line. A chat app can't ring it, toll-free numbers often can't be reached from another country, and calling credit is usually sold by card.</p>
-            <p>Tolvo takes the dollars you already hold. Open a page, dial, wait on hold and get it sorted. You pay only for the time you were on the line, and no card is involved.</p>
+            <p>Toll-free numbers often can't be reached from another country, a normal call can cost dollars a minute, and a chat app can't ring a company's phone line. Calling credit is usually sold by card, which is no help if you're paid in digital dollars or your bank has just frozen that card.</p>
+            <p>With Tolvo you pay with the digital dollars you already have. Open the page and call your bank, airline or tax office. You pay only for the time you are on the call, and you don't need a card.</p>
           </div>
           <ul className="numbers">
             <li><strong>57</strong> bank, tax, airline and exam lines in <Link href="/app/directory">the directory</Link>, each with the official page its number came from</li>
@@ -43,7 +43,7 @@ export function Landing() {
         </section>
 
         <section className="band ink" id="how">
-          <h2>The payment is what keeps the line alive</h2>
+          <h2>How paying by the second works</h2>
           <SignedSeconds />
         </section>
 
@@ -51,7 +51,7 @@ export function Landing() {
           <h2>Or let the company pay</h2>
           <div>
             <p>Bank of America tells customers abroad to <a href="https://www.bankofamerica.com/customer-service/contact-us/international/" target="_blank" rel="noreferrer">call collect through their country's operator</a>, so the bank pays for the call. You have to find an operator who still does that.</p>
-            <p>With Tolvo a company puts money behind its line on Stellar and shares a link. Anyone with the link rings free. The company can stop at any moment, and what callers didn't use comes straight back.</p>
+            <p>With Tolvo a company adds its phone number, puts in some money and shares a link. Anyone with the link can call for free. The company can stop whenever it wants and gets the unused money back.</p>
             <p>It takes about a minute: type your number, we ring it with a code, and it's your line. <Link href="/app/company">Add your own number</Link>, or try it with one of ours.</p>
           </div>
           <CompanyMoney />
@@ -59,9 +59,9 @@ export function Landing() {
 
         <section className="band trust">
           <div>
-            <h2>You don't have to trust us with the money</h2>
-            <p>We can't take more than your browser signed. This is the bill from that one-cent call. Every bill can be checked like this, in your own browser, against a public Stellar node.</p>
-            <p>If we vanished tomorrow, your fingerprint alone gets the rest back. <Link href="/app/money">There's a button</Link> that lets you try exactly that.</p>
+            <h2>You can check every bill yourself</h2>
+            <p>This is the bill from the one-cent call. When you check a bill, your own browser looks up the payment on Stellar. We can only charge for the seconds your browser approved.</p>
+            <p>If Tolvo ever shuts down, you can still get your money back with your fingerprint. You can <Link href="/app/money">test that on the Money page</Link>.</p>
           </div>
           <PrintedBill bill={PAID_BILL} transaction={PAID_CALL} />
         </section>
@@ -69,9 +69,9 @@ export function Landing() {
         <section className="band ink">
           <h2>Built on what Stellar shipped in 2026</h2>
           <div className="steps steps-three">
-            <p><strong>Payment channels, for a person.</strong> The contract behind Stellar's machine payments pays for your call, one second at a time, and you hold the stop button.</p>
-            <p><strong>Dollars from another chain.</strong> Pay with USDC you hold on Arc. Circle's transfer brings it to your Stellar account in seconds, and you never buy a network token.</p>
-            <p><strong>An account from your fingerprint.</strong> Smart accounts mean no wallet to install and no words to write down.</p>
+            <p><strong>Machine payments.</strong> Your call is paid through the same kind of contract that software uses to pay other software on Stellar. You can stop paying at any time.</p>
+            <p><strong>Dollars from another chain.</strong> Pay with USDC you hold on Arc. Circle's transfer brings it to your Stellar account in seconds, and we pay the fee on Stellar.</p>
+            <p><strong>An account from your fingerprint.</strong> You don't need to install a wallet or write down a recovery phrase.</p>
           </div>
         </section>
 
@@ -80,14 +80,14 @@ export function Landing() {
           <ul className="limits">
             <li>It can't reach emergency services. Use a normal phone.</li>
             <li>It doesn't receive calls or send texts.</li>
-            <li>It won't ring a number that asked not to be rung. <Link href="/app/never-call">Take your number off our reach.</Link></li>
+            <li>It won't ring a number that asked not to be rung. <Link href="/app/never-call">Ask us never to call your number.</Link></li>
             <li>This site gives you free test money, and rings two US government time lines, ten company lines and a simulated echo line, a few times an hour. <a href="/real">With your own USDC or XLM</a> you can dial any line in the directory and talk for ten minutes.</li>
             <li>Deposits are capped at $5, because the contracts are unaudited.</li>
           </ul>
         </section>
 
         <section className="band finish">
-          <h2>Ring a real phone. This one's on us.</h2>
+          <h2>Call a real phone line for free.</h2>
           <Link href="/app" className="button">Make a free call</Link>
           <p>No account and no card. The US government's clock usually picks up in about fifteen seconds.</p>
         </section>

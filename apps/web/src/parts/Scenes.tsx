@@ -55,7 +55,7 @@ export function ExampleCall() {
     <Payphone label="Example of a call">
       <Window
         dark={dead}
-        top={<><span>{dead ? 'Line dead' : stoppedAt !== null ? 'Payments stopped' : 'Talking'}</span><span>Paid until {clockOf(deadAt ?? second + AHEAD)}</span></>}
+        top={<><span>{dead ? 'Call ended' : stoppedAt !== null ? 'Payments stopped' : 'Talking'}</span><span>Paid until {clockOf(deadAt ?? second + AHEAD)}</span></>}
         main={<><Drums seconds={shown} dark={dead} /><PayLine alive={stoppedAt === null} /></>}
         bottom={<><span>${cost.toFixed(4)}</span><span>of $2.00</span></>}
       />
@@ -63,9 +63,9 @@ export function ExampleCall() {
         {dead ? 'Ring again' : stoppedAt !== null ? 'No more payments' : 'Stop paying'}
       </button>
       <p className="status">
-        {dead ? <>The line is dead. ${(2 - cost).toFixed(4)} is still yours.</>
-          : stoppedAt !== null ? 'The seconds already paid for are running out.'
-            : 'Example at 2 cents a minute. Press the button and see what happens.'}
+        {dead ? <>The call ended. You still have ${(2 - cost).toFixed(4)}.</>
+          : stoppedAt !== null ? 'The call will end when the seconds you paid for are used up.'
+            : 'This is an example. Press the button to see how a call ends.'}
       </p>
     </Payphone>
   );
@@ -77,10 +77,10 @@ const Replay = ({ scene, children = 'Play again' }: { scene: { canPlay: boolean;
 const HANG_UP = 12;
 const SECONDS = 20;
 const HOW = [
-  ['Put in a dollar or two, in USDC or XLM.', 'It sits in a contract on Stellar that can only pay us for seconds you approve.'],
-  ['Talk.', 'Your browser signs a new total each second. Nothing goes to the network while you speak.'],
-  ['Hang up.', 'One transaction collects the seconds you used. The rest waits for your next call, or goes back to you.'],
-  ['Or just stop paying.', 'The line dies by itself. You are never more than five seconds ahead.'],
+  ['Put in a dollar or two, in USDC or XLM.', 'A contract on Stellar holds it. We can only collect the seconds you approve.'],
+  ['Talk.', 'Your browser approves the payment for each second, about five seconds ahead.'],
+  ['Hang up.', 'The whole call is paid in one transaction. You can use the rest for another call or take it back.'],
+  ['Or stop paying.', 'The call ends when the seconds you already paid for are used up.'],
 ] as const;
 
 /** Seconds being signed a few ahead of the talking, and the one transaction at the end. */
@@ -98,7 +98,7 @@ export function SignedSeconds() {
         ))}
       </div>
       <div className="tape-key">
-        <p aria-hidden="true"><i className="talked" /> talked <i className="signed" /> signed, not talked yet</p>
+        <p aria-hidden="true"><i className="talked" /> talked <i className="signed" /> paid, not used yet</p>
         <p className={`stamp${over ? ' on' : ''}`}><strong>1 transaction</strong> for {HANG_UP} seconds: ${(HANG_UP * PER_SECOND).toFixed(4)}</p>
         <Replay scene={scene} />
       </div>
@@ -127,19 +127,19 @@ export function CompanyMoney() {
   const left = FUND - minutes.reduce((sum, one) => sum + one, 0) * 0.02;
   return (
     <div className="pool" ref={scene.ref} role="group" aria-label="Example of a company's line">
-      <div className="pool-top"><span>{over ? 'Back with the company' : 'Behind the line'}</span><strong>${left.toFixed(2)}</strong></div>
+      <div className="pool-top"><span>{over ? 'Back with the company' : 'Money for callers'}</span><strong>${left.toFixed(2)}</strong></div>
       <div className={`meter${over ? ' back' : ''}`} aria-hidden="true"><span style={{ transform: `scaleX(${left / FUND})` }} /></div>
       <ul>
         {minutes.map((long, index) => (
           <li key={index} className={over ? 'dead' : long > 0 ? 'on' : ''}>
-            <span>Caller {index + 1}</span><span>{long === 0 ? 'Not calling yet' : `${long} minutes`}</span><span>pays $0</span>
+            <span>Caller {index + 1}</span><span>{long === 0 ? 'Waiting' : `${long} minutes`}</span><span>pays $0</span>
           </li>
         ))}
       </ul>
       {scene.playing && !over
         ? <button type="button" className="stop" onClick={() => { setStopped(scene.step); scene.setStep(LINE_STOPS + 1); }}>Stop the line</button>
         : scene.canPlay && <button type="button" className="plain" onClick={scene.play}>Open the line again</button>}
-      <p className="status">Example of $5 behind a line, sped up.</p>
+      <p className="status">Example of a company that puts in $5, sped up.</p>
     </div>
   );
 }

@@ -44,7 +44,7 @@ export function FreeLines({ lines, full, busy, call }: ReturnType<typeof useFree
   return (
     <section className="free" aria-label="Call free">
       <h1>Call free, right now</h1>
-      <p>No account and no money needed. Each line has {config?.friendbotUrl ? 'test ' : ''}money behind it that pays for your call, second by second.</p>
+      <p>No account and no money needed. {config?.friendbotUrl ? 'We pay for these calls with test money.' : 'We pay for these calls.'}</p>
       <ul className="companies">
         {shown.map((line) => (
           <li key={line.id}>

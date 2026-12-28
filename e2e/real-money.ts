@@ -74,7 +74,7 @@ try {
   proof.transactions.collected = bill.settleHash!;
 
   await page.getByRole('link', { name: 'Money', exact: true }).click();
-  await page.getByRole('button', { name: 'Make the service vanish' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Switch Tolvo off' }).click({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });
   await page.getByText(/Ready in about/).waitFor({ timeout: 90_000 });
   const asked = Date.now();

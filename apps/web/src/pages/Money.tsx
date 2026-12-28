@@ -95,17 +95,17 @@ export function Money() {
         )}
       </section>
       <aside className="side">
-        <h2>What if we disappear?</h2>
+        <h2>What if Tolvo shuts down?</h2>
         {empty ? <p>This deposit is empty. Everything we did not collect for calls went back to your account.</p> : !gone ? (
           <>
-            <p>Try it. This button makes our service refuse everything about this deposit, for good. Then you take your money back using only Stellar and your fingerprint.</p>
+            <p>You can still get your money back. To test it, press this button and our server stops working with this deposit for good. Then you take your money out using only Stellar and your fingerprint.</p>
             <button type="button" className="stop" disabled={busy !== null || !now} onClick={() => void vanish()}>
-              {busy === 'vanish' ? 'Switching off' : 'Make the service vanish'}
+              {busy === 'vanish' ? 'Switching off' : 'Switch Tolvo off'}
             </button>
           </>
         ) : (
           <ol className="exit">
-            <li className="exit-done"><strong>We're gone.</strong> Our service now refuses this deposit.</li>
+            <li className="exit-done"><strong>Tolvo is off.</strong> Our server no longer works with this deposit.</li>
             <li className={now?.closesAt != null ? 'exit-done' : ''}>
               <strong>Ask for the rest.</strong> Your browser goes straight to Stellar. {config?.friendbotUrl ? 'A free test account pays the network fee.' : 'You pay the network fee, from a small account this browser keeps for it.'}
               {now?.closesAt == null && (

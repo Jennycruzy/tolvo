@@ -87,11 +87,11 @@ async function free(): Promise<void> {
 async function company(): Promise<void> {
   const { page, done } = await openSite('/app/company', width);
   try {
-    await page.getByRole('button', { name: 'Put $2 behind this line' }).waitFor({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Add $2 to this line' }).waitFor({ timeout: 30_000 });
     await shot(page, 'c5-company-start');
     await fits(page);
     await page.waitForTimeout(1_500);
-    await page.getByRole('button', { name: 'Put $2 behind this line' }).click();
+    await page.getByRole('button', { name: 'Add $2 to this line' }).click();
     await page.getByRole('heading', { name: 'You are the company' }).waitFor({ timeout: 90_000 });
     const own = page.getByLabel('The company', { exact: true });
     const row = (name: string) => own.locator('.facts div', { hasText: name }).locator('dd').innerText();
@@ -120,7 +120,7 @@ async function company(): Promise<void> {
     await shot(page, 'c7-company-stopped');
     await fits(page);
     const hash = async (text: string) => (await own.locator('.done li', { hasText: text }).locator('a').getAttribute('href'))!.split('/').pop()!;
-    const [opened, stopped] = [await hash('Money put behind'), await hash('Line stopped')];
+    const [opened, stopped] = [await hash('Money added to'), await hash('Line stopped')];
     await own.locator('.done li', { hasText: 'The company stopped the line' }).locator('a').click();
     const bill = await checkBill(page, 6);
     if (process.env.RECORD) recordCollect({ kind: 'company', at: new Date().toISOString(), site: SITE, bill, transactions: { opened, setAside: bill.collect!.startHash!, stopped, collected: bill.settleHash! }, measured: { dropAfterStopSeconds: Math.round(drop * 10) / 10 } }, await networkOf(page));

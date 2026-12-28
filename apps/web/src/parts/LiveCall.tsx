@@ -45,8 +45,8 @@ export function CallPhone() {
       <Window
         dark={over}
         top={<>
-          <span>{free && view.phase === 'paying' ? 'Signing the first 5 seconds' : view.stopped && live ? 'You stopped paying' : PHASE[view.phase]}</span>
-          <span>{live ? `${free ? 'Signed' : 'Paid'} until ${Math.floor(view.paidThrough / 60)}:${String(view.paidThrough % 60).padStart(2, '0')}` : quote.real ? countryName(quote.country) : 'Simulated'}</span>
+          <span>{free && view.phase === 'paying' ? 'Approving the first 5 seconds' : view.stopped && live ? 'You stopped paying' : PHASE[view.phase]}</span>
+          <span>{live ? `${free ? 'Approved' : 'Paid'} until ${Math.floor(view.paidThrough / 60)}:${String(view.paidThrough % 60).padStart(2, '0')}` : quote.real ? countryName(quote.country) : 'Simulated'}</span>
         </>}
         main={<><Drums seconds={seconds} dark={over} /><PayLine alive={live && !view.stopped} /></>}
         bottom={free
@@ -72,7 +72,7 @@ export function CallPhone() {
         </>
       )}
       <p className="status" role="status">
-        {over ? view.sentence : view.stopped ? 'The line dies when the seconds you already paid for run out.'
+        {over ? view.sentence : view.stopped ? 'The call will end when the seconds you already paid for are used up.'
           : view.phase === 'setting_aside' ? 'The most this call can cost is being set aside on Stellar. The phone rings after that, in about five seconds.' : ''}
       </p>
     </Payphone>
@@ -88,7 +88,7 @@ function CallNotes() {
           <h1>{view.phase === 'refused' ? 'That call did not start' : seconds === 0 || free ? 'You paid nothing' : `You paid for ${view.seconds} seconds`}</h1>
           {view.phase !== 'refused' && seconds > 0 && (
             <p>{view.settleHash
-              ? <>Collected in one Stellar transaction: <a href={`${config?.explorer}/tx/${view.settleHash}`} target="_blank" rel="noreferrer">see it</a>. {free ? 'It came out of the money behind this line, and what was set aside but not used is free again.' : 'The rest is still in your deposit.'}</>
+              ? <>Collected in one Stellar transaction: <a href={`${config?.explorer}/tx/${view.settleHash}`} target="_blank" rel="noreferrer">see it</a>. {free ? 'The owner of this line paid for it.' : 'The rest is still in your deposit.'}</>
               : 'Your bill is being recorded on Stellar. This takes a few seconds.'}</p>
           )}
           {view.phase !== 'refused' && <Link className="button" href={`/app/calls/${quote.id}`} onClickCapture={putDown}>Open the bill and check it</Link>}
@@ -100,12 +100,12 @@ function CallNotes() {
           {!quote.real && <p>This line is simulated: you hear a pip each second, and your own voice back if your microphone is on. The payments are real test network payments.</p>}
           {view.note && <p className="note" role="status">{view.note}</p>}
           <p>{free
-            ? 'Your browser signs one more second every second. Tolvo can only collect seconds you signed, and Stellar refuses any that its own clock has not seen pass.'
-            : 'Your browser signs one more second of payment every second, and keeps five seconds ahead. If it stops, the line stops.'}</p>
+            ? 'You pay nothing. Your browser approves each second as you talk, and Tolvo can only charge the owner of this line for the seconds you approved.'
+            : 'Your browser approves the payment for each second, about five seconds ahead. If you stop paying, the call ends.'}</p>
           <dl className="facts">
             <div><dt>Price per second</dt><dd>{amount(BigInt(quote.ratePerSecond), quote.currency, 7)}</dd></div>
-            <div><dt>Seconds signed</dt><dd>{view.paidThrough}</dd></div>
-            <div><dt>{free ? 'Who pays' : 'Transactions during this call'}</dt><dd>{free ? 'The money behind the line' : 0}</dd></div>
+            <div><dt>Seconds approved</dt><dd>{view.paidThrough}</dd></div>
+            <div><dt>{free ? 'Who pays' : 'Transactions during this call'}</dt><dd>{free ? 'The owner of this line' : 0}</dd></div>
             <div><dt>Longest this call can last</dt><dd>{quote.maxSeconds} s</dd></div>
           </dl>
         </>

@@ -35,7 +35,7 @@ export function Bill({ bill, config }: { bill: Receipt; config: SiteConfig | nul
     if (bill.carrier.billedSeconds !== null) rows.push(['Seconds it billed us', String(bill.carrier.billedSeconds)]);
     if (bill.carrier.cost !== null) rows.push(['What the call cost us', `$${bill.carrier.cost}`]);
   }
-  if (bill.collect) rows.push(['Who paid', 'The money behind the line'], ['The caller paid', 'Nothing']);
+  if (bill.collect) rows.push(['Who paid', 'The owner of this line'], ['The caller paid', 'Nothing']);
   const charge = BigInt(bill.charge ?? '0');
   return (
     <article className="bill">
@@ -47,7 +47,7 @@ export function Bill({ bill, config }: { bill: Receipt; config: SiteConfig | nul
       </dl>
       <p className="bill-foot">
         {bill.collect
-          ? <>Money behind the line: number {bill.collect.pool} in <a href={`${config?.explorer}/contract/${bill.collect.contract}`} target="_blank" rel="noreferrer">{short(bill.collect.contract)}</a></>
+          ? <>Paid by the owner of this line: number {bill.collect.pool} in <a href={`${config?.explorer}/contract/${bill.collect.contract}`} target="_blank" rel="noreferrer">{short(bill.collect.contract)}</a></>
           : <>Deposit <a href={`${config?.explorer}/contract/${bill.deposit}`} target="_blank" rel="noreferrer">{short(bill.deposit)}</a></>}
         {bill.collect?.startHash && <><br />Set aside in <a href={`${config?.explorer}/tx/${bill.collect.startHash}`} target="_blank" rel="noreferrer">{short(bill.collect.startHash)}</a></>}
         {bill.settleHash

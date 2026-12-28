@@ -13,7 +13,7 @@ import { Drums, Payphone, Window } from '../parts/Payphone.tsx';
 const OWN = 'own';
 const COINS = [100, 200, 500];
 
-/** The company's side: put money behind a line, watch callers use it, and stop it at any moment. */
+/** The company's side: put in money for a line, watch callers use it, and stop it at any time. */
 export function Company() {
   const { config } = useSession();
   const [own, setOwn] = useState<OwnPool | null>(rememberedPool);
@@ -54,7 +54,7 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
         own = await api<{ line: string; ending: string }>(`/own-lines/${claim.claim}/code`, { code });
         setProved(own);
       }
-      setStep('Putting the money behind the line. Approve it once more on your device.');
+      setStep('Adding the money. Approve it once more on your device.');
       opened(await openPool(account!, config!, own?.line ?? line!, cents, currency, own?.ending));
     } catch (error) {
       if (error instanceof ApiError && error.code === 'CODE_GONE') { setClaim(null); setCode(''); }
@@ -69,7 +69,7 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
       <section className="panel">
         <h1>Pay for the people who call you</h1>
         <fieldset className="coins" disabled={step !== null}>
-          <legend>Money behind the line</legend>
+          <legend>Money for your callers</legend>
           {COINS.map((value) => (
             <label key={value} className="coin">
               <input type="radio" name="behind" checked={cents === value} onChange={() => setCents(value)} />
@@ -106,13 +106,13 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
           </label>
         ))}
         {line === OWN && proved && <p>The phone ending {proved.ending} is yours.</p>}
-        <button type="button" className="big" disabled={!line || !account || step !== null || (line === OWN && !proved && (claim ? code.length !== 6 : number.replace(/\D/g, '').length < 10))} onClick={() => void start()}>{step ? 'One moment' : line === OWN && !proved && !claim ? 'Ring me with a code' : `Put $${cents / 100} behind ${line === OWN ? 'my' : 'this'} line`}</button>
+        <button type="button" className="big" disabled={!line || !account || step !== null || (line === OWN && !proved && (claim ? code.length !== 6 : number.replace(/\D/g, '').length < 10))} onClick={() => void start()}>{step ? 'One moment' : line === OWN && !proved && !claim ? 'Ring me with a code' : `Add $${cents / 100} to ${line === OWN ? 'my' : 'this'} line`}</button>
         <p className="status" role="status">{step ?? problem ?? ''}</p>
       </section>
       <aside className="side">
-        <h2>Collect calls, without the operator</h2>
+        <h2>Let your customers call you free</h2>
         <p>Banks tell customers abroad to call collect, so the bank pays. That means finding an operator in your own country who still connects such calls.</p>
-        <p>Here a company puts money behind its line and gives out links. Anyone with a link rings free from a browser, on the company's existing number.</p>
+        <p>With Tolvo, you put in some money and share a link. Anyone with the link can call your existing number from a browser for free.</p>
         <p>Try it as the company. {config?.friendbotUrl ? 'The money is free test money, and what' : 'The money is your own, and what'} callers don't use comes back when you stop the line.</p>
         <p>{config?.collect?.ownNumber ? 'Add your own number and your callers reach you on it. Or pick one of our lines to see how it works.' : 'Pick one of our lines to see how it works.'}</p>
       </aside>
@@ -175,7 +175,7 @@ function Running({ own, again }: { own: OwnPool; again: () => void }) {
       <section className="panel" aria-label="The company">
         <h2>You are the company</h2>
         <p className="amount">{money(pool ? pool.free + pool.held : undefined)}</p>
-        <p>{stopped ? 'The line is stopped, and no later second can be paid for.' : `Behind your line: ${own.ending ? `your phone ending ${own.ending}` : line?.name ?? 'one we list'}. Callers with your link ring free.`}</p>
+        <p>{stopped ? 'You stopped the line. Nobody can use your money for calls now.' : `For calls to ${own.ending ? `your phone ending ${own.ending}` : line?.name ?? 'one we list'}. Anyone with your link can call it free.`}</p>
         <dl className="facts">
           <div><dt>Free to use</dt><dd>{money(pool?.free)}</dd></div>
           <div><dt>Set aside for calls going on</dt><dd>{money(pool?.held)}</dd></div>
@@ -184,7 +184,7 @@ function Running({ own, again }: { own: OwnPool; again: () => void }) {
         {stopped ? (
           <>
             <p>{pool.free + pool.held === 0n ? 'Everything callers did not use is back in your account.' : 'The rest of the last call comes back to you by itself in a few seconds.'}</p>
-            <button type="button" className="big" onClick={again}>Put money behind a line again</button>
+            <button type="button" className="big" onClick={again}>Add money to a line again</button>
           </>
         ) : (
           <>
@@ -195,11 +195,11 @@ function Running({ own, again }: { own: OwnPool; again: () => void }) {
         )}
         <p className="status" role="status">{problem ?? ''}</p>
         <ul className="done">
-          <li>Money put behind the line. <a href={`${config?.explorer}/tx/${own.opened}`} target="_blank" rel="noreferrer">See it on Stellar</a></li>
+          <li>Money added to the line. <a href={`${config?.explorer}/tx/${own.opened}`} target="_blank" rel="noreferrer">See it on Stellar</a></li>
           {calls.map((bill) => (
             <li key={bill.id}><Link href={`/app/calls/${bill.id}`}>{SAID[bill.code ?? ''] ?? 'On a call'}: {bill.seconds ?? 0} s, {money(BigInt(bill.charge ?? '0'))}</Link></li>
           ))}
-          {stopHash && <li>Line stopped and free money returned. <a href={`${config?.explorer}/tx/${stopHash}`} target="_blank" rel="noreferrer">See it on Stellar</a></li>}
+          {stopHash && <li>Line stopped and unused money returned. <a href={`${config?.explorer}/tx/${stopHash}`} target="_blank" rel="noreferrer">See it on Stellar</a></li>}
         </ul>
         {config?.collect && <p>Held by <a href={`${config.explorer}/contract/${config.collect.contract}`} target="_blank" rel="noreferrer">{short(config.collect.contract)}</a>, number {own.pool}. This panel reads it from Stellar, not from us.</p>}
       </section>

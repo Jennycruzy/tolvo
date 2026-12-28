@@ -149,7 +149,7 @@ try {
   }
 
   await page.getByRole('link', { name: 'Money', exact: true }).click();
-  await page.getByRole('button', { name: 'Make the service vanish' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Switch Tolvo off' }).click({ timeout: 30_000 });
   const refused = new Set<string>();
   if (process.env.FLAKY) {
     const { rpcUrl } = (await (await fetch(`${SITE}/api/config`)).json()) as { rpcUrl: string };
