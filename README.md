@@ -4,7 +4,7 @@
 
 ![A call on the echo line. Stop paying is pressed, the seconds already paid for run out, and the call ends](docs/img/line-dies.gif)
 
-**[Watch the video, 2 min 40 s](https://youtu.be/5GEopZwSGB8)** · [Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
+**[Watch the video, 2 min 40 s](https://youtu.be/5GEopZwSGB8)** · [Try it in 30 seconds](#try-it-in-30-seconds) · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money, with a free call](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
 Ringing a US bank, airline or tax office from abroad is hard. Toll-free numbers often don't connect, a normal call can cost dollars a minute,
 chat apps can't ring a company's phone line, and Skype, which could, closed in 2025. Calling credit is usually sold by card, which is no help to
@@ -46,7 +46,11 @@ No account, no wallet, no money, any browser:
 Real calls are limited to a few each hour. If this hour's are used up, the **Echo line** beside it is simulated but paid for on Stellar in the
 same way.
 
-**To pay for a call yourself:** in Chrome, press **Start with $2** on the same page. Your fingerprint makes the account and the test
+**The same free call with real money behind it, on Stellar's main network:** open **[real.usetolvo.space/app](https://real.usetolvo.space/app)** and press
+**Ring the US time line free**. You need no money and no account there either. [Our own contract](contracts/collect/src/lib.rs) pays for the call in real XLM, and
+the bill links both main network transactions. Its check compares our seconds with the phone company's, so you can confirm that match on your own call.
+
+**To pay for a call yourself:** in Chrome, press **Start with $2** on the [free site](https://usetolvo.space/app). Your fingerprint makes the account and the test
 money is free. Start a call, press **Stop paying**, and the call ends about four seconds later.
 
 ## How Tolvo uses Stellar
@@ -168,7 +172,7 @@ hourly cap on calls, set `REAL_CALLS_PER_HOUR` and visitors are told before they
 
 Set `STELLAR_NETWORK=mainnet` with your own two funded keys and run `node scripts/network-setup.ts`. It
 says what the network is missing and what that costs, and does it with `--pay`; `--collect` adds our own contract. Nothing
-is given away there: visitors send their own USDC or XLM, and the Money page sends what is left to any Stellar address.
+is given away there: visitors who pay for their own calls send in USDC or XLM, and the Money page sends what is left to any Stellar address.
 Calls can last ten minutes instead of 90 seconds, for the wait on hold. We pay at most `DAILY_FEES_XLM` (5) a day in network
 fees for new visitors, and keep as much again for people taking their money out. `TYPED_CALLS=listed` opens only the numbers in
 the directory. `OTHER_SITE` links a real-money copy and a free one. `STELLAR_NETWORK=rehearsal` is the test network with the
@@ -198,6 +202,7 @@ Never use it for emergency calls.
 | **[Be the company](https://usetolvo.space/app/company)** in Chrome | 1 minute | Add $2 of test money to a line. Ring it as your own caller, on the same screen, then press **Stop the line** while the call is going. The caller's call ends and the rest of the money comes straight back. |
 | **[Pay for your own call](https://usetolvo.space/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
+| **[Ring free on the main network](https://real.usetolvo.space/app)** in any browser | 1 minute, no account and no money | Press **Ring the US time line free**. Our own contract pays for the call in real XLM. The bill links both transactions and compares our seconds with the phone company's. |
 | **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to ten minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Switch Tolvo off**, on the [Money](https://usetolvo.space/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
 | `npm run verify` | about 25 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
