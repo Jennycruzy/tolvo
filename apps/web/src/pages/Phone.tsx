@@ -156,7 +156,7 @@ function FirstVisit() {
             ? "This hour's real calls are used up, so try the echo line now. It is simulated, and the payments for it are the same."
             : `Real calls left this hour, for everyone: ${config.realCallsLeft}. The echo line has no such limit.`}</p>
         )}
-        <p>The key that pays for each second stays in this browser. If you clear your browser data, that deposit can't pay for more calls, but your fingerprint can still take the money back.</p>
+        <p>The key that pays for each second stays in this browser. If you clear your browser data, that deposit can't pay for more calls, but your fingerprint can still take the money back, on the <Link href="/app/money">Money page</Link>.</p>
         {!address && config && (
           <button type="button" className="quiet" onClick={() => void signIn().catch((error: unknown) => setProblem(friendly(error)))}>
             I already have an account

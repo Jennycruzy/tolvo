@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type Directory as DirectoryData, type ListedLine } from '../lib/api.ts';
-import { Link, go } from '../lib/router.tsx';
+import { go } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
 import { friendly } from '../lib/friendly.ts';
 

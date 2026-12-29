@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Receipt } from '../lib/api.ts';
 import { amount, short } from '../lib/format.ts';
 import { friendly } from '../lib/friendly.ts';
-import { forgetPool, linkFor, newPass, openPool, poolOnLedger, rememberedPool, stopPool, type OwnPool } from '../lib/pool.ts';
+import { forgetPool, linkFor, newPass, openPool, poolOnLedger, findSentPool, rememberedPool, stopPool, type OwnPool } from '../lib/pool.ts';
 import { Link } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
 import { SAID } from '../parts/Bill.tsx';
@@ -17,6 +17,7 @@ const COINS = [100, 200, 500];
 export function Company() {
   const { config } = useSession();
   const [own, setOwn] = useState<OwnPool | null>(rememberedPool);
+  useEffect(() => { if (!own) void findSentPool().then((found) => { if (found) setOwn(found); }).catch(() => undefined); }, [own]);
   if (config && !config.collect) {
     return <div className="sheet"><h1>Not on this network yet</h1><p>Paying for your callers works on {config.otherSite ? <a href={`${config.otherSite}/app/company`}>our free test site</a> : "Stellar's test network"} for now.</p><Link className="button" href="/app">Go to the phone</Link></div>;
   }
@@ -195,7 +196,7 @@ function Running({ own, again }: { own: OwnPool; again: () => void }) {
         )}
         <p className="status" role="status">{problem ?? ''}</p>
         <ul className="done">
-          <li>Money added to the line. <a href={`${config?.explorer}/tx/${own.opened}`} target="_blank" rel="noreferrer">See it on Stellar</a></li>
+          {own.opened && <li>Money added to the line. <a href={`${config?.explorer}/tx/${own.opened}`} target="_blank" rel="noreferrer">See it on Stellar</a></li>}
           {calls.map((bill) => (
             <li key={bill.id}><Link href={`/app/calls/${bill.id}`}>{SAID[bill.code ?? ''] ?? 'On a call'}: {bill.seconds ?? 0} s, {money(BigInt(bill.charge ?? '0'))}</Link></li>
           ))}

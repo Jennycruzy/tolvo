@@ -14,7 +14,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "pretest": "node scripts/node-version.cjs",
-    "test": "node --test 'packages/*/test/*.test.ts' 'apps/server/test/*.test.ts'",
+    "test": "node --test 'packages/*/test/*.test.ts' 'apps/server/test/*.test.ts' 'apps/web/test/*.test.ts'",
     "build": "npm run build -w @tolvo/web",
     "server": "node --no-warnings --env-file-if-exists=.env apps/server/src/main.ts",
     "prestart": "node scripts/node-version.cjs",

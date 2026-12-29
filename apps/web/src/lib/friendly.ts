@@ -7,5 +7,6 @@ export function friendly(error: unknown): string {
   if (/NotAllowedError|not allowed|timed out or was not allowed|cancel/i.test(`${(error as Error)?.name} ${text}`)) {
     return 'Your device did not approve it, so nothing happened. You can try again.';
   }
+  if (/found on-chain for credential|birth provenance|birth claim/.test(text)) return "That passkey didn't open an account here. Pick the one you made on this site.";
   return text;
 }

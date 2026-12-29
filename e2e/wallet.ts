@@ -42,7 +42,7 @@ try {
       const opening = asked.includes('eth_sendTransaction');
       if (!opening || refused) return route.continue();
       refused = true;
-      await route.fulfill({ status: 502, json: { success: false, error: 'refused by the test' } });
+      await route.fulfill({ status: 502, json: { success: false, error: 'refused by the test', errorCode: 'ONCHAIN_FAILED' } });
     });
   }
   await page.getByRole('button', { name: 'Pay from my own wallet instead' }).click();

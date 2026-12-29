@@ -1,4 +1,4 @@
-import { Keypair, Operation, TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
+import { Keypair, Operation, TransactionBuilder, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { IndexedDBStorage, SmartAccountKit } from 'smart-account-kit';
 import { patiently } from '@tolvo/ledger';
 import type { SiteConfig } from './api.ts';
@@ -7,6 +7,13 @@ import type { SiteConfig } from './api.ts';
 const OWN_PAYER = 'tolvo:fee-payer';
 
 export const hasFeeAccount = () => localStorage.getItem(OWN_PAYER) !== null;
+
+/** The request left this browser and no clear answer came back, so it may or may not have gone through. */
+export class NoAnswer extends Error {
+  constructor() {
+    super("We didn't hear back from Stellar, so we can't say yet if that went through. Wait a minute before you try again. If money moved, it shows up here by itself.");
+  }
+}
 
 /** An account opened with a fingerprint, face or device PIN. It holds the money; we never can. */
 export class CallerAccount {
@@ -23,6 +30,8 @@ export class CallerAccount {
       accountWasmHash: config.accountCode,
       webauthnVerifierAddress: config.fingerprintVerifier,
       relayerUrl: `${location.origin}/api/fees`,
+      // Our service made the account, so it knows which one a passkey opens. The kit checks its answer against Stellar.
+      indexerUrl: `${location.origin}/api/passkeys`,
       storage: new IndexedDBStorage(),
       rpName: 'Tolvo',
     });
@@ -44,18 +53,29 @@ export class CallerAccount {
   }
 
   async signIn(): Promise<string | null> {
-    return (await this.#kit.connectWallet({ prompt: true }))?.contractId ?? null;
+    const open = async () => (await this.#kit.connectWallet({ prompt: true }))?.contractId ?? null;
+    // Two Stellar nodes can be a ledger apart. A few seconds later they agree.
+    return open().catch(async (error: unknown) => {
+      if (!/indexer is stale/.test((error as Error).message)) throw error;
+      await new Promise((next) => setTimeout(next, 6_000));
+      return open();
+    });
   }
 
-  /** Asks for one fingerprint, then sends the request with our service paying the network fee. */
-  async send(operation: xdr.Operation): Promise<{ hash: string; returned: string | null }> {
-    const { func, auth } = await this.#sign(operation);
+  /**
+   * Asks for one fingerprint, then sends the request with our service paying the network fee. `before` runs once it is
+   * approved and before it leaves, with what Stellar says the request will return.
+   */
+  async send(operation: xdr.Operation, before?: (expected: unknown) => void): Promise<{ hash: string; returned: string | null }> {
+    const { func, auth, expected } = await this.#sign(operation);
+    before?.(expected);
     const answer = await fetch('/api/fees', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ func: func.toXdr('base64'), auth: auth.map((entry) => entry.toXdr('base64')) }),
-    });
-    const data = (await answer.json()) as { success?: boolean; hash?: string; returned?: string | null; error?: string; message?: string };
+    }).catch(() => { throw new NoAnswer(); });
+    const data = (await answer.json().catch(() => { throw new NoAnswer(); })) as { success?: boolean; hash?: string; returned?: string | null; error?: string; message?: string; errorCode?: string };
+    if (answer.status >= 500 && data.errorCode !== 'ONCHAIN_FAILED') throw new NoAnswer();
     if (!answer.ok || !data.success) throw new Error(data.message ?? data.error ?? 'The network refused that request.');
     return { hash: data.hash!, returned: data.returned ?? null };
   }
@@ -125,7 +145,7 @@ export class CallerAccount {
     return payer;
   }
 
-  async #sign(operation: xdr.Operation, sender = this.#config.feePayer): Promise<{ func: xdr.HostFunction; auth: xdr.SorobanAuthorizationEntry[] }> {
+  async #sign(operation: xdr.Operation, sender = this.#config.feePayer): Promise<{ func: xdr.HostFunction; auth: xdr.SorobanAuthorizationEntry[]; expected: unknown }> {
     const source = await patiently(() => this.#rpc.getAccount(sender));
     const draft = new TransactionBuilder(source, { fee: '10000', networkPassphrase: this.#config.passphrase })
       .addOperation(operation)
@@ -141,7 +161,7 @@ export class CallerAccount {
     }
     const [built] = draft.operations;
     if (built?.type !== 'invokeHostFunction') throw new Error('Only contract requests can be sent this way.');
-    return { func: built.func, auth };
+    return { func: built.func, auth, expected: trial.result && scValToNative(trial.result.retval) };
   }
 }
 

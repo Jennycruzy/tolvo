@@ -2,7 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { CallerAccount } from './account.ts';
 import { api, ApiError, type Currency, type DepositView, type Quote, type SiteConfig } from './api.ts';
 import { Call, type CallView } from './call.ts';
-import { bytesToHex, forgetDeposit, openDeposit, rememberedDeposit, type OpenDeposit } from './deposit.ts';
+import { bytesToHex, depositOnLedger, findSentDeposit, forgetDeposit, openDeposit, rememberedDeposit, type OpenDeposit } from './deposit.ts';
 import { rpc } from '@stellar/stellar-sdk';
 import { signTalked, type Invitation } from '@tolvo/collect';
 import { readBalance } from '@tolvo/ledger';
@@ -65,6 +65,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
     return () => { gone = true; };
   }, []);
+
+  // A deposit whose answer got lost on the way here is still on Stellar, and its key is in this browser.
+  useEffect(() => {
+    if (!config || deposit) return;
+    let gone = false;
+    void findSentDeposit((one) => depositOnLedger(config, one).then((read) => read.deposit))
+      .then((found) => { if (found && !gone) setDeposit(found); }).catch(() => undefined);
+    return () => { gone = true; };
+  }, [config, deposit]);
 
   const refresh = useCallback(async () => {
     if (deposit) setHeld(await api<DepositView>(`/deposits/${deposit.address}`));

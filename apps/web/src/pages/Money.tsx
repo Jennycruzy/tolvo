@@ -4,6 +4,7 @@ import { addToDeposit, closeNow, depositOnLedger, makeServiceVanish, startLeavin
 import { amount, beside, centsIn, short } from '../lib/format.ts';
 import { Link } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
+import { Forgotten } from '../parts/Forgotten.tsx';
 import { PaidFrom } from '../parts/PaidFrom.tsx';
 import { SendOut } from '../parts/SendOut.tsx';
 import { friendly } from '../lib/friendly.ts';
@@ -29,7 +30,7 @@ export function Money() {
   }, [look]);
 
   if (!deposit) {
-    return <div className="sheet"><h1>No deposit yet</h1><p>Put one in from the phone. You can take it back at any time.</p><Link className="button" href="/app">Go to the phone</Link><SendOut /></div>;
+    return <div className="sheet"><h1>No deposit yet</h1><p>Put one in from the phone. You can take it back at any time.</p><Link className="button" href="/app">Go to the phone</Link><Forgotten /><SendOut /></div>;
   }
   const now = onLedger?.deposit ?? null;
   const gone = held?.serviceGone ?? false;

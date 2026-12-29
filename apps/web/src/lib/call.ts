@@ -27,10 +27,16 @@ interface Phone {
 type FromServer =
   | { type: 'setting_aside' }
   | { type: 'dial'; loginToken: string | null; dial: string }
-  | { type: 'answered'; talkedMs: number }
+  | { type: 'answered'; talkedMs: number; again: string }
   | { type: 'ended'; sentence: string; seconds: number; charge: string }
   | { type: 'settled'; hash: string | null }
   | { type: 'refused'; code: string; message: string };
+
+/** When to try again after the connection drops. The line itself lives as long as its paid seconds. */
+const TRY_AGAIN_MS = [0, 400, 800, 1_500, 2_500, 4_000];
+/** The meter takes at most this many signed seconds in one message. */
+const MOST_AT_ONCE = 30;
+const LOST = 'We lost the connection to our service. You only pay for the seconds you talked.';
 
 /**
  * One call. Signs a running total for every second and sends it to the meter. Nothing here talks to the
@@ -39,12 +45,21 @@ type FromServer =
 export class Call {
   readonly quote: Quote;
   readonly #payer: Payer;
-  readonly #socket: WebSocket;
+  readonly #address: string;
+  #socket!: WebSocket;
   readonly #sound: HTMLAudioElement;
   readonly #changed: (view: CallView) => void;
   #phone: Phone | null = null;
   #answeredAt = 0;
   #ticking = 0;
+  #over = false;
+  /** Given to us once the phone is answered. With it, a dropped connection can be opened again. */
+  #again: string | null = null;
+  #tries = 0;
+  /** The last signed seconds, sent again after a drop because some may never have arrived. A repeat costs nothing. */
+  #recent: { second: number; signature: string }[] = [];
+  #hangingUp = false;
+  #screen: WakeLockSentinel | null = null;
   view: CallView = {
     phase: 'paying', talkedMs: 0, paidThrough: 0, stopped: false, muted: false,
     sentence: null, note: null, seconds: null, charge: null, settleHash: null,
@@ -63,15 +78,36 @@ export class Call {
       ratePerSecond: BigInt(quote.ratePerSecond),
       maxSeconds: quote.maxSeconds,
     }, signer);
-    this.#socket = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/meter?call=${quote.id}`);
-    this.#socket.onopen = () => this.#pay(0);
-    this.#socket.onmessage = (event) => void this.#hear(JSON.parse(String(event.data)) as FromServer);
-    this.#socket.onclose = () => {
-      if (this.view.phase !== 'settled' && this.view.phase !== 'refused' && this.view.phase !== 'ended') {
-        this.#finish({ phase: 'ended', sentence: 'We lost the connection to our service. You only pay for the seconds you talked.' });
-      }
+    this.#address = `${location.origin.replace(/^http/, 'ws')}/api/meter?call=${quote.id}`;
+    this.#open();
+    document.addEventListener('visibilitychange', this.#stayAwake);
+  }
+
+  #open(): void {
+    const socket = new WebSocket(this.#again ? `${this.#address}&again=${this.#again}` : this.#address);
+    this.#socket = socket;
+    socket.onopen = () => {
+      if (this.#hangingUp) return socket.send(JSON.stringify({ type: 'hang_up' }));
+      if (this.#recent.length) socket.send(JSON.stringify({ type: 'paid', seconds: this.#recent }));
+      this.#pay(this.#answeredAt ? (performance.now() - this.#answeredAt) / 1000 : 0);
+    };
+    socket.onmessage = (event) => void this.#hear(JSON.parse(String(event.data)) as FromServer);
+    socket.onclose = () => {
+      if (this.#over || socket !== this.#socket) return;
+      const wait = this.#again ? TRY_AGAIN_MS[this.#tries++] : undefined;
+      if (wait === undefined) return this.#finish({ phase: 'ended', sentence: LOST });
+      window.setTimeout(() => { if (!this.#over) this.#open(); }, wait);
     };
   }
+
+  /** A phone that locks itself can drop a long wait on hold. The browser lets go of this whenever the page is hidden. */
+  readonly #stayAwake = (): void => {
+    if (this.#over || this.view.phase !== 'talking' || document.visibilityState !== 'visible') return;
+    void navigator.wakeLock?.request('screen').then((screen) => {
+      this.#screen = screen;
+      if (this.#over) void screen.release();
+    }).catch(() => undefined);
+  };
 
   /** Stops signing. The line has about five paid seconds left, then it dies. */
   stopPaying(): void {
@@ -81,7 +117,10 @@ export class Call {
 
   hangUp(): void {
     this.#payer.stop();
+    this.#hangingUp = true;
     if (this.#socket.readyState === WebSocket.OPEN) this.#socket.send(JSON.stringify({ type: 'hang_up' }));
+    // With no way to tell the meter, the phone itself still hears it.
+    else this.#phone?.hangUp();
   }
 
   mute(on: boolean): void {
@@ -101,18 +140,26 @@ export class Call {
       case 'dial':
         this.#show({ phase: 'ringing' });
         try {
-          this.#phone = message.loginToken
+          const phone = message.loginToken
             ? await dialPhone(message.loginToken, message.dial, this.#sound)
             : await dialEcho(this.#sound);
-          this.#show({ note: this.#phone.note ?? null });
+          // They may have hung up while the browser was still asking about the microphone.
+          if (this.#over || this.#hangingUp) return phone.hangUp();
+          this.#phone = phone;
+          this.#show({ note: phone.note ?? null });
         } catch (error) {
+          if (this.#over) return;
           this.hangUp();
           this.#show({ sentence: (error as Error).message });
         }
         break;
       case 'answered':
         this.#answeredAt = performance.now() - message.talkedMs;
+        this.#again = message.again;
+        this.#tries = 0;
         this.#show({ phase: 'talking' });
+        this.#stayAwake();
+        window.clearInterval(this.#ticking);
         this.#ticking = window.setInterval(() => this.#tick(), 200);
         this.#tick();
         break;
@@ -124,7 +171,8 @@ export class Call {
         this.#socket.close();
         break;
       case 'refused':
-        this.#finish({ phase: 'refused', sentence: message.message });
+        // After a drop, a refusal means the service no longer has the call.
+        this.#finish(this.#again ? { phase: 'ended', sentence: LOST } : { phase: 'refused', sentence: message.message });
         break;
     }
   }
@@ -137,16 +185,18 @@ export class Call {
 
   #pay(talkedSeconds: number): void {
     const seconds = this.#payer.signUpTo(talkedSeconds, SECONDS_AHEAD);
-    if (seconds.length && this.#socket.readyState === WebSocket.OPEN) {
-      this.#socket.send(JSON.stringify({
-        type: 'paid',
-        seconds: seconds.map(({ second, signature }) => ({ second, signature: bytesToHex(signature) })),
-      }));
+    if (seconds.length) {
+      const signed = seconds.map(({ second, signature }) => ({ second, signature: bytesToHex(signature) }));
+      this.#recent = [...this.#recent, ...signed].slice(-MOST_AT_ONCE);
+      if (this.#socket.readyState === WebSocket.OPEN) this.#socket.send(JSON.stringify({ type: 'paid', seconds: signed }));
     }
     this.view.paidThrough = this.#payer.paidThrough;
   }
 
   #finish(change: Partial<CallView>): void {
+    this.#over = true;
+    document.removeEventListener('visibilitychange', this.#stayAwake);
+    void this.#screen?.release().catch(() => undefined);
     window.clearInterval(this.#ticking);
     this.#payer.stop();
     this.#phone?.hangUp();
