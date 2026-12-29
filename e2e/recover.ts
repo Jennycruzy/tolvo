@@ -26,7 +26,7 @@ try {
   });
   await page.goto(new URL('/app', page.url()).href);
   await page.getByRole('button', { name: 'Start with $2' }).click();
-  const ring = page.getByRole('button', { name: 'Call the echo line' });
+  const ring = page.getByRole('button', { name: 'Call the echo line', exact: true });
   await ring.waitFor({ timeout: 90_000 });
   assert.equal(requests, 2);
   step('the answer to the deposit was lost, and the deposit was found on Stellar');

@@ -18,7 +18,7 @@ async function start(dollars: number, currency: string): Promise<void> {
   await page.getByLabel(`$${dollars}`, { exact: true }).check();
   if (await page.locator('input[name=currency]').count()) await page.getByLabel(currency, { exact: true }).check();
   await page.getByRole('button', { name: `Start with $${dollars}` }).click();
-  await page.getByRole('button', { name: 'Call the echo line' }).waitFor({ timeout: 90_000 });
+  await page.getByRole('button', { name: 'Call the echo line', exact: true }).waitFor({ timeout: 90_000 });
 }
 
 try {
