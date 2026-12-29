@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Keypair, StrKey, hash } from '@stellar/stellar-sdk';
 import {
-  fromLink, invite, judgeCollectBill, passMessage, signTalked, talkedMessage, toLink, verifyPass, verifyTalked,
+  OWN_CALLS, fromLink, invite, judgeCollectBill, passMessage, poolAddress, readAddress, signTalked, talkedMessage, toLink, verifyPass, verifyTalked,
   type CollectBill, type CollectFacts, type PoolRef,
 } from '../src/index.ts';
 
@@ -62,6 +62,16 @@ const said = ({ bill, facts }: ReturnType<typeof good>) => judgeCollectBill(bill
 test('an honest bill passes every check', () => {
   assert.deepEqual(said(good()), []);
   assert.equal(judgeCollectBill(good().bill, good().facts).length, 7);
+});
+
+test('a caller\'s own deposit is told from a company\'s money by the ledger, not by the bill', () => {
+  const all = good();
+  all.facts.pool!.line = OWN_CALLS;
+  const findings = judgeCollectBill(all.bill, all.facts);
+  assert.ok(findings.every((finding) => finding.result === 'yes'));
+  assert.ok(findings.every(({ what, detail }) => !/company's pool|\bpass\b/.test(what + detail)), 'nothing speaks of a company');
+  assert.deepEqual(readAddress(poolAddress(contract, 3)), { contract, pool: 3 });
+  for (const bad of [contract, `${contract}:0`, `${contract}:3:4`, 'x:3']) assert.equal(readAddress(bad), null);
 });
 
 test('each way of overcharging fails its own check', () => {

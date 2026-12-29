@@ -28,7 +28,7 @@ function useCall() {
   const paying = own ?? quote;
   const spent = over ? BigInt(view.charge ?? '0') : BigInt(paying.ratePerSecond) * BigInt(Math.max(0, Math.ceil(seconds) - before));
 
-  return { call: call!, view, quote: paying, line, live, over, seconds, before, spent, config, putDown, free: quote.collect !== undefined && !own };
+  return { call: call!, view, quote: paying, line, live, over, seconds, before, spent, config, putDown, free: quote.collect !== undefined && !quote.collect.own && !own };
 }
 
 export function CallPhone() {
@@ -101,7 +101,7 @@ function CallNotes() {
           <h1>{view.phase === 'refused' ? 'That call did not start' : seconds === 0 || free ? 'You paid nothing' : before ? `${before} seconds free, then you paid for ${view.seconds}` : `You paid for ${view.seconds} seconds`}</h1>
           {view.phase !== 'refused' && seconds > 0 && (
             <p>{view.settleHash
-              ? <>Collected in one Stellar transaction: <a href={`${config?.explorer}/tx/${view.settleHash}`} target="_blank" rel="noreferrer">see it</a>. {free ? 'The owner of this line paid for it.' : before ? 'It is for your own seconds. The free ones were collected from whoever paid for them.' : 'The rest is still in your deposit.'}</>
+              ? <>Collected on Stellar: <a href={`${config?.explorer}/tx/${view.settleHash}`} target="_blank" rel="noreferrer">see it</a>. {free ? 'The owner of this line paid for it.' : before ? 'It is for your own seconds. The free ones were collected from whoever paid for them.' : 'The rest is still in your deposit.'}</>
               : 'Your bill is being recorded on Stellar. This takes a few seconds.'}</p>
           )}
           {view.phase !== 'refused' && <Link className="button" href={`/app/calls/${call.billId}`} onClickCapture={putDown}>Open the bill and check it</Link>}
@@ -119,7 +119,7 @@ function CallNotes() {
           <dl className="facts">
             <div><dt>Price per second</dt><dd>{amount(BigInt(quote.ratePerSecond), quote.currency, 7)}</dd></div>
             <div><dt>Seconds approved</dt><dd>{view.paidThrough}</dd></div>
-            <div><dt>{free ? 'Who pays' : 'Transactions during this call'}</dt><dd>{free ? 'The owner of this line' : 0}</dd></div>
+            <div><dt>{free ? 'Who pays' : 'Transactions while you talk'}</dt><dd>{free ? 'The owner of this line' : 0}</dd></div>
             <div><dt>{before || view.own === 'ready' ? 'Longest you can carry on' : 'Longest this call can last'}</dt><dd>{long(before ? quote.maxSeconds : (view.own === 'ready' ? call.ownQuote! : quote).maxSeconds)}</dd></div>
           </dl>
         </>

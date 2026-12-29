@@ -93,9 +93,10 @@ try {
   proof.bill = await page.evaluate(async (id) => (await fetch(`/api/calls/${id}`)).json(), billId) as Run['bill'];
   proof.feePayer = await page.evaluate(async () => ((await (await fetch('/api/config')).json()) as { feePayer: string }).feePayer);
   proof.transactions.collected = proof.bill.settleHash ?? undefined;
-  await page.locator('.findings li').nth(process.env.REAL ? 6 : 4).waitFor({ timeout: 30_000 });
+  await page.locator('.findings li').nth((process.env.REAL ? 6 : 4) + (proof.bill.collect ? 1 : 0)).waitFor({ timeout: 30_000 });
   const marks = await page.locator('.findings strong').allTextContents();
   step(`bill checked in the browser: ${marks.join(', ')}`);
+  assert.equal(proof.bill.collect?.own ?? false, paidIn === 'USDC', 'dollars are held by our own contract');
   assert.match(await page.locator('.bill-total').innerText(), new RegExp(paidIn));
   assert.equal(proof.bill.currency, paidIn);
   // A real call has one more check: the phone company's own record of the length.
@@ -160,15 +161,23 @@ try {
       await route.fulfill({ json: { jsonrpc: '2.0', id: asked.id, error: { code: -32603, message: 'refused by the test' } }, headers: { 'access-control-allow-origin': '*' } });
     });
   }
-  await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });
-  await page.getByText(/Ready in about/).waitFor({ timeout: 60_000 });
-  const asked = Date.now();
-  proof.transactions.askedBack = await hashIn('Asked for the rest');
-  step('service switched off; asked Stellar for the rest');
+  let asked = Date.now();
+  // Dollars are in our own contract and come back in one step. A deposit in XLM is a contract of its own, with a wait.
+  if (proof.bill?.collect) {
+    await page.getByText('there is no wait', { exact: false }).waitFor({ timeout: 30_000 });
+    asked = Date.now();
+    step('service switched off');
+  } else {
+    await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });
+    await page.getByText(/Ready in about/).waitFor({ timeout: 60_000 });
+    asked = Date.now();
+    proof.transactions.askedBack = await hashIn('Asked for the rest');
+    step('service switched off; asked Stellar for the rest');
+  }
   await shot('8-leaving');
   await page.getByRole('button', { name: 'Take my money' }).click({ timeout: 180_000 });
   await page.getByText('This deposit is empty.', { exact: false }).waitFor({ timeout: 60_000 });
-  step('the rest is back with the caller');
+  step(`the rest is back with the caller, ${((Date.now() - asked) / 1000).toFixed(1)} s after asking`);
   if (process.env.FLAKY) step(`the node had refused once: ${[...refused].join(', ')}`);
   proof.transactions.returned = await hashIn('The rest is in your account');
   proof.measured.refundWaitSeconds = Math.round((Date.now() - asked) / 1000);

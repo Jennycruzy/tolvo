@@ -67,7 +67,7 @@ try {
   await page.getByRole('button', { name: 'Check this bill' }).click({ timeout: 90_000 });
   const id = new URL(page.url()).pathname.split('/').pop();
   const bill = (await page.evaluate(async (call) => (await fetch(`/api/calls/${call}`)).json(), id)) as Run['bill'] & { real?: boolean };
-  await page.locator('.findings li').nth((bill.real ? 6 : 4) + (bill.first ? 6 : 0)).waitFor({ timeout: 60_000 });
+  await page.locator('.findings li').nth((bill.real ? 6 : 4) + (bill.first ? 6 : 0) + (bill.collect ? 1 : 0)).waitFor({ timeout: 60_000 });
   const marks = await page.locator('.findings strong').allTextContents();
   step(`bill checked in the browser: ${marks.join(', ')}`);
   await shot('bill');
@@ -75,10 +75,12 @@ try {
 
   await page.getByRole('link', { name: 'Money', exact: true }).click();
   await page.getByRole('button', { name: 'Switch Tolvo off' }).click({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });
-  await page.getByText(/Ready in about/).waitFor({ timeout: 90_000 });
+  if (!bill.collect) {
+    await page.getByRole('button', { name: 'Ask for my money' }).click({ timeout: 30_000 });
+    await page.getByText(/Ready in about/).waitFor({ timeout: 90_000 });
+    proof.transactions.askedBack = await hashIn('Asked for the rest');
+  }
   const asked = Date.now();
-  proof.transactions.askedBack = await hashIn('Asked for the rest');
   await page.getByRole('button', { name: 'Take my money' }).click({ timeout: 180_000 });
   await page.getByText('This deposit is empty.', { exact: false }).waitFor({ timeout: 90_000 });
   proof.transactions.returned = await hashIn('The rest is in your account');

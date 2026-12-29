@@ -1,6 +1,7 @@
 import { rpc } from '@stellar/stellar-sdk';
 import { checkBill, findInHistory, judgeCarrier, type Bill, type Finding, type Moved } from '@tolvo/ledger';
 import { verifyTalked } from './messages.ts';
+import { OWN_CALLS } from './own.ts';
 import { readCode, readPass, readPool, type PassState, type Pool } from './pool.ts';
 
 /** The part of a bill that only a call the company paid for has. */
@@ -12,6 +13,8 @@ export interface CollectPart {
   call: number;
   /** The transaction that set the money aside before the phone rang. */
   startHash: string | null;
+  /** The caller's own deposit in this contract, not a company's money. */
+  own?: boolean;
 }
 
 export type CollectBill = Bill & { collect: CollectPart };
@@ -39,7 +42,10 @@ export interface CollectFacts {
 /** Compares a bill the company paid with what Stellar says. Pure: the same facts give the same findings. */
 export function judgeCollectBill(bill: CollectBill, facts: CollectFacts): Finding[] {
   const { pool, collected } = facts;
-  if (!pool) return [{ what: 'The company\'s pool exists on Stellar', result: 'no', detail: 'This node has no pool with that number.' }];
+  // Who pays is for the ledger to say: a caller's own deposit names no phone line.
+  const own = pool ? pool.line === OWN_CALLS : bill.collect.own === true;
+  const whose = own ? 'deposit' : 'pool';
+  if (!pool) return [{ what: own ? 'The deposit exists on Stellar' : "The company's pool exists on Stellar", result: 'no', detail: `This node has no ${whose} with that number.` }];
   const seconds = bill.seconds ?? 0;
   let charge: bigint, price: bigint;
   try {
@@ -50,9 +56,9 @@ export function judgeCollectBill(bill: CollectBill, facts: CollectFacts): Findin
   if (!Number.isSafeInteger(seconds) || seconds < 0) return [{ what: 'The bill can be read', result: 'no', detail: 'The seconds on this bill are not a whole number.' }];
 
   const findings: Finding[] = [
-    { what: 'The pool runs the public contract code', result: facts.code === facts.collectCode ? 'yes' : 'no', detail: `Code ${facts.code?.slice(0, 12) ?? 'not found'}…` },
+    { what: own ? 'The deposit is held by the public contract code' : 'The pool runs the public contract code', result: facts.code === facts.collectCode ? 'yes' : 'no', detail: `Code ${facts.code?.slice(0, 12) ?? 'not found'}…` },
     {
-      what: 'The total is the pool\'s fixed price times the seconds',
+      what: `The total is the ${whose}'s fixed price times the seconds`,
       result: price === pool.pricePerSecond && charge === price * BigInt(seconds) ? 'yes' : 'no',
       detail: `${pool.pricePerSecond} × ${seconds}`,
     },
@@ -66,12 +72,12 @@ export function judgeCollectBill(bill: CollectBill, facts: CollectFacts): Findin
   findings.push({
     what: "The caller's browser signed exactly these seconds",
     result: verifyTalked({ networkPassphrase: facts.passphrase, contract, pool: number }, pass, call, seconds, signature) ? 'yes' : 'no',
-    detail: `Checked with the pass ${pass.slice(0, 8)}…, for its call number ${call}`,
+    detail: own ? `Checked with the deposit's key ${pass.slice(0, 8)}…, for its call number ${call}` : `Checked with the pass ${pass.slice(0, 8)}…, for its call number ${call}`,
   });
   findings.push({
-    what: 'Stellar counts these seconds on the pass',
+    what: `Stellar counts these seconds on the ${own ? 'deposit' : 'pass'}`,
     result: facts.pass.used >= seconds && facts.pass.calls >= call ? 'yes' : bill.state === 'settled' ? 'no' : 'unknown',
-    detail: `${facts.pass.used} seconds paid for with this pass so far.`,
+    detail: `${facts.pass.used} seconds paid for with this ${own ? 'deposit' : 'pass'} so far.`,
   });
   findings.push({
     what: "Stellar's own clock allows that many seconds",
@@ -81,7 +87,7 @@ export function judgeCollectBill(bill: CollectBill, facts: CollectFacts): Findin
   findings.push({
     what: 'The transaction moved exactly this amount',
     result: collected === undefined || (collected === null && !bill.settleHash) ? 'unknown' : collected?.toRecipient === charge ? 'yes' : 'no',
-    detail: collected ? `From the company's pool to ${pool.collector.slice(0, 6)}…, the only address its calls can pay.` : 'Not found in the history service yet.',
+    detail: collected ? `From the ${own ? 'deposit' : "company's pool"} to ${pool.collector.slice(0, 6)}…, the only address its calls can pay.` : 'Not found in the history service yet.',
     ...(collected === null && bill.settleHash ? { soon: true as const } : {}),
   });
   return [...findings, ...judgeCarrier(bill)];

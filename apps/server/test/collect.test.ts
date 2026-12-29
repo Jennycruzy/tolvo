@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 import { Address, Keypair, nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk';
-import { invite, signTalked, type Invitation } from '@tolvo/collect';
+import { OWN_CALLS, invite, ownPass, poolAddress, readHeld, signTalked, type Invitation } from '@tolvo/collect';
 import { Payer } from '@tolvo/meter';
 import { ChainError, againIfBeaten, type Chain } from '../src/chain.ts';
 import type { Refusal } from '../src/codes.ts';
 import { Collect, canSponsor } from '../src/collect.ts';
-import { Desk, type ToBrowser } from '../src/desk.ts';
+import { Desk, type Quote, type ToBrowser } from '../src/desk.ts';
 import { TESTNET } from '../src/network.ts';
 import { Store } from '../src/store.ts';
 
@@ -102,7 +102,7 @@ const beforeAgain = () => {
   own = { balance: 10_000_000n, settled: 0n, closesAt: null };
   const chain = {
     network: TESTNET,
-    readDeposit: async () => ({ ...own }),
+    readDeposit: async (address: string) => (address.includes(':') ? readHeld({ getContractData: async (_: string, key: xdr.ScVal) => entry(key) } as never, '', address) : { ...own }),
     settle: async (_address: string, total: bigint) => {
       own = { ...own, balance: own.balance + own.settled - total, settled: total };
       return { hash: 'own-hash', ledger: 2 };
@@ -575,4 +575,176 @@ test('a dropped connection comes back to the right part of the call', async () =
   await flush();
   assert.deepEqual(heard.map(({ type }) => type), ['carried_on', 'ended', 'settled']);
   assert.equal((heard[1] as { seconds: number }).seconds, 5);
+});
+
+/** A caller's own two dollars in our contract, as their browser opens and uses it. */
+const mineRef = { ...ref, pool: 2 };
+const MINE = poolAddress(CONTRACT, 2);
+const caller = Keypair.random();
+const openMine = async (free = 20_000_000n) => {
+  pools.set(2, { sponsor: caller.publicKey(), collector: collectKey.publicKey(), line: OWN_CALLS, price: PRICE, free, held: 0n, paid: 0n, stopped: null, passKey: ownKey });
+  await desk.acceptDeposit(MINE);
+};
+const minePass = (key = ownKey) => ({ pool: 2, ...ownPass(mineRef, key, Date.now()) });
+const inHex = (signed: { second: number; signature: Uint8Array }[]) => signed.map(({ second, signature }) => ({ second, signature: Buffer.from(signature).toString('hex') }));
+const minePayer = (quote: Quote) => new Payer({
+  networkPassphrase: TESTNET.passphrase, deposit: MINE, settledBefore: BigInt(quote.settledBefore), deposited: BigInt(quote.deposited), ratePerSecond: BigInt(quote.ratePerSecond), maxSeconds: quote.maxSeconds,
+}, (second) => signTalked(mineRef, quote.collect!.call, second, ownKey));
+
+async function ringMine() {
+  const quote = await desk.quote({ deposit: MINE, line: 'echo', shown: minePass() }, 'visitor');
+  const payer = minePayer(quote);
+  desk.begin(quote.id, (message) => told.push(message));
+  await desk.paid(quote.id, inHex(payer.signUpTo(0)));
+  await flush();
+  desk.answered(quote.id, Date.now());
+  const talk = async (from: number, to: number) => {
+    for (let second = from + 1; second <= to; second++) { mock.timers.tick(1_000); await desk.paid(quote.id, inHex(payer.signUpTo(second))); await flush(); }
+  };
+  return { quote, talk };
+}
+
+test('a caller\'s own dollars in our contract pay for call after call, each by its own number', async () => {
+  await openMine();
+  for (const [call, length] of [[1, 12], [2, 7]] as const) {
+    const { quote, talk } = await ringMine();
+    assert.deepEqual([quote.collect!.call, quote.collect!.own, quote.ratePerSecond], [call, true, String(PRICE)]);
+    assert.equal(pools.get(2)!.held, PRICE * 180n, 'the most it can cost is set aside before the phone rings');
+    await talk(0, length);
+    desk.hangUp(quote.id);
+    await flush();
+    const row = store.call(quote.id)!;
+    assert.deepEqual([row.state, row.seconds, row.charge, row.settle_hash], ['settled', length, String(PRICE * BigInt(length)), 'collect-hash']);
+  }
+  assert.deepEqual([pools.get(2)!.paid, pools.get(2)!.held, pools.get(1)!.paid], [PRICE * 19n, 0n, 0n]);
+});
+
+test('only the deposit\'s own key can call on it, and it is never taken for a company\'s line', async () => {
+  await openMine();
+  await assert.rejects(desk.quote({ deposit: MINE, line: 'echo', shown: minePass(Keypair.random()) }, 'visitor'), refused('DEPOSIT_REFUSED'));
+  await assert.rejects(desk.quote({ deposit: MINE, line: 'echo' }, 'visitor'), refused('DEPOSIT_REFUSED'));
+  await assert.rejects(desk.quoteFree(minePass(), 'visitor'), refused('POOL_REFUSED'));
+  await assert.rejects(desk.acceptDeposit(poolAddress(CONTRACT, 1)), refused('DEPOSIT_REFUSED'));
+  await assert.rejects(desk.acceptDeposit(poolAddress(OWN, 2)), refused('DEPOSIT_UNKNOWN'));
+});
+
+test('one call at a time on a deposit, and an older price cannot start the next one', async () => {
+  await openMine();
+  const old = await desk.quote({ deposit: MINE, line: 'echo', shown: minePass() }, 'visitor');
+  const { quote, talk } = await ringMine();
+  await assert.rejects(desk.quote({ deposit: MINE, line: 'echo', shown: minePass() }, 'visitor'), refused('DEPOSIT_IN_CALL'));
+  assert.throws(() => desk.begin(old.id, () => undefined), refused('DEPOSIT_IN_CALL'));
+  await talk(0, 6);
+  desk.hangUp(quote.id);
+  await flush();
+  assert.throws(() => desk.begin(old.id, () => undefined), refused('QUOTE_GONE'));
+});
+
+test('a deposit too small for a minute is refused, and one that runs out says so', async () => {
+  await openMine(PRICE * 59n);
+  await assert.rejects(desk.quote({ deposit: MINE, line: 'echo', shown: minePass() }, 'visitor'), refused('DEPOSIT_LOW'));
+  pools.get(2)!.free = PRICE * 70n;
+  const { quote, talk } = await ringMine();
+  await talk(0, 70);
+  assert.deepEqual([store.call(quote.id)!.code, store.call(quote.id)!.seconds, pools.get(2)!.free], ['DEPOSIT_EMPTY', 70, 0n]);
+});
+
+test('a caller who takes the money back mid-call pays only up to that moment, and gets the rest unasked', async () => {
+  await openMine();
+  const { quote, talk } = await ringMine();
+  await talk(0, 4);
+  pools.get(2)!.stopped = seconds();
+  await talk(4, 8);
+  const row = store.call(quote.id)!;
+  assert.deepEqual([row.code, row.state, row.seconds], ['DEPOSIT_CLOSING', 'settled', 4]);
+  assert.deepEqual(sent.map(({ fn }) => fn), ['start', 'collect', 'give_back']);
+  await assert.rejects(desk.quote({ deposit: MINE, line: 'echo', shown: minePass() }, 'visitor'), refused('DEPOSIT_CLOSING'));
+});
+
+test('with our service switched off for it, a deposit starts no call', async () => {
+  await openMine();
+  desk.vanish(MINE);
+  await assert.rejects(desk.quote({ deposit: MINE, line: 'echo', shown: minePass() }, 'visitor'), refused('SERVICE_GONE'));
+  await assert.rejects(desk.close(MINE, new Uint8Array(64)), refused('BAD_REQUEST'));
+});
+
+/** A free call that a deposit in our own contract takes over. */
+async function beginIntoMine() {
+  await openMine();
+  const call = await beginShort();
+  let mine: { id: string; payer: Payer } | null = null;
+  const agree = async () => {
+    const next = await desk.carryOn(call.quote.id, MINE, minePass());
+    mine = { id: next.id, payer: minePayer(next) };
+    await desk.paid(call.quote.id, inHex(mine.payer.signUpTo(0)), mine.id);
+    await flush();
+    return next;
+  };
+  const talk = async (from: number, to: number) => {
+    for (let second = from; second < to; second++) {
+      await call.talk(second, second + 1);
+      if (mine) await desk.paid(call.quote.id, inHex(mine.payer.signUpTo(Math.max(0, second + 1 - 30))), mine.id);
+      await flush();
+    }
+  };
+  return { quote: call.quote, agree, talk };
+}
+
+test('one contract, two payers: the caller\'s money is set aside before the company\'s part ends', async () => {
+  const { quote, agree, talk } = await beginIntoMine();
+  await talk(0, 10);
+  const next = await agree();
+  assert.equal(pools.get(2)!.held, PRICE * 180n);
+  assert.equal(pools.get(2)!.paid, 0n);
+  await talk(10, 42);
+  assert.deepEqual(hungUp, []);
+  desk.hangUp(quote.id);
+  await flush();
+  const [first, second] = [store.call(quote.id)!, store.call(next.id)!];
+  assert.deepEqual([first.code, first.seconds, second.code, second.seconds, second.state], ['CARRIED_ON', 30, 'YOU_HUNG_UP', 12, 'settled']);
+  assert.equal(first.ended_at, second.answered_at);
+  assert.deepEqual([pools.get(1)!.paid, pools.get(2)!.paid, pools.get(2)!.held], [PRICE * 30n, PRICE * 12n, 0n]);
+  assert.deepEqual([dialled, hungUp], [[quote.id], [quote.id]], 'the phone company saw one call');
+  assert.deepEqual({ ...store.totalsSince(0) }, { calls: 1, seconds: 42, realCalls: 0 });
+});
+
+test('if the call ends in the free part, what the caller had set aside is free again and no bill is left', async () => {
+  for (const stop of [(id: string) => desk.hangUp(id), (id: string) => desk.stayFree(id)]) {
+    beforeAgain();
+    const { quote, agree, talk } = await beginIntoMine();
+    const next = await agree();
+    await talk(0, 5);
+    stop(quote.id);
+    await flush();
+    assert.deepEqual([pools.get(2)!.held, pools.get(2)!.paid, store.call(next.id)], [0n, 0n, undefined]);
+    await desk.quote({ deposit: MINE, line: 'echo', shown: minePass() }, 'visitor');
+    desk.hangUp(quote.id);
+  }
+});
+
+test('if the caller\'s money cannot be set aside, the free part still runs to its end', async () => {
+  const { quote, agree, talk } = await beginIntoMine();
+  refuse = (fn) => { if (fn === 'start') throw new ChainError('refused', 'no'); };
+  const next = await agree();
+  assert.ok(told.some(({ type }) => type === 'cannot_carry_on'));
+  await talk(0, 31);
+  assert.deepEqual([store.call(quote.id)!.code, store.call(quote.id)!.seconds, store.call(next.id)], ['TIME_LIMIT', 30, undefined]);
+});
+
+test('with too few free seconds left to set money aside, the caller is told so', async () => {
+  const { agree, talk } = await beginIntoMine();
+  await talk(0, 22);
+  await assert.rejects(agree(), refused('TOO_LATE_TO_CARRY_ON'));
+});
+
+test('a restart before the caller\'s part begins frees what was set aside for it', async () => {
+  const { quote, agree, talk } = await beginIntoMine();
+  const next = await agree();
+  await talk(0, 12);
+  const phone = { real: false, prepare: async () => ({ loginToken: null }), hangUp: async () => undefined };
+  const fresh = new Desk({ network: TESTNET } as unknown as Chain, store, async () => DOLLAR, { collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines: 1, numberHashKey: 'test' }, collect);
+  fresh.usePhones({ echo: phone, real: phone });
+  await fresh.recover();
+  await flush();
+  assert.deepEqual([store.call(quote.id)!.state, store.call(next.id), pools.get(2)!.held, pools.get(2)!.paid], ['settled', undefined, 0n, 0n]);
 });

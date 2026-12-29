@@ -6,6 +6,7 @@ import { friendly } from '../lib/friendly.ts';
 import { forgetPool, linkFor, newPass, openPool, poolOnLedger, findSentPool, rememberedPool, stopPool, type OwnPool } from '../lib/pool.ts';
 import { Link } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
+import { tick } from '../lib/tour.ts';
 import { SAID } from '../parts/Bill.tsx';
 import { CallPhone } from '../parts/LiveCall.tsx';
 import { Drums, Payphone, Window } from '../parts/Payphone.tsx';
@@ -61,6 +62,7 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
       }
       setStep('Adding the money. Approve it once more on your device.');
       opened(await openPool(account!, config!, own?.line ?? line!, cents, currency, { ending: own?.ending, each: each || undefined }));
+      tick('company');
     } catch (error) {
       if (error instanceof ApiError && error.code === 'CODE_GONE') { setClaim(null); setCode(''); }
       setProblem(friendly(error));

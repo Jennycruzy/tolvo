@@ -52,11 +52,13 @@ try {
   });
   await page.goto(new URL('/app/money', page.url()).href);
   await page.getByRole('button', { name: 'Find my money' }).click();
-  await page.getByRole('button', { name: 'Ask for it' }).waitFor({ timeout: 40_000 });
+  const back = page.getByRole('button', { name: /^(Ask for it|Take it back)$/ });
+  await back.waitFor({ timeout: 40_000 });
+  const waits = (await back.innerText()) === 'Ask for it';
   await shot('1-found');
   step('the browser forgot everything; a fingerprint found the deposit again');
-  await page.getByRole('button', { name: 'Ask for it' }).click();
-  await page.getByRole('button', { name: 'Take it' }).click({ timeout: 150_000 });
+  await back.click();
+  if (waits) await page.getByRole('button', { name: 'Take it', exact: true }).click({ timeout: 150_000 });
   await page.getByText('It is back in your account.').waitFor({ timeout: 60_000 });
   await page.getByText('Nothing of yours is waiting here.').waitFor({ timeout: 30_000 });
   await shot('2-back');

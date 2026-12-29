@@ -1,5 +1,5 @@
 /** Runs of the whole loop that anyone can check again with `npm run verify`. */
-import type { CollectBill } from '@tolvo/collect';
+import type { CollectBill, CollectPart } from '@tolvo/collect';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import type { Bill } from '@tolvo/ledger';
@@ -12,8 +12,8 @@ export interface Run {
   deposit: string;
   /** Transactions of this run, by what they did. */
   transactions: Partial<Record<'accountMade' | 'paidElsewhere' | 'arrived' | 'opened' | 'collected' | 'askedBack' | 'returned', string>>;
-  /** The bill exactly as the service handed it out. */
-  bill: Bill;
+  /** The bill exactly as the service handed it out. `collect` is set when the deposit is in our own contract. */
+  bill: Bill & { collect?: CollectPart | null };
   /** The service's account that paid the network fees while a browser visitor signed up and put money in. */
   feePayer?: string;
   measured: { arrivalSeconds?: number; dropAfterStopSeconds?: number; refundWaitSeconds?: number };

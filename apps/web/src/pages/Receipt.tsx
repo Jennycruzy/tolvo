@@ -4,6 +4,7 @@ import { checkCall } from '@tolvo/collect';
 import { onceListed, type Finding } from '@tolvo/ledger';
 import { useSession } from '../lib/session.tsx';
 import { Bill } from '../parts/Bill.tsx';
+import { tick } from '../lib/tour.ts';
 import { friendly } from '../lib/friendly.ts';
 
 const MARK = { yes: 'Yes', no: 'No', unknown: "Can't tell" };
@@ -34,7 +35,9 @@ export function ReceiptPage({ id }: { id: string }) {
     setProblem(null);
     try {
       const against = { passphrase: config.passphrase, node: node || config.rpcUrl, history: config.historyUrl };
-      setFound(await onceListed(() => checkCall(bill, { ...against, depositCode: config.depositCode, collectCode: config.collect?.code ?? '' })));
+      const answers = await onceListed(() => checkCall(bill, { ...against, depositCode: config.depositCode, collectCode: config.collect?.code ?? '' }));
+      setFound(answers);
+      tick('checked');
     } catch {
       setFound([{ what: 'The node answered', result: 'no', detail: "That Stellar node didn't reply. Try another address." }]);
     } finally {

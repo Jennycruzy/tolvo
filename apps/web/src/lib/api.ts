@@ -54,8 +54,8 @@ export interface Receipt {
   first?: Receipt;
   /** On the company's bill: how long the caller went on with their own money. */
   after?: { seconds: number | null };
-  /** Set when a company paid for the call. */
-  collect: { contract: string; pool: number; pass: string; call: number; startHash: string | null } | null;
+  /** Set when Tolvo's own contract paid for the call: a company's money, or the caller's own deposit in it. */
+  collect: { contract: string; pool: number; pass: string; call: number; startHash: string | null; /** The caller's own deposit, not a company's money. */ own?: boolean } | null;
 }
 
 export interface ListedLine {
@@ -83,6 +83,8 @@ export interface Status {
 
 export interface DepositView {
   address: string; caller: string; payerKey: string; currency: string; balance: string; settled: string; closesAt: number | null;
+  /** The caller took the money back from Tolvo's own contract, so this deposit is over. */
+  stopped: boolean;
   serviceGone: boolean; calls: Receipt[];
 }
 
@@ -90,7 +92,7 @@ export interface Quote {
   id: string; deposit: string; line: string; country: string; real: boolean; currency: string; ratePerSecond: string;
   dollarsPerMinute: string; settledBefore: string; deposited: string; maxSeconds: number;
   price: { value: string; at: number }; expiresAt: number;
-  collect?: { contract: string; pool: number; call: number };
+  collect?: { contract: string; pool: number; call: number; own?: true };
 }
 
 export class ApiError extends Error {

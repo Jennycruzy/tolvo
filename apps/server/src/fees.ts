@@ -1,4 +1,5 @@
 import { Address, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { OWN_CALLS } from '@tolvo/collect';
 import type { Network } from './network.ts';
 
 /** What a sponsored request turned out to be, once decoded. */
@@ -9,7 +10,9 @@ export type Sponsored =
   | { kind: 'top_up'; deposit: string; amount: bigint }
   | { kind: 'use_deposit'; deposit: string; fn: 'close_start' | 'refund' }
   | { kind: 'send_out'; account: string }
-  | { kind: 'open_pool'; sponsor: string }
+  /** `own`: a caller's own deposit. Otherwise a company's line. */
+  | { kind: 'open_pool'; sponsor: string; own: boolean }
+  | { kind: 'fund_pool'; pool: number; amount: bigint }
   | { kind: 'use_pool'; pool: number; fn: 'stop' | 'withdraw' };
 
 export interface FeeRules {
@@ -105,6 +108,12 @@ function readPoolCall(fn: string, args: xdr.ScVal[], rules: FeeRules): Sponsored
     if (!rules.knownPool(pool)) return refuse('That is not a line we know.');
     return { kind: 'use_pool', pool, fn };
   }
+  if (fn === 'fund') {
+    const [pool, from, amount] = [Number(values[0]), values[1], values[2]];
+    if (!rules.knownPool(pool)) return refuse('That is not a deposit we know.');
+    if (typeof from !== 'string' || rules.ours.includes(from)) return refuse('That account is ours, not yours.');
+    return typeof amount === 'bigint' && amount > 0n ? { kind: 'fund_pool', pool, amount } : refuse('Unexpected amount.');
+  }
   if (fn !== 'open') return refuse('We do not pay for that request.');
   const [sponsor, token, collector, passKey, line, price, amount] = values;
   if (typeof sponsor !== 'string' || typeof token !== 'string' || typeof price !== 'bigint' || typeof amount !== 'bigint') {
@@ -113,11 +122,12 @@ function readPoolCall(fn: string, args: xdr.ScVal[], rules: FeeRules): Sponsored
   if (rules.ours.includes(sponsor)) return refuse('That account is ours, not yours.');
   if (!(passKey instanceof Uint8Array) || passKey.length !== 32) return refuse('Bad signing key.');
   if (collector !== rules.recipient) return refuse('Calls on this line must pay this service.');
-  if (!rules.poolLine(String(line), sponsor)) return refuse('Money cannot be put behind that line here.');
+  const own = line === OWN_CALLS;
+  if (!own && !rules.poolLine(String(line), sponsor)) return refuse('Money cannot be put behind that line here.');
   const ceiling = rules.maxDeposit(token);
   const least = rules.leastPrice(token);
   if (ceiling === null || least === null) return refuse('We do not take this currency.');
   if (price < least) return refuse('That price is below what a call costs.');
   if (amount <= 0n || amount > ceiling) return refuse('That amount is outside our limits.');
-  return { kind: 'open_pool', sponsor };
+  return { kind: 'open_pool', sponsor, own };
 }

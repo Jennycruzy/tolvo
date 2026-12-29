@@ -1,7 +1,7 @@
 import { Payer, SECONDS_AHEAD } from '@tolvo/meter';
 import type { Keypair } from '@stellar/stellar-sdk';
 import type { Quote, SiteConfig } from './api.ts';
-import { bytesToHex } from './deposit.ts';
+import { bytesToHex, passFor, signerFor } from './deposit.ts';
 
 export interface CallView {
   phase: 'paying' | 'setting_aside' | 'ringing' | 'talking' | 'ended' | 'settled' | 'refused';
@@ -127,7 +127,7 @@ export class Call {
   carryOn(): void {
     if (!this.#money || this.#over || this.view.own === 'paying') return;
     this.#show({ own: 'asked', note: null });
-    this.#say({ type: 'carry_on', deposit: this.#money.deposit });
+    this.#say({ type: 'carry_on', deposit: this.#money.deposit, pass: passFor({ passphrase: this.#passphrase }, { address: this.#money.deposit, key: this.#money.key }) });
   }
 
   /** The caller changed their mind before the free part ended. */
@@ -232,7 +232,7 @@ export class Call {
         break;
       case 'carry_on':
         if (this.view.own !== 'asked') break;
-        this.#own = { quote: message.quote, payer: this.#payerFor(message.quote, this.#money!.key) };
+        this.#own = { quote: message.quote, payer: this.#payerFor(message.quote, signerFor({ passphrase: this.#passphrase }, this.#money!.key, message.quote)) };
         this.#show({ own: 'ready' });
         this.#tick();
         break;

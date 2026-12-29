@@ -69,7 +69,7 @@ async function free(): Promise<void> {
     await fits(page);
     await page.getByRole('button', { name: 'Hang up' }).click();
     await page.getByRole('heading', { name: 'You paid nothing' }).waitFor({ timeout: 15_000 });
-    await page.getByText('Collected in one Stellar transaction').waitFor({ timeout: 40_000 });
+    await page.getByText('Collected on Stellar').waitFor({ timeout: 40_000 });
     await shot(page, 'c3-free-over');
     await page.getByRole('link', { name: 'Open the bill and check it' }).click();
     const bill = await checkBill(page, LINE === 'Echo line' ? 6 : 7);

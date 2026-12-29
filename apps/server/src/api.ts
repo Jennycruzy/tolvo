@@ -7,7 +7,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { isAddress, type Hex } from 'viem';
 import { HTTPException } from 'hono/http-exception';
 import type { SignedNotice } from '@tolvo/ledger';
-import { Collect, canSponsor, poolName } from './collect.ts';
+import { poolAddress, readAddress } from '@tolvo/collect';
+import { type Collect, canSponsor } from './collect.ts';
 import type { Arrivals } from './arrivals.ts';
 import { type Chain, ChainError } from './chain.ts';
 import { Refusal } from './codes.ts';
@@ -23,6 +24,7 @@ import { readNumber } from './numbers.ts';
 import type { OwnLines } from './own-lines.ts';
 import type { TelnyxLine } from './phone/telnyx.ts';
 import type { Prices } from './prices.ts';
+import { readPassFrom, readShown } from './shown.ts';
 import type { CallRow, Store } from './store.ts';
 
 interface Parts {
@@ -82,7 +84,7 @@ function receipt(row: CallRow, chain: Chain, store: Store): object {
     ...(own && { after: { seconds: own.seconds } }),
     network: chain.network.name,
     collect: row.pass === null ? null
-      : { contract: row.deposit.split(':')[0]!, pool: Number(row.deposit.split(':')[1]), pass: row.pass, call: row.pass_call!, startHash: row.start_hash },
+      : { ...readAddress(row.deposit)!, pass: row.pass, call: row.pass_call!, startHash: row.start_hash, ...(store.deposit(row.deposit)?.payer_key === row.pass && { own: true }) },
   };
 }
 
@@ -282,6 +284,7 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       balance: deposit.balance.toString(),
       settled: deposit.settled.toString(),
       closesAt: deposit.closesAt,
+      stopped: deposit.pool?.stoppedAt != null,
       serviceGone: known?.service_gone === 1,
       calls: store.callsFor(address).map((row) => receipt(row, chain, store)),
     });
@@ -336,30 +339,24 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
   app.get('/api/pools/:pool/calls', (c) => {
     pace.check(visitor(c), 'read', 120);
     if (!collect) throw new Refusal('POOL_UNKNOWN');
-    return c.json(store.callsFor(poolName(collect.contract, Number(c.req.param('pool')))).map((row) => receipt(row, chain, store)));
+    return c.json(store.callsFor(poolAddress(collect.contract, Number(c.req.param('pool')))).map((row) => receipt(row, chain, store)));
   });
 
   app.post('/api/free-quotes', async (c) => {
     const who = visitor(c);
     pace.check(who, 'quotes', 20);
-    const ask = await read<{ pool?: number; pass?: string; seconds?: number; expires?: number; signature?: string; mayCarryOn?: boolean }>(c);
-    const whole = (value: unknown, most: number): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= most;
-    if (!whole(ask.pool, 0xffff_ffff) || !whole(ask.seconds, 0xffff_ffff) || !whole(ask.expires, Number.MAX_SAFE_INTEGER)
-      || !StrKey.isValidEd25519PublicKey(ask.pass ?? '') || !/^[0-9a-f]{128}$/.test(ask.signature ?? '')) {
-      throw new Refusal('BAD_REQUEST');
-    }
-    const { pool, seconds, expires } = ask;
-    return c.json(await desk.quoteFree({ pool, seconds, expires, pass: ask.pass!, signature: Buffer.from(ask.signature!, 'hex') }, who, ask.mayCarryOn === true));
+    const ask = await read<{ mayCarryOn?: boolean }>(c);
+    return c.json(await desk.quoteFree(readPassFrom(ask), who, ask.mayCarryOn === true));
   });
 
   app.post('/api/quotes', async (c) => {
     const who = visitor(c);
     pace.check(who, 'quotes', 20);
-    const ask = await read<{ deposit?: string; line?: string; number?: string }>(c);
+    const ask = await read<{ deposit?: string; line?: string; number?: string; pass?: unknown }>(c);
     if (typeof ask.deposit !== 'string' || (ask.line === undefined && typeof ask.number !== 'string')) {
       throw new Refusal('BAD_REQUEST');
     }
-    return c.json(await desk.quote({ deposit: ask.deposit, line: ask.line, number: ask.number }, who));
+    return c.json(await desk.quote({ deposit: ask.deposit, line: ask.line, number: ask.number, shown: readShown(ask.deposit, ask.pass) }, who));
   });
 
   app.get('/api/calls/:id', (c) => {

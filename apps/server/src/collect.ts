@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { Address, Contract, Keypair, nativeToScVal, xdr } from '@stellar/stellar-sdk';
-import { readPass, readPool, signPass, verifyPass, type PassTerms, type Pool, type PoolRef } from '@tolvo/collect';
+import { OWN_CALLS, poolAddress, readPass, readPool, signPass, verifyPass, type PassTerms, type Pool, type PoolRef } from '@tolvo/collect';
 import { perSecond } from '@tolvo/meter';
 import { againIfBeaten, type Chain, type Sent } from './chain.ts';
 import { Refusal } from './codes.ts';
@@ -19,9 +19,6 @@ const OWN_POOL = 500_000n;
 
 /** A transaction we send is good for one minute. After this long, one that has not appeared never will. */
 const START_LANDS_WITHIN_MS = 90_000;
-
-/** How a pool is written wherever a deposit's address would be. */
-export const poolName = (contract: string, pool: number) => `${contract}:${pool}`;
 
 /** Lines a visitor can put money behind, to see it from the company's side. Never a company we have no connection with. */
 export const canSponsor = (line: string): boolean => {
@@ -87,20 +84,20 @@ export class Collect {
     return perSecond(microDollarsToUnits(ECHO.pricePerMinute, await this.#settings.price(token)));
   }
 
-  /** Reads a pool from the ledger and takes it only if calls on it would really pay us. */
-  async accept(pool: number): Promise<Pool> {
+  /** Reads a pool from the ledger and takes it only if calls on it would really pay us. `own`: it has to be a caller's own deposit. */
+  async accept(pool: number, own = false): Promise<Pool> {
     if (!Number.isInteger(pool) || pool < 1 || pool > 0xffff_ffff) throw new Refusal('POOL_UNKNOWN');
     const found = await this.read(pool);
     if (!found) throw new Refusal('POOL_UNKNOWN');
     if (found.stoppedAt !== null) throw new Refusal('POOL_CLOSED');
     const ours = found.sponsor === this.#settings.sponsorKey.publicKey();
-    if (found.collector !== this.#settings.collectKey.publicKey() || !this.#settings.accepts(found.token) || !(ours ? findLine(found.line) : this.mayFund(found.line, found.sponsor))) {
+    if (found.collector !== this.#settings.collectKey.publicKey() || !this.#settings.accepts(found.token) || !(own ? found.line === OWN_CALLS : ours ? findLine(found.line) : this.mayFund(found.line, found.sponsor))) {
       throw new Refusal('POOL_REFUSED');
     }
     // The price was fixed when the pool opened. A tenth either way is the market moving, not a trick.
     if (found.pricePerSecond * 10n < (await this.pricePerSecond(found.token)) * 9n) throw new Refusal('POOL_REFUSED');
     this.#store.addDeposit({
-      address: poolName(this.contract, pool), caller: found.sponsor, token: found.token, payer_key: found.passKey, opened_at: this.#now(),
+      address: poolAddress(this.contract, pool), caller: found.sponsor, token: found.token, payer_key: found.passKey, opened_at: this.#now(),
     });
     return found;
   }

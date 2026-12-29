@@ -1,4 +1,5 @@
 import { Contract } from '@stellar/stellar-sdk';
+import { OWN_CALLS } from '@tolvo/collect';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../lib/api.ts';
 import { depositOnLedger, sendEitherWay } from '../lib/deposit.ts';
@@ -37,7 +38,8 @@ export function Forgotten() {
     const inPools = pools.map(async (one): Promise<Found | null> => {
       const pool = await poolOnLedger(config, one);
       if (!pool || pool.stoppedAt !== null || pool.free + pool.held === 0n) return null;
-      return { id: String(one), what: 'A line you pay for', money: amount(pool.free + pool.held, code(pool.token)), step: { button: 'Stop the line', done: 'The line is stopped, and its money is back in your account.', take: () => stopPool(account, config, one) } };
+      const mine = pool.line === OWN_CALLS;
+      return { id: String(one), what: mine ? 'A deposit for calls' : 'A line you pay for', money: amount(pool.free + pool.held, code(pool.token)), step: { button: mine ? 'Take it back' : 'Stop the line', done: mine ? 'It is back in your account.' : 'The line is stopped, and its money is back in your account.', take: () => stopPool(account, config, one) } };
     });
     setFound((await Promise.all([...inDeposits, ...inPools])).filter((one) => one !== null));
   }, [config, account, address]);

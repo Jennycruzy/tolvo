@@ -7,6 +7,8 @@ export const SENTENCES = {
   LINE_STOPPED: 'The company stopped paying for this line, so the call ended.',
   CARRIED_ON: 'The free part ended, and the call carried on.',
   CANNOT_CARRY_ON: "This call can't carry on with your own money.",
+  TOO_LATE_TO_CARRY_ON: 'The free part is nearly over, so there is no time left to set your own money aside. Call again to carry on.',
+  NOT_NEEDED: 'The call ended before the caller had to pay.',
   PASS_USED_UP: 'This free pass has no time left on it.',
   PASS_EXPIRED: 'This free pass has expired. Ask for a new link.',
   PASS_REFUSED: "That free pass isn't one this company signed.",

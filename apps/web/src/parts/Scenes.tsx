@@ -79,7 +79,7 @@ const SECONDS = 20;
 const HOW = [
   ['Put in a dollar or two, in USDC or XLM.', 'A contract on Stellar holds it. We can only collect the seconds you approve.'],
   ['Talk.', 'Your browser approves the payment for each second, about five seconds ahead.'],
-  ['Hang up.', 'The whole call is paid in one transaction. You can use the rest for another call or take it back.'],
+  ['Hang up.', 'One transaction collects the seconds you used. You can use the rest for another call or take it back.'],
   ['Or stop paying.', 'The call ends when the seconds you already paid for are used up.'],
 ] as const;
 

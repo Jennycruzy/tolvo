@@ -1,9 +1,10 @@
 import { xdr } from '@stellar/stellar-sdk';
+import { poolAddress } from '@tolvo/collect';
 import type { Context, Hono } from 'hono';
 import type { Pace } from './api.ts';
 import { againIfBeaten, ChainError, hostCall, type Chain } from './chain.ts';
 import { Refusal } from './codes.ts';
-import { poolName, type Collect } from './collect.ts';
+import type { Collect } from './collect.ts';
 import type { Config } from './config.ts';
 import { centsToUnits, type Desk } from './desk.ts';
 import { readSponsored } from './fees.ts';
@@ -64,11 +65,12 @@ export function takeFeeRequests(app: Hono, { config, chain, store, desk, collect
       // The price may have moved a little between the page asking and the visitor approving.
       leastPrice: (token) => (least.has(token) ? (least.get(token)! * 95n) / 100n : null),
       poolLine: (line, sponsor) => collect?.mayFund(line, sponsor) ?? false,
-      knownPool: (pool) => collect !== undefined && store.deposit(poolName(collect.contract, pool)) !== undefined,
+      knownPool: (pool) => collect !== undefined && store.deposit(poolAddress(collect.contract, pool)) !== undefined,
     });
-    if ((wanted.kind === 'use_deposit' || wanted.kind === 'top_up') && store.deposit(wanted.deposit)?.service_gone) throw new Refusal('SERVICE_GONE');
-    if (wanted.kind === 'top_up') {
-      const deposit = await chain.readDeposit(wanted.deposit);
+    const about = 'deposit' in wanted ? wanted.deposit : 'pool' in wanted ? poolAddress(collect!.contract, wanted.pool) : null;
+    if (about && store.deposit(about)?.service_gone) throw new Refusal('SERVICE_GONE');
+    if (wanted.kind === 'top_up' || wanted.kind === 'fund_pool') {
+      const deposit = await chain.readDeposit(about!);
       const most = deposit && maxDeposit(deposit.token);
       if (!deposit) throw new Refusal('DEPOSIT_UNKNOWN');
       if (most === null) throw new Refusal('PRICE_TOO_OLD');
@@ -100,7 +102,7 @@ export function takeFeeRequests(app: Hono, { config, chain, store, desk, collect
     // Someone may send money to a new account and never open a deposit. They must still be able to send it on.
     if (wanted.kind === 'make_account' && typeof sent.returned === 'string') store.addAccount(sent.returned, wanted.credential, sent.hash, sent.ledger);
     if (wanted.kind === 'open_deposit' && typeof sent.returned === 'string') await desk.acceptDeposit(sent.returned);
-    if (wanted.kind === 'open_pool') await collect!.accept(Number(sent.returned));
+    if (wanted.kind === 'open_pool') await collect!.accept(Number(sent.returned), wanted.own);
     const returned = typeof sent.returned === 'string' || typeof sent.returned === 'number' ? String(sent.returned) : null;
     return c.json({ success: true, hash: sent.hash, status: 'confirmed', returned });
   });

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Address, Contract, Keypair, Operation, nativeToScVal, type xdr } from '@stellar/stellar-sdk';
+import { OWN_CALLS } from '@tolvo/collect';
 import { NotSponsored, readSponsored, type FeeRules } from '../src/fees.ts';
 import { TESTNET } from '../src/network.ts';
 
@@ -78,6 +79,10 @@ test('a company may put money behind a line and stop it, on our terms only', () 
   for (const bad of [{ to: key.publicKey() }, { line: 'jetblue' }, { price: 2_999n }, { amount: 0n }, { amount: 501n }]) {
     assert.throws(() => readSponsored(open(bad), rules), NotSponsored, Object.keys(bad)[0]);
   }
+  assert.equal((readSponsored(open({ line: OWN_CALLS }), rules) as { own: boolean }).own, true, "a caller's own deposit");
+  const add = (pool: number, from: string, amount: bigint) => readSponsored(invoke(contract.call('fund', nativeToScVal(pool, { type: 'u32' }), new Address(from).toScVal(), nativeToScVal(amount, { type: 'i128' }))), rules);
+  assert.deepEqual(add(1, key.publicKey(), 5n), { kind: 'fund_pool', pool: 1, amount: 5n });
+  for (const [pool, from, amount] of [[2, key.publicKey(), 5n], [1, recipient, 5n], [1, key.publicKey(), 0n]] as const) assert.throws(() => add(pool, from, amount), NotSponsored);
   const step = (fn: string, pool: number) => readSponsored(invoke(contract.call(fn, nativeToScVal(pool, { type: 'u32' }))), rules);
   assert.deepEqual(step('stop', 1), { kind: 'use_pool', pool: 1, fn: 'stop' });
   assert.throws(() => step('stop', 2), NotSponsored);

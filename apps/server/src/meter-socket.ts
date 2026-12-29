@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { Refusal } from './codes.ts';
 import type { Desk, Quote, ToBrowser } from './desk.ts';
+import { readShown } from './shown.ts';
 
 const PATH = '/api/meter';
 /** Seconds are signed a few at a time. Anything much longer is not a payment. */
@@ -10,7 +11,7 @@ const MOST_SECONDS = 30;
 
 type Told = ToBrowser | { type: 'refused'; code: string; message: string }
   /** The price for going on with the caller's own money, or why that is not possible. The call itself is not touched. */
-  | { type: 'carry_on'; quote: Quote } | { type: 'cannot_carry_on'; message: string };
+  | { type: 'carry_on'; quote: Quote };
 type Takes = Pick<Desk, 'begin' | 'paid' | 'hangUp' | 'carryOn' | 'stayFree'>;
 
 /** One connection per call: signed seconds come in, what the phone is doing goes out. A dropped one can be opened again. */
@@ -49,11 +50,11 @@ function connect(ws: WebSocket, callId: string, again: string | undefined, desk:
   }
   ws.on('message', (raw) => {
     try {
-      const message = JSON.parse(String(raw)) as { type?: string; seconds?: { second: number; signature: string }[]; bill?: string; deposit?: string };
+      const message = JSON.parse(String(raw)) as { type?: string; seconds?: { second: number; signature: string }[]; bill?: string; deposit?: string; pass?: unknown };
       if (message.type === 'paid' && Array.isArray(message.seconds) && message.seconds.length <= MOST_SECONDS) {
         desk.paid(callId, message.seconds, message.bill).catch(message.bill && message.bill !== callId ? cannotCarryOn : refuse);
       } else if (message.type === 'carry_on' && typeof message.deposit === 'string') {
-        desk.carryOn(callId, message.deposit).then((quote) => tell({ type: 'carry_on', quote }), cannotCarryOn);
+        desk.carryOn(callId, message.deposit, readShown(message.deposit, message.pass)).then((quote) => tell({ type: 'carry_on', quote }), cannotCarryOn);
       } else if (message.type === 'stay_free') {
         desk.stayFree(callId);
       } else if (message.type === 'hang_up') {

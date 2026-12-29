@@ -1,7 +1,8 @@
 import {
   Contract, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr, type Transaction,
 } from '@stellar/stellar-sdk';
-import { readDeposit, view, type Deposit } from '@tolvo/ledger';
+import { readHeld, type Held } from '@tolvo/collect';
+import { view } from '@tolvo/ledger';
 import type { Network } from './network.ts';
 
 export interface Sent {
@@ -63,8 +64,9 @@ export class Chain {
     return (await this.rpc.getLatestLedger()).sequence;
   }
 
-  readDeposit(address: string): Promise<Deposit | null> {
-    return readDeposit(this.rpc, this.network.passphrase, address);
+  /** A deposit of either kind: a contract of its own, or one of ours. */
+  readDeposit(address: string): Promise<Held | null> {
+    return readHeld(this.rpc, this.network.passphrase, address);
   }
 
   view(operation: xdr.Operation): Promise<unknown> {

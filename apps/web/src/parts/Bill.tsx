@@ -16,6 +16,7 @@ export const SAID: Record<string, string> = {
   LINE_STOPPED: 'The company stopped the line',
   HOLD_FAILED: 'The money could not be set aside',
   SERVICE_GONE: 'Service switched off',
+  NOT_NEEDED: 'Over before it was needed',
   DEPOSIT_CLOSING: 'Deposit was being returned',
 };
 
@@ -38,7 +39,8 @@ export function Bill({ bill, config }: { bill: Receipt; config: SiteConfig | nul
     if (bill.carrier.billedSeconds !== null) rows.push(['Seconds it billed us', String(bill.carrier.billedSeconds)]);
     if (bill.carrier.cost !== null) rows.push(['What the call cost us', `$${bill.carrier.cost}`]);
   }
-  if (bill.collect) rows.push(['Who paid', 'The owner of this line'], ['The caller paid', bill.after ? 'Nothing for this part' : 'Nothing']);
+  const company = bill.collect && !bill.collect.own ? bill.collect : null;
+  if (company) rows.push(['Who paid', 'The owner of this line'], ['The caller paid', bill.after ? 'Nothing for this part' : 'Nothing']);
   const charge = BigInt(bill.charge ?? '0');
   return (
     <article className="bill">
@@ -50,7 +52,7 @@ export function Bill({ bill, config }: { bill: Receipt; config: SiteConfig | nul
       </dl>
       <p className="bill-foot">
         {bill.collect
-          ? <>Paid by the owner of this line: number {bill.collect.pool} in <a href={`${config?.explorer}/contract/${bill.collect.contract}`} target="_blank" rel="noreferrer">{short(bill.collect.contract)}</a></>
+          ? <>{company ? 'Paid by the owner of this line: number' : 'Your deposit, number'} {bill.collect.pool} in <a href={`${config?.explorer}/contract/${bill.collect.contract}`} target="_blank" rel="noreferrer">{short(bill.collect.contract)}</a></>
           : <>Deposit <a href={`${config?.explorer}/contract/${bill.deposit}`} target="_blank" rel="noreferrer">{short(bill.deposit)}</a></>}
         {bill.collect?.startHash && <><br />Set aside in <a href={`${config?.explorer}/tx/${bill.collect.startHash}`} target="_blank" rel="noreferrer">{short(bill.collect.startHash)}</a></>}
         {bill.settleHash

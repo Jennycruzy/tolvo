@@ -42,7 +42,7 @@ try {
   await page.getByRole('button', { name: 'Hang up' }).click();
   await page.getByRole('heading', { name: /^30 seconds free, then you paid for \d+$/ }).waitFor({ timeout: 15_000 });
   step(await page.getByRole('heading', { name: /^30 seconds free/ }).innerText());
-  await page.getByText('Collected in one Stellar transaction').waitFor({ timeout: 40_000 });
+  await page.getByText('Collected on Stellar').waitFor({ timeout: 40_000 });
   await shot('g4-over');
   await page.getByRole('link', { name: 'Open the bill and check it' }).click();
   const check = page.getByRole('button', { name: 'Check this bill' });

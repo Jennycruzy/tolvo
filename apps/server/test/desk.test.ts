@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 import { Keypair } from '@stellar/stellar-sdk';
-import type { Deposit } from '@tolvo/ledger';
+import type { Held } from '@tolvo/collect';
 import { Payer, verifyTotal, signTotal } from '@tolvo/meter';
 import type { Chain } from '../src/chain.ts';
 import type { Refusal } from '../src/codes.ts';
@@ -15,7 +15,7 @@ const collectKey = Keypair.random();
 const payerKey = Keypair.random();
 const price = { value: 12_000_000_000_000n, at: 0 };
 
-let deposit: Deposit;
+let deposit: Held;
 let store: Store;
 let desk: Desk;
 let hungUp: string[];
@@ -59,7 +59,7 @@ beforeEach(async () => {
   told = [];
   deposit = {
     address: ADDRESS, codeHash: TESTNET.depositCode, token: TESTNET.tokens.XLM, caller: ADDRESS, payerKey: payerKey.publicKey(),
-    recipient: collectKey.publicKey(), refundWait: TESTNET.refundWait, settled: 1_000n, balance: 100_000_000n, closesAt: null,
+    recipient: collectKey.publicKey(), refundWait: TESTNET.refundWait, settled: 1_000n, balance: 100_000_000n, closesAt: null, pool: null,
   };
   chain = {
     network: TESTNET,

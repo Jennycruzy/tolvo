@@ -1,8 +1,8 @@
-import { Address, Contract, Keypair, nativeToScVal, rpc } from '@stellar/stellar-sdk';
+import { Contract, Keypair, nativeToScVal, rpc } from '@stellar/stellar-sdk';
 import { invite, readPool, toLink, type Invitation, type Pool } from '@tolvo/collect';
 import { NoAnswer, type CallerAccount } from './account.ts';
 import { api, type Currency, type SiteConfig } from './api.ts';
-import { eventually, hexToBytes, sendEitherWay } from './deposit.ts';
+import { eventually, hexToBytes, openCall, sendEitherWay } from './deposit.ts';
 import { centsIn } from './format.ts';
 
 const STORED = 'tolvo:pool';
@@ -49,20 +49,10 @@ export async function findSentPool(ask = (key: string) => api<{ pool: number | n
 
 /** Puts money behind a line, in our own contract. */
 export async function openPool(account: CallerAccount, config: SiteConfig, line: string, cents: number, currency: Currency, { ending, each }: Pick<OwnPool, 'ending' | 'each'> = {}): Promise<OwnPool> {
-  const { contract, pricePerSecond } = config.collect!;
   const key = Keypair.random();
   const rest = { line, currency: currency.code, ending, each };
   try {
-    const { hash, returned } = await account.send(new Contract(contract).call(
-      'open',
-      new Address(account.address!).toScVal(),
-      new Address(currency.token).toScVal(),
-      new Address(config.recipient).toScVal(),
-      nativeToScVal(key.rawPublicKey(), { type: 'bytes' }),
-      nativeToScVal(line, { type: 'string' }),
-      nativeToScVal(BigInt(pricePerSecond), { type: 'i128' }),
-      nativeToScVal(centsIn(cents, currency.price!), { type: 'i128' }),
-    ), () => localStorage.setItem(SENT, JSON.stringify({ ...rest, secret: key.secret(), at: Date.now() } satisfies Sent)));
+    const { hash, returned } = await account.send(openCall(account.address!, config, currency, line, key, centsIn(cents, currency.price!)), () => localStorage.setItem(SENT, JSON.stringify({ ...rest, secret: key.secret(), at: Date.now() } satisfies Sent)));
     if (!returned) throw new NoAnswer();
     return remember({ ...rest, pool: Number(returned), key, opened: hash });
   } catch (error) {

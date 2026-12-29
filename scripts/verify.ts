@@ -7,8 +7,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { rpc, xdr } from '@stellar/stellar-sdk';
-import { checkCall, checkCollectBill, readCode, readPass, readPool } from '@tolvo/collect';
-import { readDeposit } from '@tolvo/ledger';
+import { checkCall, checkCollectBill, readCode, readHeld, readPass, readPool } from '@tolvo/collect';
 import { ARC, MAINNET, TESTNET } from '../apps/server/src/network.ts';
 import { evidenceFile, readCarried, readCollect, readEvidence } from './evidence.ts';
 
@@ -76,7 +75,7 @@ for (const [index, run] of evidence.runs.entries()) {
   const findings = await checkCall(run.bill, { passphrase: NETWORK.passphrase, depositCode: NETWORK.depositCode, collectCode: NETWORK.collect?.code ?? '', node: NETWORK.rpcUrl, history });
   for (const finding of findings) line(finding.result === 'unknown' ? null : finding.result === 'yes', `bill: ${finding.what}`, finding.detail);
 
-  const deposit = await readDeposit(node, NETWORK.passphrase, run.deposit);
+  const deposit = await readHeld(node, NETWORK.passphrase, run.deposit);
   if (run.transactions.returned) line(deposit !== null && deposit.balance === 0n, 'the deposit is empty: everything not billed went back', deposit ? `${deposit.balance} units left` : 'deposit not found');
 
   if (run.kind === 'browser' && run.feePayer) {

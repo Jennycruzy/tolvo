@@ -132,6 +132,11 @@ export class Store {
     return this.db.prepare('SELECT * FROM calls WHERE carries = ?').get(first) as CallRow | undefined;
   }
 
+  /** Forgets the caller's own part of a call that ended before it was needed. Nothing was paid on it. */
+  dropCall(id: string): void {
+    this.db.prepare('DELETE FROM calls WHERE id = ?').run(id);
+  }
+
   updateCall(id: string, change: Partial<CallRow>): void {
     const names = Object.keys(change);
     this.db

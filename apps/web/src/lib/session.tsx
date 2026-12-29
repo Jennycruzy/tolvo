@@ -2,11 +2,12 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { CallerAccount } from './account.ts';
 import { api, ApiError, type Currency, type DepositView, type Quote, type SiteConfig } from './api.ts';
 import { Call, type CallView } from './call.ts';
-import { bytesToHex, depositOnLedger, findSentDeposit, forgetDeposit, openDeposit, rememberedDeposit, type OpenDeposit } from './deposit.ts';
+import { bytesToHex, depositOnLedger, findSentDeposit, forgetDeposit, openDeposit, passFor, rememberedDeposit, signerFor, type OpenDeposit } from './deposit.ts';
 import { rpc } from '@stellar/stellar-sdk';
-import { signTalked, type Invitation } from '@tolvo/collect';
+import type { Invitation } from '@tolvo/collect';
 import { readBalance } from '@tolvo/ledger';
 import { amount, centsIn } from './format.ts';
+import { tick } from './tour.ts';
 import { forgetPayment, keepPayment, rememberedPayment, type Payer, type Payment } from './payment.ts';
 
 export interface Session {
@@ -82,6 +83,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refresh().catch(() => undefined); }, [refresh]);
   useEffect(() => { if (callView?.phase === 'settled') void refresh().catch(() => undefined); }, [callView?.phase, refresh]);
 
+  // Ticks on the page that shows a visitor around.
+  useEffect(() => {
+    if (!call || callView?.phase !== 'settled' || !callView.seconds) return;
+    const own = callView.own === 'paying';
+    tick(call.quote.collect && !call.quote.collect.own ? 'free' : 'paid', ...(own ? ['both' as const] : []));
+  }, [call, callView?.phase, callView?.own, callView?.seconds]);
+
   const code = held?.currency ?? deposit?.currency;
   const currency = useMemo(
     () => (code ? (config?.currencies.find((one) => one.code === code) ?? { code, token: '', price: null }) : null),
@@ -128,6 +136,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       step('Moving your deposit. Approve it once more on your device.');
       const opened = await openDeposit(account, config, wanted, chosen);
+      if (used) tick('arc');
       if (used) setPayment(keepPayment({ ...used, deposit: opened.address }));
       setDeposit(opened);
     },
@@ -146,16 +155,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     async ring(ask) {
       if (!config || !deposit) return;
-      const quote = await api<Quote>('/quotes', { deposit: deposit.address, ...ask });
-      setCall(new Call(config, deposit.key, quote, sound.current!, setCallView));
+      const quote = await api<Quote>('/quotes', { deposit: deposit.address, pass: passFor(config, deposit), ...ask });
+      setCall(new Call(config, signerFor(config, deposit.key, quote), quote, sound.current!, setCallView));
     },
     async ringFree({ pool, key, seconds, expires, signature }, carryOn = false) {
       if (!config?.collect) throw new ApiError('OFFLINE', "We can't reach our service. Try again in a minute.");
       const pass = key.publicKey();
       const quote = await api<Quote>('/free-quotes', { pool, pass, seconds, expires, signature: bytesToHex(signature), mayCarryOn: deposit !== null });
-      const ref = { networkPassphrase: config.passphrase, contract: config.collect.contract, pool };
-      const number = quote.collect!.call;
-      setCall(new Call(config, (second) => signTalked(ref, number, second, key), quote, sound.current!, setCallView, deposit && { deposit: deposit.address, key: deposit.key, agreed: carryOn }));
+      setCall(new Call(config, signerFor(config, key, quote), quote, sound.current!, setCallView, deposit && { deposit: deposit.address, key: deposit.key, agreed: carryOn }));
     },
     putDown() {
       setCall(null);
