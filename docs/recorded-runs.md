@@ -75,6 +75,13 @@ empty, that our service paid the fees while the visitor signed up, and that our 
 refund. It reads a public Stellar node and Stellar's public history service, so it keeps working after a node has
 dropped old transactions. If the test network is reset, it says so instead of failing.
 
+## Every real phone call
+
+[`evidence/calls.json`](../evidence/calls.json) holds all 55 real phone calls that both sites had settled by 29 December 2026: the bill, the
+transaction that collected it, and the seconds the phone company recorded for the same call. `npm run verify:calls` looks each one up on Stellar and
+counts them: 54 match to the second and one is a second apart. The phone company's own signed charge is there for 33 of them. For a call to a company, the bill's number
+and signed charge are left out, because they would show whom somebody rang.
+
 ## Collect calls
 
 Four recorded calls on the free site, which `npm run verify` checks again:

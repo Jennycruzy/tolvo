@@ -23,7 +23,8 @@
     "demo": "node --no-warnings scripts/demo.ts",
     "check-bill": "node --no-warnings scripts/check-bill.ts",
     "preverify": "node scripts/node-version.cjs",
-    "verify": "node --no-warnings scripts/verify.ts && node --no-warnings scripts/verify.ts mainnet",
+    "verify": "node --no-warnings scripts/verify.ts && node --no-warnings scripts/verify.ts mainnet && npm run -s verify:calls",
+    "verify:calls": "node --no-warnings scripts/verify-calls.ts",
     "soak": "node --no-warnings scripts/soak.ts",
     "measure": "node --no-warnings scripts/measure.ts",
     "scan": "node --no-warnings scripts/scan.ts"
