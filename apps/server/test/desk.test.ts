@@ -402,11 +402,11 @@ test('a listed number that is dialled has the same daily cap as a company line',
 });
 
 test('callers with real money get long enough to wait on hold, on dialled numbers and company lines only', async () => {
-  longestCallSeconds = 600;
+  longestCallSeconds = 2_700;
   desk = newDesk();
   const longest = async (ask: { line?: string; number?: string }) => (await desk.quote({ deposit: ADDRESS, ...ask }, 'visitor')).maxSeconds;
-  assert.equal(await longest({ number: '+1 713 262 3300' }), 600);
-  assert.equal(await longest({ line: 'jetblue' }), 600);
+  assert.equal(await longest({ number: '+1 713 262 3300' }), 2_700);
+  assert.equal(await longest({ line: 'jetblue' }), 2_700);
   assert.equal(await longest({ line: 'time-colorado' }), 120);
 });
 

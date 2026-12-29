@@ -106,7 +106,7 @@ function CallNotes() {
             <div><dt>Price per second</dt><dd>{amount(BigInt(quote.ratePerSecond), quote.currency, 7)}</dd></div>
             <div><dt>Seconds approved</dt><dd>{view.paidThrough}</dd></div>
             <div><dt>{free ? 'Who pays' : 'Transactions during this call'}</dt><dd>{free ? 'The owner of this line' : 0}</dd></div>
-            <div><dt>Longest this call can last</dt><dd>{quote.maxSeconds} s</dd></div>
+            <div><dt>Longest this call can last</dt><dd>{quote.maxSeconds >= 600 ? `${Math.floor(quote.maxSeconds / 60)} minutes` : `${quote.maxSeconds} s`}</dd></div>
           </dl>
         </>
       )}

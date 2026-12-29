@@ -23,7 +23,7 @@ adds its number, puts in some USDC and shares a link, and anyone who opens the l
 
 - **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC. That is one of
   [three real calls](#three-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
-  the phone company's in all three.
+  the phone company's in all three. Over all 49 real calls on both sites, 48 matched exactly and one was a second apart.
 - **The call lasts only while you pay.** Your browser approves the payment for each second as you talk. If you stop paying, the call ends
   about four seconds later.
 - **A company can pay instead.** It adds its own number by hearing a code on it, puts in some money and shares a link. Anyone with
@@ -173,7 +173,7 @@ hourly cap on calls, set `REAL_CALLS_PER_HOUR` and visitors are told before they
 Set `STELLAR_NETWORK=mainnet` with your own two funded keys and run `node scripts/network-setup.ts`. It
 says what the network is missing and what that costs, and does it with `--pay`; `--collect` adds our own contract. Nothing
 is given away there: visitors who pay for their own calls send in USDC or XLM, and the Money page sends what is left to any Stellar address.
-Calls can last ten minutes instead of 90 seconds, for the wait on hold. We pay at most `DAILY_FEES_XLM` (5) a day in network
+Calls can last 45 minutes instead of 90 seconds, for the wait on hold. We pay at most `DAILY_FEES_XLM` (5) a day in network
 fees for new visitors, and keep as much again for people taking their money out. `TYPED_CALLS=listed` opens only the numbers in
 the directory. `OTHER_SITE` links a real-money copy and a free one. `STELLAR_NETWORK=rehearsal` is the test network with the
 main network's rules, and `e2e/real-money.ts` is the whole visit in Chrome.
@@ -203,7 +203,7 @@ Never use it for emergency calls.
 | **[Pay for your own call](https://usetolvo.space/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **[Ring free on the main network](https://real.usetolvo.space/app)** in any browser | 1 minute, no account and no money | Press **Ring the US time line free**. Our own contract pays for the call in real XLM. The bill links both transactions and compares our seconds with the phone company's. |
-| **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to ten minutes, and send what is left back to your wallet. The US time line there is free to ring. |
+| **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to 45 minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Switch Tolvo off**, on the [Money](https://usetolvo.space/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
 | `npm run verify` | about 25 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
@@ -342,6 +342,21 @@ bank account, only USDC or XLM. The second is who holds the money. With calling 
 first and the company keeps the balance and the meter. Here the balance stays in a contract that pays only for seconds
 your browser signed, the bill can be checked without us, and what is left comes back without asking us.
 
+### What a call costs us
+
+The price has to cover the phone company and Stellar. These are the charges on our own bills:
+
+| | |
+|---|---|
+| Phone company, for each minute started | $0.007 |
+| Phone company, for each minute talked, charged by the second | $0.002 |
+| Stellar's fee to collect a call on the main network | 0.0102 XLM, about $0.0011 |
+| We charge the caller | $0.02 a minute, by the second |
+
+A call covers its own costs from about 27 seconds. At these charges a forty-minute hold brings in $0.80 and costs us about $0.36.
+Making a new account and its first deposit costs us about 0.27 XLM ($0.03), once, which about three minutes of calls pay back.
+There is no minimum charge, so a caller who gets a recorded message pays only for those seconds.
+
 ### The company being called
 
 A company with customers abroad wants them to get through, above all when a card is lost or an account is locked. Banks
@@ -405,7 +420,7 @@ The [status page](https://usetolvo.space/app/status) shows the numbers in force 
 | | Free site | Real-money site |
 |---|---|---|
 | Real calls an hour, everyone together | 6 | 4 |
-| Longest call to a company | 90 seconds | 10 minutes |
+| Longest call to a company | 90 seconds | 45 minutes |
 | Numbers a visitor may dial themselves | The listed lines only | Ten a day, from the directory |
 | Calls to any one company | 20 a day | 20 a day |
 | New company lines, each proved by a code | 3 a day | 3 a day |

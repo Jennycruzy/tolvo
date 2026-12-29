@@ -52,7 +52,7 @@ export const config = {
   /** What visitors may dial themselves: any US or Canadian number, only those in our directory, or none. */
   typedCalls: typed as 'on' | 'listed' | 'off',
   /** Callers who pay real money may wait on hold. On the test network a call is a try-out, and we pay for it. */
-  longestCallSeconds: Number(env.LONGEST_CALL_SECONDS || (realMoney ? 600 : 90)),
+  longestCallSeconds: Number(env.LONGEST_CALL_SECONDS || (realMoney ? 2_700 : 90)),
   dialledCallsPerDay: Number(env.DIALLED_CALLS_PER_DAY || (realMoney ? 10 : 3)),
   /** The most we pay in network fees for visitors in a day, in units of XLM. Null where fees are free test money. */
   dailyFees: realMoney ? parseAmount(env.DAILY_FEES_XLM || '5') : null,
