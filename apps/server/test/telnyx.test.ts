@@ -216,7 +216,8 @@ test('a hang-up that fails is tried again until it works', async () => {
     }
     assert.equal(over, true);
     assert.equal(commands().filter((command) => command.endsWith('actions/hangup')).length, 4, 'three times for the phone, once for the browser');
-    assert.equal(errors.mock.callCount(), 2, 'each failure is in the log');
+    const logged = errors.mock.calls.map(({ arguments: said }) => String(said[0]));
+    assert.deepEqual(logged.filter((line) => !/ExperimentalWarning/.test(line)), ['telnyx hang-up failed:', 'telnyx hang-up failed:'], 'each failure is in the log');
   } finally {
     mock.timers.reset();
     errors.mock.restore();

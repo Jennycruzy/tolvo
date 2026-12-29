@@ -23,7 +23,7 @@ adds its number, puts in some USDC and shares a link, and anyone who opens the l
 
 - **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC. That is one of
   [three real calls](#three-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
-  the phone company's in all three. Over all 49 real calls on both sites, 48 matched exactly and one was a second apart.
+  the phone company's in all three. Over all 52 real calls on both sites, 51 matched exactly and one was a second apart.
 - **The call lasts only while you pay.** Your browser approves the payment for each second as you talk. If you stop paying, the call ends
   about four seconds later.
 - **A company can pay instead.** It adds its own number by hearing a code on it, puts in some money and shares a link. Anyone with
