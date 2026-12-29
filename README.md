@@ -160,6 +160,7 @@ npm test                                  # 222 tests
 npm run soak                              # work the deployed contract hard on the test network, about two minutes
 node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
 node e2e/collect.ts http://localhost:8890 # call free, then be the company, in Chrome
+node e2e/carry.ts http://localhost:8890   # one call, two payers: first 30 seconds free, then the caller's own deposit
 node e2e/loop.ts http://localhost:8890    # the whole loop in Chrome with a virtual fingerprint (needs Chrome)
 CURRENCY=ARC node e2e/loop.ts http://localhost:8890   # the same, paid with dollars held on Arc
 node e2e/wallet.ts http://localhost:8890  # paid from a visitor's own wallet on Arc
