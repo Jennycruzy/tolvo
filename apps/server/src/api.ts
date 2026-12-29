@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Contract, Keypair, Address, StrKey, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { Hono, type Context } from 'hono';
@@ -450,8 +451,11 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
   app.get('/real', (c) => c.redirect(config.otherSite && network.friendbotUrl ? `${config.otherSite}/app` : '/app'));
   // The home page links to a bill paid with real money. That bill lives on the other site.
   app.get('/real/calls/:id', (c) => c.redirect(`${network.friendbotUrl ? config.otherSite ?? '' : ''}/app/calls/${encodeURIComponent(c.req.param('id'))}`));
-  app.use('/*', serveStatic({ root: config.webRoot }));
-  app.get('/app/*', serveStatic({ root: config.webRoot, path: 'app.html' }));
-  app.get('/app', serveStatic({ root: config.webRoot, path: 'app.html' }));
+  // `npm run demo` and the tests run without the built pages.
+  if (existsSync(config.webRoot)) {
+    app.use('/*', serveStatic({ root: config.webRoot }));
+    app.get('/app/*', serveStatic({ root: config.webRoot, path: 'app.html' }));
+    app.get('/app', serveStatic({ root: config.webRoot, path: 'app.html' }));
+  }
   return app;
 }

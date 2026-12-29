@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@hono/node-server": "^1.19.0",
+    "@hono/node-server": "^2.2.0",
     "@stellar/stellar-sdk": "^17.5.0",
     "@tolvo/collect": "*",
     "@tolvo/ledger": "*",
