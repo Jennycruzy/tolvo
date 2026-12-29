@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { afterEach, beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import { TelnyxLine, dialName } from '../src/phone/telnyx.ts';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -192,4 +192,41 @@ test('reads a code to whoever answers, and pressing 9 asks to be left alone', as
   await codes.handle(message('call.gather.ended', 'out', { ...state, digits: '9' }));
   assert.deepEqual([alone, commands()], [['xyz'], ['out/actions/gather_using_speak', 'out/actions/hangup']]);
   assert.deepEqual(heard, [], 'no paid call was touched');
+});
+
+test('a hang-up that fails is tried again until it works', async () => {
+  await line.prepare({ id: 'abc', number: NUMBER, maxSeconds: 180 });
+  await line.handle(message('call.initiated', 'browser', { to: dialName('abc') }));
+  await line.handle(message('call.initiated', 'phone', phoneState));
+  const errors = mock.method(console, 'error', () => undefined);
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const answer = globalThis.fetch;
+    let failing = 2;
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+      const done = await answer(url, init);
+      return String(url).endsWith('/phone/actions/hangup') && failing-- > 0
+        ? Response.json({ errors: [{ code: '10007', detail: 'try later' }] }, { status: 500 }) : done;
+    }) as typeof fetch;
+    let over = false;
+    void line.hangUp('abc').then(() => { over = true; });
+    for (let i = 0; i < 500 && !over; i++) {
+      await new Promise((next) => setImmediate(next));
+      mock.timers.tick(100);
+    }
+    assert.equal(over, true);
+    assert.equal(commands().filter((command) => command.endsWith('actions/hangup')).length, 4, 'three times for the phone, once for the browser');
+    assert.equal(errors.mock.callCount(), 2, 'each failure is in the log');
+  } finally {
+    mock.timers.reset();
+    errors.mock.restore();
+  }
+});
+
+test('a phone that starts ringing after the caller hung up is hung up too', async () => {
+  await line.prepare({ id: 'abc', number: NUMBER, maxSeconds: 180 });
+  await line.handle(message('call.initiated', 'browser', { to: dialName('abc') }));
+  await line.hangUp('abc');
+  await line.handle(message('call.initiated', 'phone', phoneState));
+  assert.equal(asked.at(-1)!.path, '/calls/phone/actions/hangup');
 });

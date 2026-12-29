@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { Address, Contract, Keypair, Operation, nativeToScVal, type xdr } from '@stellar/stellar-sdk';
+import { Address, Contract, Keypair, Operation, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import type { Deposit } from '@tolvo/ledger';
 import { buildApi } from '../src/api.ts';
 import { ChainError, type Chain } from '../src/chain.ts';
-import { config, type Config } from '../src/config.ts';
+import { config, whole, type Config } from '../src/config.ts';
 import { Desk } from '../src/desk.ts';
 import { TESTNET } from '../src/network.ts';
 import type { PhoneCompany } from '../src/phone/phone.ts';
@@ -353,4 +353,42 @@ test('the status page gives the limits the server really holds calls to', async 
     });
   }
   assert.equal((await json(post('/api/quotes', { deposit: ADDRESS, number }))).error, 'NUMBER_LIMIT');
+});
+
+test('adding to a deposit stops at five dollars in it', async () => {
+  // It holds 100,000,000 units, and five dollars at this price is the ceiling.
+  const most = 5n * 10_000_000n * 100_000_000_000_000n / price.value;
+  const add = (amount: bigint) => asFees(new Contract(ADDRESS).call('top_up', nativeToScVal(amount, { type: 'i128' })));
+  const room = most - 100_000_000n;
+  assert.ok(room > 0n);
+  made = { returned: null, fee: 1n };
+  assert.equal((await post('/api/fees', add(room - 100n))).status, 200);
+  assert.equal((await json(post('/api/fees', add(room + 100n)))).error, 'DEPOSIT_FULL');
+});
+
+test('someone whose browser forgot their deposit can find it by their account', async () => {
+  assert.deepEqual(await json(get(`/api/accounts/${ADDRESS}/opened`)), { deposits: [ADDRESS], pools: [] });
+  assert.deepEqual(await json(get('/api/accounts/CDVWJW2T4IVR6BHPD6654JDZQXL4JUKLTI2TE3KGMTD2LRHV5HZC4ZNZ/opened')), { deposits: [], pools: [] });
+  assert.deepEqual(await json(get(`/api/pools/with-key/${Keypair.random().publicKey()}`)), { pool: null });
+});
+
+test('a setting that is not a number stops the service instead of switching a limit off', () => {
+  assert.equal(whole('X', undefined, 90, 3_600), 90);
+  assert.equal(whole('X', '0', 90, 3_600), 0);
+  for (const bad of ['ten', '-1', '1.5', '3601', 'NaN', '1e9']) assert.throws(() => whole('X', bad, 90, 3_600), /X has to be a whole number/);
+});
+
+test('a passkey leads to the account it made, from any browser', async () => {
+  const passkey = Buffer.from('0badc0de', 'hex');
+  const signer = xdr.ScVal.scvVec([xdr.ScVal.scvVec([
+    xdr.ScVal.scvSymbol('External'), new Address(TESTNET.fingerprintVerifier).toScVal(), nativeToScVal(Buffer.concat([Buffer.alloc(65, 4), passkey]), { type: 'bytes' }),
+  ])]);
+  made = { returned: ADDRESS, fee: 1n };
+  const ask = asFees(Operation.createCustomContract({
+    address: new Address(ADDRESS), wasmHash: Buffer.from(TESTNET.accountCode, 'hex'), salt: Buffer.alloc(32), constructorArgs: [signer, xdr.ScVal.scvMap([])],
+  }));
+  assert.equal((await post('/api/fees', ask)).status, 200);
+  const { count, contracts, complete } = await json(get('/api/passkeys/api/lookup/0badc0de'));
+  assert.deepEqual([count, complete, contracts[0].contract_id, contracts[0].creation_transaction_hash], [1, true, ADDRESS, 'hash']);
+  assert.equal((await json(get('/api/passkeys/api/lookup/ffff'))).count, 0);
 });

@@ -41,6 +41,9 @@ interface Webhook {
 const API = 'https://api.telnyx.com/v2';
 const RING_SECONDS = 40;
 const OLDEST_WEBHOOK_MS = 5 * 60_000;
+const HANG_UP_AGAIN_MS = [500, 1_500, 4_000, 10_000];
+/** What Telnyx answers when that side of the call is gone. */
+const ALREADY_OVER = /^(404|410|422)\b/;
 /** The cost of a call can arrive a while after it ends. */
 const KEEP_LEG_MS = 15 * 60_000;
 const HEALTH_LIVES_MS = 60_000;
@@ -103,10 +106,27 @@ export class TelnyxLine implements PhoneCompany {
     const leg = this.#legs.get(callId);
     if (!leg || leg.over) return;
     leg.over = true;
-    await Promise.allSettled(
-      [leg.phoneSide, leg.browserSide].filter((side) => side !== null).map((side) => this.#command(side, 'hangup', {})),
-    );
+    await this.drop([leg.phoneSide, leg.browserSide].filter((side) => side !== null));
     void this.#forget(callId, leg);
+  }
+
+  async drop(sides: string[]): Promise<void> {
+    await Promise.all(sides.map((side) => this.#hangUpSide(side)));
+  }
+
+  /** A hang-up that fails would leave someone talking for nothing, so it is tried until it works or there is nobody to hang up on. */
+  async #hangUpSide(side: string): Promise<void> {
+    for (const wait of [...HANG_UP_AGAIN_MS, null]) {
+      try {
+        return void (await this.#command(side, 'hangup', {}));
+      } catch (error) {
+        const why = (error as Error).message;
+        if (ALREADY_OVER.test(why)) return;
+        console.error('telnyx hang-up failed:', why);
+        if (wait === null) return;
+        await new Promise((next) => setTimeout(next, wait));
+      }
+    }
   }
 
   /** True when the message really came from Telnyx, recently, and has not been handled before. */
@@ -141,7 +161,12 @@ export class TelnyxLine implements PhoneCompany {
 
     switch (data.event_type) {
       case 'call.initiated':
-        if (isPhone) leg.phoneSide = side;
+        if (isPhone) {
+          leg.phoneSide = side;
+          this.#events.sides?.(id, [side, leg.browserSide].filter((one) => one !== null));
+          // It was hung up while the phone company was still placing it.
+          if (leg.over) await this.#hangUpSide(side);
+        }
         else await this.#connect(id, leg, side);
         break;
       case 'call.answered':

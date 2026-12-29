@@ -52,7 +52,10 @@ test('refuses any deposit setting we did not choose', () => {
 });
 
 test('pays only for the caller\'s own three requests on deposits we know', () => {
-  for (const fn of ['top_up', 'close_start', 'refund']) {
+  const add = (amount: bigint) => func(new Contract(known).call('top_up', nativeToScVal(amount, { type: 'i128' })));
+  assert.deepEqual(readSponsored(add(25n), rules), { kind: 'top_up', deposit: known, amount: 25n });
+  for (const bad of [add(0n), add(-1n), func(new Contract(known).call('top_up'))]) assert.throws(() => readSponsored(bad, rules), NotSponsored);
+  for (const fn of ['close_start', 'refund']) {
     assert.deepEqual(readSponsored(func(new Contract(known).call(fn)), rules), { kind: 'use_deposit', deposit: known, fn });
     assert.throws(() => readSponsored(func(new Contract(caller).call(fn)), rules), NotSponsored);
   }

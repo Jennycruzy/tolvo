@@ -58,10 +58,6 @@ export class Meter {
     return this.#answeredAt;
   }
 
-  get finished(): boolean {
-    return this.#bill !== null;
-  }
-
   /** Takes the signed total for one second. Seconds must arrive in order; a repeat is harmless. */
   accept(second: number, total: bigint, signature: Uint8Array): RefusedTotal | null {
     if (this.#bill) return 'finished';

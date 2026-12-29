@@ -7,6 +7,8 @@ export interface PhoneCompany {
   prepare(call: PhoneCall): Promise<{ loginToken: string | null }>;
   /** Ends both sides. Safe to call more than once. */
   hangUp(callId: string): Promise<void>;
+  /** Ends calls left over from before a restart, by the phone company's own names for their sides. */
+  drop?(sides: string[]): Promise<void>;
 }
 
 export interface PhoneCall {
@@ -19,6 +21,8 @@ export interface PhoneCall {
 export interface PhoneEvents {
   answered(callId: string, at: number): void;
   ended(callId: string, at: number, why: 'hung_up' | 'no_answer' | 'failed'): void;
+  /** The phone company's names for the sides of a call, as each one appears. */
+  sides?(callId: string, sides: string[]): void;
   /** The phone company's own account of a call. Parts can arrive separately, after the call is over. */
   record?(callId: string, record: CarrierRecord): void;
 }

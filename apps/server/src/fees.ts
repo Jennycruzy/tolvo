@@ -3,9 +3,11 @@ import type { Network } from './network.ts';
 
 /** What a sponsored request turned out to be, once decoded. */
 export type Sponsored =
-  | { kind: 'make_account' }
+  /** `credential` is the passkey the account answers to, in hex. */
+  | { kind: 'make_account'; credential: string | null }
   | { kind: 'open_deposit'; token: string; caller: string; amount: bigint }
-  | { kind: 'use_deposit'; deposit: string; fn: 'top_up' | 'close_start' | 'refund' }
+  | { kind: 'top_up'; deposit: string; amount: bigint }
+  | { kind: 'use_deposit'; deposit: string; fn: 'close_start' | 'refund' }
   | { kind: 'send_out'; account: string }
   | { kind: 'open_pool'; sponsor: string }
   | { kind: 'use_pool'; pool: number; fn: 'stop' | 'withdraw' };
@@ -28,6 +30,8 @@ export interface FeeRules {
   knownPool: (pool: number) => boolean;
 }
 
+const PASSKEY_BYTES = 65;
+
 export class NotSponsored extends Error {}
 
 const refuse = (why: string): never => {
@@ -49,7 +53,7 @@ function readCreate(args: xdr.CreateContractArgsV2, rules: FeeRules): Sponsored 
   const { network } = rules;
   if (args.executable.type !== 'contractExecutableWasm') return refuse('Unknown contract code.');
   const code = Buffer.from(args.executable.wasmHash.value).toString('hex');
-  if (code === network.accountCode) return { kind: 'make_account' };
+  if (code === network.accountCode) return { kind: 'make_account', credential: passkeyIn(args.constructorArgs[0]) };
   if (code !== network.depositCode) return refuse('Unknown contract code.');
 
   const values = args.constructorArgs.map((value) => scValToNative(value) as unknown);
@@ -68,6 +72,13 @@ function readCreate(args: xdr.CreateContractArgsV2, rules: FeeRules): Sponsored 
   return { kind: 'open_deposit', token, caller, amount };
 }
 
+/** An account starts with one signer: the contract that checks passkeys, then the passkey's public key and its id in one piece. */
+function passkeyIn(signers: xdr.ScVal | undefined): string | null {
+  const [signer] = signers ? (scValToNative(signers) as unknown[]) : [];
+  const data = Array.isArray(signer) ? (signer as unknown[])[2] : null;
+  return data instanceof Uint8Array && data.length > PASSKEY_BYTES ? Buffer.from(data.subarray(PASSKEY_BYTES)).toString('hex') : null;
+}
+
 function readCall(args: xdr.InvokeContractArgs, rules: FeeRules): Sponsored {
   const deposit = Address.fromScAddress(args.contractAddress).toString();
   const fn = String(args.functionName);
@@ -79,7 +90,11 @@ function readCall(args: xdr.InvokeContractArgs, rules: FeeRules): Sponsored {
     return { kind: 'send_out', account: from };
   }
   if (!rules.knownDeposit(deposit)) return refuse('That is not a deposit we know.');
-  if (fn !== 'top_up' && fn !== 'close_start' && fn !== 'refund') return refuse('We do not pay for that request.');
+  if (fn === 'top_up') {
+    const [amount] = args.args.map((value) => scValToNative(value) as unknown);
+    return typeof amount === 'bigint' && amount > 0n ? { kind: 'top_up', deposit, amount } : refuse('Unexpected amount.');
+  }
+  if (fn !== 'close_start' && fn !== 'refund') return refuse('We do not pay for that request.');
   return { kind: 'use_deposit', deposit, fn };
 }
 

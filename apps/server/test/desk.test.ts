@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 import { Keypair } from '@stellar/stellar-sdk';
 import type { Deposit } from '@tolvo/ledger';
-import { Payer, verifyTotal } from '@tolvo/meter';
+import { Payer, verifyTotal, signTotal } from '@tolvo/meter';
 import type { Chain } from '../src/chain.ts';
 import type { Refusal } from '../src/codes.ts';
 import { Desk, type ToBrowser } from '../src/desk.ts';
@@ -27,12 +27,13 @@ let realLines = 1;
 let takesDollars = false;
 let typedCalls: 'on' | 'listed' | 'off' = 'on';
 let longestCallSeconds: number | undefined;
+let dailyBudgetCents = 100;
 let realCallsPerHour = 0;
 const DOLLAR = { value: 100_000_000_000_000n, at: 0 };
 
 const newDesk = () => {
   const made = new Desk(chain, store, async (token) => (token === TESTNET.tokens.USDC ? DOLLAR : price), {
-    collectKey, dailyBudgetCents: 100, realCallsOff: false, typedCalls, longestCallSeconds, realCallsPerHour, realLines, numberHashKey: 'test',
+    collectKey, dailyBudgetCents, realCallsOff: false, typedCalls, longestCallSeconds, realCallsPerHour, realLines, numberHashKey: 'test',
     accepts: (token) => token === TESTNET.tokens.XLM || (takesDollars && token === TESTNET.tokens.USDC),
   });
   const phone = (real: boolean): PhoneCompany => ({
@@ -49,6 +50,7 @@ beforeEach(async () => {
   takesDollars = false;
   typedCalls = 'on';
   longestCallSeconds = undefined;
+  dailyBudgetCents = 100;
   realCallsPerHour = 0;
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_800_000_000_000 });
@@ -310,7 +312,7 @@ test('typed numbers stop at their share of the day\'s money, leaving the rest fo
   talkedToday('typed', 3_900);
   await desk.quote({ deposit: ADDRESS, number: '+1 303 499 7111' }, 'ann');
   talkedToday('typed', 100);
-  await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 613 745 1576' }, 'ben'), refused('TEST_LIMIT'));
+  await assert.rejects(desk.quote({ deposit: ADDRESS, number: '+1 613 745 1576' }, 'ben'), refused('DAY_SPENT'));
   await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'ben');
 });
 
@@ -441,13 +443,15 @@ test('a node that is behind cannot make a call start from an old total', async (
   assert.equal((await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'visitor')).settledBefore, collected.toString());
 });
 
+const sendItBack = () => signTotal({ networkPassphrase: TESTNET.passphrase, deposit: ADDRESS }, deposit.settled, payerKey);
+
 test('money sent back while a price was open rings nobody', async () => {
   let sendBack = () => {};
   chain.close = () => new Promise((done) => {
     sendBack = () => { deposit.balance = 0n; done({ hash: 'closed', ledger: 1, returned: null, fee: 0n }); };
   });
   const saved = await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'visitor');
-  const closing = desk.close(ADDRESS, new Uint8Array(64));
+  const closing = desk.close(ADDRESS, sendItBack());
   await flush();
   assert.throws(() => desk.begin(saved.id, () => undefined), refused('DEPOSIT_CLOSING'));
   await assert.rejects(desk.quote({ deposit: ADDRESS, line: 'echo' }, 'visitor'), refused('DEPOSIT_CLOSING'));
@@ -470,4 +474,101 @@ test('the deposit is looked at again before the phone rings, and once more when 
   desk.answered(late.quote.id, Date.now());
   await flush();
   assert.equal(store.call(late.quote.id)!.code, 'DEPOSIT_CLOSING');
+});
+
+test('a call can last the full 45 minutes, and ends itself there', async () => {
+  longestCallSeconds = 2_700;
+  desk = newDesk();
+  const { quote, pay } = await start({ number: '+1 303 499 7111' });
+  assert.equal(quote.maxSeconds, 2_700);
+  await pay(0);
+  desk.answered(quote.id, Date.now());
+  for (let second = 1; second < 2_700; second++) {
+    mock.timers.tick(1_000);
+    await pay(second);
+  }
+  mock.timers.tick(1_000);
+  await flush();
+  const row = store.call(quote.id)!;
+  assert.equal(row.code, 'TIME_LIMIT');
+  assert.equal(row.seconds, 2_700);
+  assert.equal(settled.at(-1)!.total, 1_000n + BigInt(quote.ratePerSecond) * 2_700n);
+});
+
+test('two prices for one private number, asked for together, still ring it only once', async () => {
+  const other = 'CDVWJW2T4IVR6BHPD6654JDZQXL4JUKLTI2TE3KGMTD2LRHV5HZC4ZNZ';
+  await desk.acceptDeposit(other);
+  const number = '+1 613 745 1576';
+  const first = await desk.quote({ deposit: ADDRESS, number }, 'ann');
+  const second = await desk.quote({ deposit: other, number }, 'ben');
+  desk.begin(first.id, () => undefined);
+  desk.ended(first.id, Date.now(), 'no_answer');
+  await flush();
+  assert.throws(() => desk.begin(second.id, () => undefined), refused('NUMBER_RESTING'));
+});
+
+test('a number that asks us to stop is not rung, even at a price already given', async () => {
+  const quote = await desk.quote({ deposit: ADDRESS, number: '+1 613 745 1576' }, 'ann');
+  desk.neverCall('+16137451576');
+  assert.throws(() => desk.begin(quote.id, () => undefined), refused('NUMBER_BLOCKED'));
+});
+
+test('a dropped connection can be picked up again, only with the key given to that browser', async () => {
+  const { quote, pay } = await start();
+  await pay(0);
+  desk.answered(quote.id, Date.now());
+  const answered = told.find((message) => message.type === 'answered')!;
+  mock.timers.tick(2_000);
+  const back: ToBrowser[] = [];
+  const hear = (message: ToBrowser) => { back.push(message); };
+  assert.throws(() => desk.begin(quote.id, hear), refused('QUOTE_GONE'));
+  assert.throws(() => desk.begin(quote.id, hear, 'guess'), refused('QUOTE_GONE'));
+  desk.begin(quote.id, hear, answered.again);
+  assert.deepEqual(back, [{ type: 'answered', talkedMs: 2_000, again: answered.again }]);
+  await pay(2);
+  mock.timers.tick(4_000);
+  assert.deepEqual(hungUp, [], 'the seconds paid after coming back count');
+  desk.hangUp(quote.id);
+  await flush();
+  assert.deepEqual(back.map(({ type }) => type), ['answered', 'ended', 'settled']);
+  assert.equal(store.call(quote.id)!.seconds, 6);
+
+  const late: ToBrowser[] = [];
+  desk.begin(quote.id, (message) => late.push(message), answered.again);
+  await flush();
+  assert.deepEqual(late.map(({ type }) => type), ['ended', 'settled'], 'a browser that comes back too late hears how it ended');
+});
+
+test('a deposit is not closed while its last call is still to be collected', async () => {
+  const settle = chain.settle;
+  chain.settle = async () => { throw new Error('the node is down'); };
+  await talkAndHangUp(await start(), 8);
+  const closed: bigint[] = [];
+  chain.close = async (_address, total) => { closed.push(total); return { hash: 'closed', ledger: 1, returned: null, fee: 0n }; };
+  const early = assert.rejects(desk.close(ADDRESS, sendItBack()), refused('BILL_WAITING'));
+  // Collecting is tried three times, with a pause after each.
+  for (let second = 0; second < 40; second++) { await flush(); mock.timers.tick(1_000); }
+  await early;
+  chain.settle = settle;
+  const before = deposit.settled;
+  await assert.rejects(desk.close(ADDRESS, sendItBack()), refused('BILL_WAITING'), 'signed for the total from before the call');
+  assert.ok(deposit.settled > before, 'the call was collected first');
+  await desk.close(ADDRESS, sendItBack());
+  assert.deepEqual(closed, [deposit.settled]);
+});
+
+test('after a restart the phone company is told to end what was going on', async () => {
+  const dropped: string[] = [];
+  const { quote, pay } = await start({ line: 'time-colorado' });
+  await pay(0);
+  desk.sides(quote.id, ['phone', 'browser']);
+  desk.answered(quote.id, Date.now());
+  const next = newDesk();
+  const phone = (real: boolean): PhoneCompany => ({
+    real, prepare: async () => ({ loginToken: null }), hangUp: async () => undefined, drop: async (sides) => { dropped.push(...sides); },
+  });
+  next.usePhones({ echo: phone(false), real: phone(true) });
+  await next.recover();
+  assert.deepEqual(dropped, ['phone', 'browser']);
+  assert.equal(store.call(quote.id)!.code, 'SERVICE_RESTARTED');
 });

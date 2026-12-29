@@ -42,6 +42,7 @@ const desk: Desk = new Desk(chain, store, (token) => prices.of(token), {
   realCallsOff: config.realCallsOff,
   typedCalls: config.typedCalls,
   longestCallSeconds: config.longestCallSeconds,
+  echoSeconds: config.echoSeconds,
   dialledCallsPerDay: config.dialledCallsPerDay,
   realLines: 2,
   numberHashKey: config.numberHashKey,

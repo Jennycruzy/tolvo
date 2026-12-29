@@ -10,7 +10,7 @@ const MOST_SECONDS = 30;
 
 type Told = ToBrowser | { type: 'refused'; code: string; message: string };
 
-/** One connection per call: signed seconds come in, what the phone is doing goes out. */
+/** One connection per call: signed seconds come in, what the phone is doing goes out. A dropped one can be opened again. */
 export function takePayments(server: Server, desk: Pick<Desk, 'begin' | 'paid' | 'hangUp'>): void {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 });
   server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -18,11 +18,12 @@ export function takePayments(server: Server, desk: Pick<Desk, 'begin' | 'paid' |
     socket.on('error', () => socket.destroy());
     const [path, query] = (request.url ?? '').split('?');
     if (path !== PATH) return void socket.destroy();
-    sockets.handleUpgrade(request, socket, head, (ws) => connect(ws, new URLSearchParams(query).get('call') ?? '', desk));
+    const asked = new URLSearchParams(query);
+    sockets.handleUpgrade(request, socket, head, (ws) => connect(ws, asked.get('call') ?? '', asked.get('again') ?? undefined, desk));
   });
 }
 
-function connect(ws: WebSocket, callId: string, desk: Pick<Desk, 'begin' | 'paid' | 'hangUp'>): void {
+function connect(ws: WebSocket, callId: string, again: string | undefined, desk: Pick<Desk, 'begin' | 'paid' | 'hangUp'>): void {
   // Raised when a message is too long or badly formed. The connection closes, and the call ends when its paid seconds do.
   ws.on('error', () => ws.terminate());
   const tell = (message: Told) => {
@@ -34,7 +35,7 @@ function connect(ws: WebSocket, callId: string, desk: Pick<Desk, 'begin' | 'paid
     ws.close();
   };
   try {
-    desk.begin(callId, tell);
+    desk.begin(callId, tell, again);
   } catch (error) {
     return refuse(error);
   }

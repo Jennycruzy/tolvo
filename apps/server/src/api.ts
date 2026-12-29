@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { Contract, Keypair, Address, StrKey, nativeToScVal, xdr } from '@stellar/stellar-sdk';
+import { Contract, Keypair, Address, StrKey, nativeToScVal } from '@stellar/stellar-sdk';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { isAddress, type Hex } from 'viem';
@@ -9,13 +9,14 @@ import { HTTPException } from 'hono/http-exception';
 import type { SignedNotice } from '@tolvo/ledger';
 import { Collect, canSponsor, poolName } from './collect.ts';
 import type { Arrivals } from './arrivals.ts';
-import { againIfBeaten, hostCall, type Chain, ChainError } from './chain.ts';
+import { type Chain, ChainError } from './chain.ts';
 import { Refusal } from './codes.ts';
 import type { Config } from './config.ts';
-import { centsToUnits, type Desk } from './desk.ts';
+import type { Desk } from './desk.ts';
 import type { TestDollars } from './dollars.ts';
 import { ARC, currencyOf, type Currency } from './network.ts';
-import { NotSponsored, readSponsored } from './fees.ts';
+import { takeFeeRequests } from './fee-requests.ts';
+import { NotSponsored } from './fees.ts';
 import { CHECKED_ON, LISTED, isListed } from './directory.ts';
 import { LINES } from './lines.ts';
 import { readNumber } from './numbers.ts';
@@ -41,14 +42,8 @@ interface Parts {
   ownLines?: OwnLines;
 }
 
-/** Accounts one visitor can have us pay for in a day, where fees are real money. */
-const ACCOUNTS_PER_VISITOR = 3;
-
-/** What a request we are still sending is taken to cost until we know, in units of XLM. */
-const FEE_ON_ITS_WAY = 5_000_000n;
-
 /** Counts requests per visitor and minute. */
-class Pace {
+export class Pace {
   readonly #counts = new Map<string, number>();
   #minute = 0;
   check(who: string, what: string, most: number): void {
@@ -88,8 +83,6 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
   const app = new Hono();
   const pace = new Pace();
   const { network } = config;
-  /** Requests whose fee is not written down yet, so many at once cannot slip under the day's ceiling together. */
-  const paying = new Set<{ who: string; kind: string }>();
 
   /** What a deposit can be held in right now, dollars first, each with its price. A missing price means none is fresh. */
   const currencies = async () => {
@@ -109,7 +102,10 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
   app.onError((error, c) => {
     if (error instanceof Refusal) return c.json({ error: error.code, message: error.message }, error.code === 'TOO_MANY' ? 429 : 400);
     if (error instanceof NotSponsored) return c.json({ success: false, error: error.message, errorCode: 'UNAUTHORIZED' }, 400);
-    if (error instanceof ChainError) return c.json({ success: false, error: error.message, errorCode: 'ONCHAIN_FAILED' }, 502);
+    if (error instanceof ChainError) {
+      // The browser waits and looks again only when nobody can know yet whether it went through.
+      return c.json({ success: false, error: error.message, errorCode: error.reason === 'unconfirmed' ? 'UNCONFIRMED' : 'ONCHAIN_FAILED' }, 502);
+    }
     // Raised by the framework itself, for example when a request is too large.
     if (error instanceof HTTPException) return error.getResponse();
     console.error(error);
@@ -170,73 +166,13 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
       realCallsLeft: desk.status().hourLeft,
       lines: shownLines.map((line) => ({
         id: line.id, name: line.name, about: line.about, country: line.country, real: line.number !== null,
-        dollarsPerMinute: line.pricePerMinute.toString(), maxSeconds: line.company ? desk.longestCall : line.maxSeconds,
+        dollarsPerMinute: line.pricePerMinute.toString(), maxSeconds: desk.secondsOn(line),
         company: line.company ?? false,
       })),
     });
   });
 
-  // The account kit posts here. We pay the fee only for the requests listed in fees.ts.
-  app.post('/api/fees', async (c) => {
-    const who = visitor(c);
-    pace.check(who, 'fees', 12);
-    const body = await read<{ func?: string; auth?: string[] }>(c);
-    let func: xdr.HostFunction;
-    let auth: xdr.SorobanAuthorizationEntry[];
-    try {
-      func = xdr.HostFunction.fromXdr(body.func!, 'base64');
-      auth = body.auth!.map((entry) => xdr.SorobanAuthorizationEntry.fromXdr(entry, 'base64'));
-    } catch {
-      throw new Refusal('BAD_REQUEST');
-    }
-    const offered = await currencies();
-    const least = new Map(collect ? await Promise.all(offered.filter(({ price }) => price).map(async ({ token }) => [token, await collect.pricePerSecond(token)] as const)) : []);
-    const wanted = readSponsored(func, {
-      network,
-      recipient: config.collectKey.publicKey(),
-      ours: [config.feeKey.publicKey(), config.collectKey.publicKey()],
-      maxDeposit: (token) => {
-        const price = offered.find((currency) => currency.token === token)?.price;
-        return price ? centsToUnits(config.maxDepositCents, price) : null;
-      },
-      knownDeposit: (address) => store.deposit(address) !== undefined,
-      knownCaller: (address) => store.isCaller(address),
-      // The price may have moved a little between the page asking and the visitor approving.
-      leastPrice: (token) => (least.has(token) ? (least.get(token)! * 95n) / 100n : null),
-      poolLine: (line, sponsor) => collect?.mayFund(line, sponsor) ?? false,
-      knownPool: (pool) => collect !== undefined && store.deposit(poolName(collect.contract, pool)) !== undefined,
-    });
-    if (wanted.kind === 'use_deposit' && store.deposit(wanted.deposit)?.service_gone) throw new Refusal('SERVICE_GONE');
-    if (config.dailyFees !== null) {
-      const known = store.feesSince(Date.now() - 86_400_000, who);
-      const units = known.units + BigInt(paying.size) * FEE_ON_ITS_WAY;
-      const accounts = known.accounts + [...paying].filter((one) => one.who === who && one.kind === 'make_account').length;
-      const coming = wanted.kind === 'make_account' || wanted.kind === 'open_deposit' || wanted.kind === 'open_pool';
-      // New visitors stop first. Money that is already here can go home on a further share kept for that.
-      if (units >= (coming ? config.dailyFees : config.dailyFees * 2n)) throw new Refusal('FEES_SPENT');
-      if (wanted.kind === 'make_account' && accounts >= ACCOUNTS_PER_VISITOR) throw new Refusal('TOO_MANY');
-    }
-    const wrote = (fee: bigint) => { if (config.dailyFees !== null && fee > 0n) store.addFee(Date.now(), who, wanted.kind, fee); };
-    const send = async () => {
-      try {
-        const sent = await chain.sendForStranger(hostCall(func, auth), config.feeKey);
-        wrote(sent.fee);
-        return sent;
-      } catch (error) {
-        if (error instanceof ChainError) wrote(error.fee);
-        throw error;
-      }
-    };
-    const mine = { who, kind: wanted.kind };
-    paying.add(mine);
-    const sent = await (wanted.kind === 'open_pool' ? againIfBeaten(send) : send()).finally(() => paying.delete(mine));
-    // Someone may send money to a new account and never open a deposit. They must still be able to send it on.
-    if (wanted.kind === 'make_account' && typeof sent.returned === 'string') store.addAccount(sent.returned);
-    if (wanted.kind === 'open_deposit' && typeof sent.returned === 'string') await desk.acceptDeposit(sent.returned);
-    if (wanted.kind === 'open_pool') await collect!.accept(Number(sent.returned));
-    const returned = typeof sent.returned === 'string' || typeof sent.returned === 'number' ? String(sent.returned) : null;
-    return c.json({ success: true, hash: sent.hash, status: 'confirmed', returned });
-  });
+  takeFeeRequests(app, { config, chain, store, desk, collect, currencies, visitor, pace, read });
 
   app.post('/api/test-money', async (c) => {
     const who = visitor(c);
@@ -287,6 +223,42 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
     const { paid } = await read<{ paid?: string }>(c);
     if (!arrivals || !/^0x[0-9a-f]{64}$/.test(paid ?? '')) throw new Refusal('BAD_REQUEST');
     return c.json(await arrivals.check(paid!));
+  });
+
+  /**
+   * Which account a passkey opens, for a browser that has never seen it, in the form the account kit asks for. This is
+   * only a hint: the kit looks up the transaction we name on Stellar and checks there that it made this account for this passkey.
+   */
+  app.get('/api/passkeys/api/lookup/:credential', async (c) => {
+    pace.check(visitor(c), 'read', 120);
+    const credential = c.req.param('credential').toLowerCase();
+    const found = store.accountOf(credential);
+    return c.json({
+      schema: 2, complete: true, credentialId: credential, count: found ? 1 : 0, indexed_through_ledger: await chain.ledger(),
+      contracts: found ? [{
+        contract_id: found.address, creation_transaction_hash: found.hash, creation_ledger: found.ledger,
+        birth_wasm_hash: network.accountCode, current_wasm_hash: network.accountCode, derived_address: true, collision: false, incomplete: false,
+        context_rule_count: 1, external_signer_count: 1, delegated_signer_count: 0, native_signer_count: 0,
+        first_seen_ledger: found.ledger, last_seen_ledger: found.ledger, context_rule_ids: [0],
+      }] : [],
+    });
+  });
+
+  // For someone whose browser forgot: what their account put money in here. All of it is public on Stellar too.
+  app.get('/api/accounts/:address/opened', (c) => {
+    pace.check(visitor(c), 'read', 120);
+    const opened = store.openedBy(c.req.param('address')).map((one) => one.split(':'));
+    return c.json({
+      deposits: opened.filter(([, pool]) => pool === undefined).map(([address]) => address),
+      pools: opened.filter(([contract, pool]) => pool !== undefined && contract === collect?.contract).map(([, pool]) => Number(pool)),
+    });
+  });
+
+  // For a company whose browser sent the money but never heard the answer.
+  app.get('/api/pools/with-key/:key', (c) => {
+    pace.check(visitor(c), 'read', 120);
+    const [, pool] = store.openedWith(c.req.param('key'))?.split(':') ?? [];
+    return c.json({ pool: pool === undefined ? null : Number(pool) });
   });
 
   app.get('/api/deposits/:address', async (c) => {

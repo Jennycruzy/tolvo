@@ -44,10 +44,11 @@ CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) 
 /** Columns added after the first release. Each is added once to a database made before it. */
 const ADDED: [table: string, column: string, type: string][] = [
   ['calls', 'number_mark', 'TEXT'], ['calls', 'pass', 'TEXT'], ['calls', 'pass_call', 'INTEGER'], ['calls', 'start_hash', 'TEXT'],
-  ['calls', 'carrier_notice', 'TEXT'], ['calls', 'hold', 'TEXT'],
+  ['calls', 'carrier_notice', 'TEXT'], ['calls', 'hold', 'TEXT'], ['calls', 'carrier_sides', 'TEXT'],
+  ['accounts', 'credential', 'TEXT'], ['accounts', 'hash', 'TEXT'], ['accounts', 'ledger', 'INTEGER'],
 ];
 
-export type CallState = 'quoted' | 'ringing' | 'talking' | 'ended' | 'settled' | 'failed';
+export type CallState = 'quoted' | 'ringing' | 'talking' | 'ended' | 'settled';
 
 /** `sending`: it may or may not reach Stellar. `held`: it did. `none`: it certainly did not. */
 export type Hold = 'sending' | 'held' | 'none';
@@ -70,6 +71,8 @@ export interface CallRow {
   pass: string | null; pass_call: number | null; start_hash: string | null;
   /** What we know about setting that money aside. Null before we try, and on calls older than this column. */
   hold: Hold | null;
+  /** The phone company's own names for the two sides of the call, as JSON, so a restart can still hang up. */
+  carrier_sides: string | null;
 }
 
 export interface DepositRow {
@@ -152,6 +155,23 @@ export class Store {
     this.db.prepare("DELETE FROM calls WHERE deposit = ? AND state = 'quoted'").run(deposit);
   }
 
+  /** A price nobody used is worth nothing after a minute. */
+  dropOldQuotes(before: number): void {
+    this.db.prepare("DELETE FROM calls WHERE state = 'quoted' AND quoted_at < ?").run(before);
+  }
+
+  /** Everything an account put money in here, newest first: deposits, and lines a company pays for. */
+  openedBy(account: string): string[] {
+    const rows = this.db.prepare('SELECT address FROM deposits WHERE caller = ? ORDER BY opened_at DESC LIMIT 20').all(account) as { address: string }[];
+    return rows.map(({ address }) => address);
+  }
+
+  /** The newest deposit or line whose seconds are signed with this key. */
+  openedWith(payerKey: string): string | null {
+    const row = this.db.prepare('SELECT address FROM deposits WHERE payer_key = ? ORDER BY opened_at DESC LIMIT 1').get(payerKey);
+    return (row as { address: string } | undefined)?.address ?? null;
+  }
+
   /** Seconds paid for with a pass on calls before this one. */
   passSecondsBefore(row: Pick<CallRow, 'deposit' | 'pass' | 'pass_call'>): number {
     const sum = this.db
@@ -221,8 +241,13 @@ export class Store {
     return { units: BigInt(row.units), accounts: row.accounts };
   }
 
-  addAccount(address: string): void {
-    this.db.prepare('INSERT OR IGNORE INTO accounts (address) VALUES (?)').run(address);
+  addAccount(address: string, credential: string | null = null, hash: string | null = null, ledger: number | null = null): void {
+    this.db.prepare('INSERT OR REPLACE INTO accounts (address, credential, hash, ledger) VALUES (?, ?, ?, ?)').run(address, credential, hash, ledger);
+  }
+
+  /** The account a passkey opens, and the transaction that made it. */
+  accountOf(credential: string): { address: string; hash: string; ledger: number } | undefined {
+    return this.db.prepare('SELECT address, hash, ledger FROM accounts WHERE credential = ? AND hash IS NOT NULL').get(credential) as { address: string; hash: string; ledger: number } | undefined;
   }
 
   /** True if this account was made here or opened a deposit here. */
