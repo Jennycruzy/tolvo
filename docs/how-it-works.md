@@ -133,9 +133,17 @@ The caller signs authorization entries. Our server wraps them in a transaction i
 
 - making an account from the known account code,
 - opening a deposit from the known deposit code, paying our address, with our waiting period, within the deposit cap,
-- `top_up`, `close_start` and `refund` on a deposit the server has already accepted.
+- `top_up` on a deposit the server has already accepted, as long as no more than $5 is in it afterwards,
+- `close_start` and `refund` on such a deposit,
+- sending a caller's own money on from their account to any Stellar address,
+- putting money behind a line, at our price, for our address, within the same $5,
+- `stop` and `withdraw` on a line the server knows.
 
 Each request is simulated first and has a fee ceiling.
+
+A deposit's address is known before it is sent for, because Stellar works it out from the request. The page writes the address and the
+new signing key down first, so if the answer is lost, or the page is closed, it finds the deposit on the ledger and carries on.
+A browser that has forgotten everything needs only the passkey: the Money page lists what that account put in, and gets it back.
 
 ## Leaving without us
 
@@ -203,7 +211,15 @@ The `call.cost` webhook for the phone's side is kept byte for byte with its time
 must name this bill, and our seconds must fit in the minutes charged. A signed body can't have a part removed, so a
 webhook with a phone number anywhere in it is never kept (`#namesNobody` in `telnyx.ts`); in practice that means only `call.cost` is.
 
+A hang-up that Telnyx doesn't confirm is tried again, and the names of both sides of a call are written down, so a restart in the
+middle of one ends it too. Telnyx also has the call's time limit from the start and would end it without us.
+
+If the browser's connection drops during a call, it opens another and sends its last signed seconds again. The call goes on if
+its paid seconds have not run out. Only the browser that made the call can do this: it holds a key we gave it when the phone was answered.
+
 ## Limits that protect other people
+
+[`limits.ts`](../apps/server/src/limits.ts) checks every real call twice, when we give the price and again when the call begins.
 
 Numbers are never stored. A keyed HMAC of the number, called a mark, is kept instead and is enough to enforce:
 

@@ -149,7 +149,7 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers under Measured
-npm test                                  # 186 tests
+npm test                                  # 207 tests
 (cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
 npm run soak                              # work the deployed contract hard on the test network, about two minutes
 node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
@@ -208,7 +208,7 @@ Never use it for emergency calls.
 | `npm run verify` | about 25 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | under a minute | 186 tests of the money rules, the call rules, the fees we pay and the bill check. |
+| `npm test` | under a minute | 207 tests of the money rules, the call rules, the fees we pay and the bill check. |
 | [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
 
 ## Check it yourself
@@ -273,8 +273,11 @@ bill that names one currency when another moved fails the last.
 ## Collect calls, on our own contract
 
 Bank of America [tells customers abroad](https://www.bankofamerica.com/customer-service/contact-us/international/) to
-call collect through their own country's operator, so that the bank pays. In our recordings, the greetings of
-Wells Fargo, Bank of America, RBC and Scotiabank all say they accept collect calls.
+call collect through their own country's operator, so that the bank pays. Seven more banks and card companies publish a number to call collect:
+[Wells Fargo](https://www.wellsfargo.com/help/contact-us/), [Capital One](https://www.capitalone.com/support-center/credit-cards/call-us-outside-US/),
+[U.S. Bank](https://www.usbank.com/customer-service/knowledge-base/KB0072919.html), [American Express](https://www.americanexpress.com/us/customer-service/faq.contact-american-express-overseas.html),
+[RBC](https://www.rbcroyalbank.com/customer-service/index.html), [Scotiabank](https://www.scotiabank.com/ca/en/personal/contact-us.html) and
+[TD](https://www.td.com/ca/en/personal-banking/contact-us). We have no connection with any of them.
 
 [`contracts/collect`](contracts/collect/src/lib.rs) does the same job without the operator. A company (or anyone) opens a
 pool for one line at a price per second that can never change, and gives out **passes**. A pass is a signature,
@@ -407,11 +410,14 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | You talk without paying | The line is not connected until five seconds are paid for, and it drops when talked reaches paid. | `nothing rings until five seconds are paid for` · `talked never passes paid, and the charge is always rate times seconds` |
 | A company is billed for a call that was over, or never happened | The contract compares the seconds with its own clock and with the moment the company stopped the line. A call nobody answers is released at once. If Stellar's answer to our own request is lost, the server looks on the ledger for the money and frees it. | `a_call_can_never_cost_more_than_the_clock_allows` · `seconds after the stop are never billed, even if the caller signed them` |
 | Our fee account is drained | Fees are paid only for making an account, opening a deposit or a company's line set up our way, and the owner's own few requests on it. Paying a fee means signing the transaction, so every one is checked after its trial run and refused if our signature would also approve moving our money. | `refuses any deposit setting we did not choose` · `paying a stranger's fee never approves moving our own money` |
-| Our server crashes during a call | Every transfer carries a hard time limit at the phone company, and after a restart the bill is settled in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` |
+| Our server crashes during a call | Every transfer carries a hard time limit at the phone company. After a restart the server hangs up both sides and settles the bill in the caller's favour. | `after a crash mid-call the bill leans in the caller's favour` · `after a restart the phone company is told to end what was going on` |
+| Your connection drops during a call | The page opens a new one and sends its last signed seconds again. The call goes on if its paid seconds have not run out, and nobody else can take it over. | `a dropped connection can be picked up again, only with the key given to that browser` |
+| The answer to your payment never arrives | The page writes the deposit's address and key down before the money leaves, then finds the deposit on Stellar by itself. | `the page closing before the answer loses nothing: the key was kept, and the deposit is found on Stellar` |
+| Your browser forgets everything | The Money page finds what your account put in with your fingerprint alone, and sends it back. `node e2e/recover.ts <site>` runs this row and the two above in real Chrome. | `a passkey leads to the account it made, from any browser` |
 | Our service disappears | You ask the contract for the rest and take it after the wait. Six of the seven recorded runs end this way (the other stops at the bill), and in the four Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
 | The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://usetolvo.space/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
 
-The [full list](docs/safety.md) has 19 of these, each with the test that holds it.
+The [full list](docs/safety.md) has 22 of these, each with the test that holds it.
 
 ### The limits, in one place
 
@@ -463,15 +469,16 @@ From `npm run measure`, on a small shared server. The two timings are the range 
 
 ## Reading the code
 
-Six files hold the rules that matter. In this order:
+Seven files hold the rules that matter. In this order:
 
 | | File | What to look for |
 |---|---|---|
 | 1 | [`contracts/collect/src/lib.rs`](contracts/collect/src/lib.rs) | Our contract. `start` sets money aside, `collect` pays for seconds, `stop` ends it. The rule is in the comment at the top. |
 | 2 | [`packages/meter/src/meter.ts`](packages/meter/src/meter.ts) | Seconds talked never pass seconds paid. No network, no clock of its own, no phone. |
 | 3 | [`apps/server/src/desk.ts`](apps/server/src/desk.ts) | One call from its price to its bill, and what happens at every way it can end, a restart included. |
-| 4 | [`apps/server/src/fees.ts`](apps/server/src/fees.ts) and [`chain.ts`](apps/server/src/chain.ts) | What we pay fees for, and why our signature on a visitor's request can never move our money. |
-| 5 | [`packages/ledger/src/check.ts`](packages/ledger/src/check.ts) | The bill check, which runs without us. |
+| 4 | [`apps/server/src/limits.ts`](apps/server/src/limits.ts) | Who may ring what, and how often. Asked when the price is given and again when the call begins. |
+| 5 | [`apps/server/src/fees.ts`](apps/server/src/fees.ts) and [`chain.ts`](apps/server/src/chain.ts) | What we pay fees for, and why our signature on a visitor's request can never move our money. |
+| 6 | [`packages/ledger/src/check.ts`](packages/ledger/src/check.ts) | The bill check, which runs without us. |
 
 Three habits hold everywhere: money is a whole number of the smallest unit, never a decimal; anything about to be sent to Stellar that sets
 money aside is written down first, so a lost answer can be put right; and every refusal has a code and one plain sentence, in
