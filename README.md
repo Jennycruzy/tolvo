@@ -457,6 +457,7 @@ From `npm run measure`, on a small shared server. The two timings are the range 
 | Checking the same 600 totals on the receiving side | 1.2 to 1.6 s, 2 to 3 ms each |
 | Transactions sent while a call is going | 0 |
 | Transactions for a whole call, however long | 1 |
+| Longest call paid second by second, on the echo line | 2,465 seconds (41 minutes), collected in [one transaction](https://stellar.expert/explorer/testnet/tx/3656a21e0419b63ad8d602e34d0b808a42a7f77a71a2badab2cb67cb5ec15965) |
 | Line drops after the payments stop | 3.7 to 4.7 s, over the recorded runs |
 | Rest of the deposit back with the caller, without us | 65 to 75 s, over the recorded runs |
 
