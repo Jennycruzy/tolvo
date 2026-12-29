@@ -140,6 +140,7 @@ footer.bar { border-bottom: 0; border-top: 2px solid var(--ink); }
 .exit { display: grid; gap: 0; width: 100%; border-top: 2px solid var(--ink); }
 .exit li { padding: 16px 0; border-bottom: 1px solid var(--ink); }
 .exit .button { display: flex; margin-top: 14px; }
+.tour li { display: grid; gap: 6px; justify-items: start; }
 .exit-done strong::before { content: '✓ '; }
 .side .stop { max-width: 420px; }
 

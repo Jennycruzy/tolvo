@@ -10,6 +10,7 @@ import { NeverCall } from './pages/NeverCall.tsx';
 import { Phone } from './pages/Phone.tsx';
 import { ReceiptPage } from './pages/Receipt.tsx';
 import { Status } from './pages/Status.tsx';
+import { Tour } from './pages/Tour.tsx';
 
 function Page({ path }: { path: string }) {
   if (path === '/app') return <Phone />;
@@ -19,6 +20,7 @@ function Page({ path }: { path: string }) {
   if (path === '/app/never-call') return <NeverCall />;
   if (path === '/app/status') return <Status />;
   if (path === '/app/directory') return <Directory />;
+  if (path === '/app/tour') return <Tour />;
   const call = /^\/app\/calls\/([0-9a-f]{24})$/.exec(path);
   if (call) return <ReceiptPage id={call[1]!} />;
   return <div className="sheet"><h1>There's nothing at this address</h1><Link className="button" href="/app">Go to the phone</Link></div>;
@@ -40,7 +42,7 @@ function WhichMoney() {
 export function App() {
   const path = usePath();
   useEffect(() => {
-    document.title = path === '/' ? 'Tolvo: call real phones and pay by the second' : path === '/app/company' ? 'Pay for your callers, Tolvo' : path === '/app/free' ? 'Call free, Tolvo' : path === '/app/money' ? 'Your deposit, Tolvo' : path === '/app/never-call' ? 'Never call my number, Tolvo' : path === '/app/status' ? 'Status, Tolvo' : path === '/app/directory' ? 'Directory, Tolvo' : path.startsWith('/app/calls') ? 'Phone bill, Tolvo' : 'Phone, Tolvo';
+    document.title = path === '/' ? 'Tolvo: call real phones and pay by the second' : path === '/app/company' ? 'Pay for your callers, Tolvo' : path === '/app/free' ? 'Call free, Tolvo' : path === '/app/money' ? 'Your deposit, Tolvo' : path === '/app/never-call' ? 'Never call my number, Tolvo' : path === '/app/status' ? 'Status, Tolvo' : path === '/app/directory' ? 'Directory, Tolvo' : path === '/app/tour' ? 'See everything, Tolvo' : path.startsWith('/app/calls') ? 'Phone bill, Tolvo' : 'Phone, Tolvo';
   }, [path]);
   if (path === '/') return <Landing />;
   return (

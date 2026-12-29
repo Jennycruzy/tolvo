@@ -20,6 +20,7 @@ export function Landing() {
             <div className="hero-actions">
               <Link href="/app" className="button">Make a free call now</Link>
               <a href="/real" className="quiet">Pay with real USDC or XLM</a>
+              <Link href="/app/tour" className="quiet">See everything in five minutes</Link>
             </div>
           </div>
           <ExampleCall />
@@ -93,7 +94,7 @@ export function Landing() {
           <p>No account and no card. The US government's clock usually picks up in about fifteen seconds.</p>
         </section>
       </main>
-      <footer className="bar"><span>Tolvo</span><Link href="/app">Make a call</Link></footer>
+      <footer className="bar"><span>Tolvo</span><Link href="/app/tour">See everything</Link><Link href="/app">Make a call</Link></footer>
     </div>
   );
 }
