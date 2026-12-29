@@ -303,6 +303,50 @@
         "dropAfterStopSeconds": 4.6,
         "refundWaitSeconds": 70
       }
+    },
+    {
+      "kind": "browser",
+      "at": "2026-12-29T15:17:52.458Z",
+      "site": "http://localhost:8896",
+      "deposit": "CAGQSH53AYCYGNTBVAX4FNSR7LRTAFNEKEDX6EC3MTHLU6TP5FBPHBJ2",
+      "bill": {
+        "id": "8d0210f98053dc374d5379f3",
+        "line": "echo",
+        "country": "None",
+        "real": false,
+        "state": "settled",
+        "code": "PAYMENT_STOPPED",
+        "currency": "USDC",
+        "deposit": "CAGQSH53AYCYGNTBVAX4FNSR7LRTAFNEKEDX6EC3MTHLU6TP5FBPHBJ2",
+        "startedAt": 1798554922144,
+        "endedAt": 1798557386845,
+        "seconds": 2465,
+        "ratePerSecond": "3334",
+        "settledBefore": "0",
+        "total": "8218310",
+        "charge": "8218310",
+        "signature": "1754c71d86c2fcb7d3839639a5892fdae745a092ddc120a9d8d5865074fddb0f4976c8aeb735f127eed5e77494a4c57d357e9a6b0313104745343fc997bf6e06",
+        "settleHash": "f831121080fcdf723302efb1b9bf486a4016c525cfb11978a98c6205f2ebaa9d",
+        "price": {
+          "value": "100000000000000",
+          "at": 1798554920
+        },
+        "carrier": null,
+        "network": "testnet",
+        "collect": null
+      },
+      "feePayer": "GAYNUNOZUPJWXO52YY7YV6URY7IKMTWJ5BNBFJGMQW33PVU4QQYIJ62D",
+      "transactions": {
+        "accountMade": "326d2782810891ac332f059a89c93b915e57e939c9dac0b0519f237a9d2998e8",
+        "opened": "da98a3f59833b27f69d4a23852fa1e217f2f843a6e1f7c79474cb6f1160970ac",
+        "collected": "f831121080fcdf723302efb1b9bf486a4016c525cfb11978a98c6205f2ebaa9d",
+        "askedBack": "5cf2d5babdd6bfd6d06028b906e85e0dc16e20a73041e93b54cca0faa73d0adc",
+        "returned": "59b0a3c653e4dc0e26ebf7d49a968686f2f4d174474b681ab3e53f315efef88b"
+      },
+      "measured": {
+        "dropAfterStopSeconds": 5,
+        "refundWaitSeconds": 70
+      }
     }
   ]
 }

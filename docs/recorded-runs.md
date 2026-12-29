@@ -30,6 +30,15 @@ This visit ends at the bill: a public Stellar node refused a request when the re
 It now asks again, and `FLAKY=1 node e2e/loop.ts` runs a whole visit in which the node
 refuses the first request of each kind while the money is taken back.
 
+## A 41-minute call, paid second by second
+
+A Chrome visit to our own copy of the service kept the echo line open for 2,465 seconds, as long as a bad wait on hold. The browser
+signed every second, and one transaction collected 0.821831 USDC. Our copy ran with `ECHO_SECONDS=2700`; the live sites end an echo call after three minutes.
+
+| Account made | Deposit opened | Call collected | Asked for the rest | Rest returned |
+|---|---|---|---|---|
+| [`326d2782…2998e8`](https://stellar.expert/explorer/testnet/tx/326d2782810891ac332f059a89c93b915e57e939c9dac0b0519f237a9d2998e8) | [`da98a3f5…0970ac`](https://stellar.expert/explorer/testnet/tx/da98a3f59833b27f69d4a23852fa1e217f2f843a6e1f7c79474cb6f1160970ac) | [`f8311210…ebaa9d`](https://stellar.expert/explorer/testnet/tx/f831121080fcdf723302efb1b9bf486a4016c525cfb11978a98c6205f2ebaa9d) | [`5cf2d5ba…3d0adc`](https://stellar.expert/explorer/testnet/tx/5cf2d5babdd6bfd6d06028b906e85e0dc16e20a73041e93b54cca0faa73d0adc) | [`59b0a3c6…fef88b`](https://stellar.expert/explorer/testnet/tx/59b0a3c653e4dc0e26ebf7d49a968686f2f4d174474b681ab3e53f315efef88b) |
+
 ## Paid from another chain
 
 This caller had no money on Stellar. They paid 2 USDC on Arc, and 12 seconds later it was in their account on Stellar, paying

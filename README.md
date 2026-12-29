@@ -205,7 +205,7 @@ Never use it for emergency calls.
 | **[Ring free on the main network](https://real.usetolvo.space/app)** in any browser | 1 minute, no account and no money | Press **Ring the US time line free**. Our own contract pays for the call in real XLM. The bill links both transactions and compares our seconds with the phone company's. |
 | **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to 45 minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Switch Tolvo off**, on the [Money](https://usetolvo.space/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | about 25 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 14 bills are re-checked. Our server is never asked. |
+| `npm run verify` | about 25 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 15 bills are re-checked. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
 | `npm test` | under a minute | 207 tests of the money rules, the call rules, the fees we pay and the bill check. |
@@ -414,7 +414,7 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | Your connection drops during a call | The page opens a new one and sends its last signed seconds again. The call goes on if its paid seconds have not run out, and nobody else can take it over. | `a dropped connection can be picked up again, only with the key given to that browser` |
 | The answer to your payment never arrives | The page writes the deposit's address and key down before the money leaves, then finds the deposit on Stellar by itself. | `the page closing before the answer loses nothing: the key was kept, and the deposit is found on Stellar` |
 | Your browser forgets everything | The Money page finds what your account put in with your fingerprint alone, and sends it back. `node e2e/recover.ts <site>` runs this row and the two above in real Chrome. | `a passkey leads to the account it made, from any browser` |
-| Our service disappears | You ask the contract for the rest and take it after the wait. Six of the seven recorded runs end this way (the other stops at the bill), and in the four Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
+| Our service disappears | You ask the contract for the rest and take it after the wait. Seven of the eight recorded runs end this way (the other stops at the bill), and in the five Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
 | The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://usetolvo.space/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
 
 The [full list](docs/safety.md) has 22 of these, each with the test that holds it.
@@ -463,8 +463,8 @@ From `npm run measure`, on a small shared server. The two timings are the range 
 | Checking the same 600 totals on the receiving side | 1.2 to 1.6 s, 2 to 3 ms each |
 | Transactions sent while a call is going | 0 |
 | Transactions for a whole call, however long | 1 |
-| Longest call paid second by second, on the echo line | 2,465 seconds (41 minutes), collected in [one transaction](https://stellar.expert/explorer/testnet/tx/3656a21e0419b63ad8d602e34d0b808a42a7f77a71a2badab2cb67cb5ec15965) |
-| Line drops after the payments stop | 3.7 to 4.7 s, over the recorded runs |
+| Longest call paid second by second, on the echo line | 2,465 seconds (41 minutes), collected in [one transaction](https://stellar.expert/explorer/testnet/tx/f831121080fcdf723302efb1b9bf486a4016c525cfb11978a98c6205f2ebaa9d). `npm run verify` checks its bill; `ECHO_SECONDS=2700` lets your own copy repeat it |
+| Line drops after the payments stop | 3.7 to 5.0 s, over the recorded runs |
 | Rest of the deposit back with the caller, without us | 65 to 75 s, over the recorded runs |
 
 ## Reading the code
