@@ -46,3 +46,12 @@ test('a bill without a signed charge still shows our copy, and claims nothing mo
   assert.equal(judgeCarrier(bill(undefined), KEY).length, 1);
   assert.deepEqual(judgeCarrier({ ...bill(null), carrier: null }, KEY), []);
 });
+
+test('one phone call in two parts is held against the phone company\'s record as a whole', () => {
+  const part = (seconds: number, more: Partial<Bill>) => ({ id: 'own', seconds, carrier: { seconds: 42, billedSeconds: 60, cost: '0.01' }, ...more }) as Bill;
+  const first = part(30, { id: 'first', carrier: null });
+  assert.equal(judgeCarrier(part(12, { first }))[0]!.result, 'yes');
+  assert.match(judgeCarrier(part(12, { first }))[0]!.detail, /42 \(30 paid by the company and 12 by you\), theirs 42/);
+  assert.equal(judgeCarrier(part(30, { after: { seconds: 12 } }))[0]!.result, 'yes');
+  assert.equal(judgeCarrier(part(20, { first }))[0]!.result, 'no', 'a second billed twice shows');
+});

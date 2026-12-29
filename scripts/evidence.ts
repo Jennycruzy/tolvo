@@ -60,3 +60,21 @@ export function readCollect(network: string): CollectRun[] {
 export function recordCollect(run: CollectRun, network: string): void {
   writeFileSync(collectFile(network), `${JSON.stringify({ runs: [...readCollect(network), run] }, null, 2)}\n`);
 }
+
+/** A call that began on a company's money and went on with the caller's own. */
+export interface CarriedRun {
+  at: string;
+  site: string;
+  bill: Bill & { network: string; startedAt: number; first?: Bill & { endedAt: number } };
+}
+
+const CARRIED = 'evidence/carried-on.json';
+
+export function readCarried(network: string): CarriedRun[] {
+  const runs = existsSync(CARRIED) ? (JSON.parse(readFileSync(CARRIED, 'utf8')) as { runs: CarriedRun[] }).runs : [];
+  return runs.filter(({ bill }) => bill.network === network);
+}
+
+export function recordCarried(run: CarriedRun): void {
+  writeFileSync(CARRIED, `${JSON.stringify({ runs: [...readCarried('testnet'), ...readCarried('mainnet'), run] }, null, 2)}\n`);
+}

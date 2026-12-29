@@ -30,6 +30,12 @@ let desk: Desk;
 let collect: Collect;
 let told: ToBrowser[];
 let dialled: string[];
+let limits: number[];
+let hungUp: string[];
+/** The caller's own deposit, and what has been collected from it. */
+const OWN = 'CDNYMUBPMPBD3B2YD5KMRRPEVELV4SR5Y4KML3VWKSVJJAXLO3S6FFH6';
+const ownKey = Keypair.random();
+let own: { balance: bigint; settled: bigint; closesAt: number | null };
 
 const seconds = () => Math.floor(Date.now() / 1000);
 
@@ -87,14 +93,20 @@ function entry(key: xdr.ScVal): unknown {
   return { val: { type: 'contractData', contractData: { val } } };
 }
 
-beforeEach(() => {
+const beforeAgain = () => {
   mock.timers.reset();
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: NOW * 1000 });
   pools = new Map([[1, { sponsor: company.publicKey(), collector: collectKey.publicKey(), line: 'echo', price: PRICE, free: 20_000_000n, held: 0n, paid: 0n, stopped: null, passKey: poolKey }]]);
   passes = new Map();
-  sent = []; told = []; dialled = []; refuse = null;
+  sent = []; told = []; dialled = []; limits = []; hungUp = []; refuse = null;
+  own = { balance: 10_000_000n, settled: 0n, closesAt: null };
   const chain = {
     network: TESTNET,
+    readDeposit: async () => ({ ...own }),
+    settle: async (_address: string, total: bigint) => {
+      own = { ...own, balance: own.balance + own.settled - total, settled: total };
+      return { hash: 'own-hash', ledger: 2 };
+    },
     rpc: { getContractData: async (_contract: string, key: xdr.ScVal) => entry(key) },
     send: async (operation: xdr.Operation) => {
       const body = operation.body as unknown as { invokeHostFunctionOp: { hostFunction: { invokeContract: xdr.InvokeContractArgs } } };
@@ -111,9 +123,10 @@ beforeEach(() => {
   const accepts = (token: string) => token === TESTNET.tokens.USDC;
   collect = new Collect(chain, store, { collectKey, sponsorKey, secret: 'test', price: async () => DOLLAR, accepts });
   desk = new Desk(chain, store, async () => DOLLAR, { collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines: 1, numberHashKey: 'test', accepts }, collect);
-  const phone = { real: false, prepare: async ({ id }: { id: string }) => { dialled.push(id); return { loginToken: null }; }, hangUp: async () => undefined };
+  const phone = { real: false, prepare: async ({ id, maxSeconds }: { id: string; maxSeconds: number }) => { dialled.push(id); limits.push(maxSeconds); return { loginToken: null }; }, hangUp: async (id: string) => { hungUp.push(id); } };
   desk.usePhones({ echo: phone, real: { ...phone, real: true } });
-});
+};
+beforeEach(beforeAgain);
 
 const flush = async () => { for (let i = 0; i < 200; i++) await Promise.resolve(); };
 const refused = (code: string) => (error: Refusal) => error.code === code;
@@ -422,4 +435,144 @@ test('a collection we never heard back about is billed as the ledger has it, on 
   const row = store.call(second)!;
   assert.deepEqual([row.state, row.seconds, row.charge], ['settled', 9, String(PRICE * 9n)]);
   assert.equal(pools.get(1)!.paid, PRICE * 15n, 'paid once');
+});
+
+/** A call whose first 30 seconds the company pays for, made by someone with a deposit of their own. */
+async function beginShort(mayCarryOn = true) {
+  store.addDeposit({ address: OWN, caller: 'C', token: TESTNET.tokens.USDC, payer_key: ownKey.publicKey(), opened_at: 0 });
+  const invitation = newPass({ seconds: 30 });
+  const quote = await desk.quoteFree(shown(invitation), 'visitor', mayCarryOn);
+  const hex = (signed: { second: number; signature: Uint8Array }[]) => signed.map(({ second, signature }) => ({ second, signature: Buffer.from(signature).toString('hex') }));
+  const free = new Payer({ networkPassphrase: TESTNET.passphrase, deposit: quote.deposit, settledBefore: 0n, deposited: BigInt(quote.deposited), ratePerSecond: PRICE, maxSeconds: quote.maxSeconds },
+    (second) => signTalked(ref, quote.collect!.call, second, invitation.key));
+  let mine: { id: string; payer: Payer } | null = null;
+  const agree = async (key = ownKey) => {
+    const next = await desk.carryOn(quote.id, OWN);
+    mine = { id: next.id, payer: new Payer({ networkPassphrase: TESTNET.passphrase, deposit: OWN, settledBefore: BigInt(next.settledBefore), deposited: BigInt(next.deposited), ratePerSecond: BigInt(next.ratePerSecond), maxSeconds: next.maxSeconds }, key) };
+    await desk.paid(quote.id, hex(mine.payer.signUpTo(0)), mine.id);
+    return next;
+  };
+  const talk = async (from: number, to: number) => {
+    for (let second = from + 1; second <= to; second++) {
+      mock.timers.tick(1_000);
+      await desk.paid(quote.id, hex(free.signUpTo(second)), quote.id);
+      if (mine) await desk.paid(quote.id, hex(mine.payer.signUpTo(Math.max(0, second - 30))), mine.id);
+      await flush();
+    }
+  };
+  desk.begin(quote.id, (message) => told.push(message));
+  await desk.paid(quote.id, hex(free.signUpTo(0)), quote.id);
+  desk.answered(quote.id, Date.now());
+  return { quote, agree, talk };
+}
+
+test('when the company\'s part ends the caller\'s own deposit pays, and the line never drops', async () => {
+  const { quote, agree, talk } = await beginShort();
+  await talk(0, 10);
+  const next = await agree();
+  await talk(10, 42);
+  assert.deepEqual(hungUp, [], 'the phone company was never told to end anything');
+  const first = store.call(quote.id)!;
+  assert.deepEqual([first.state, first.code, first.seconds, first.settle_hash], ['settled', 'CARRIED_ON', 30, 'collect-hash']);
+  desk.hangUp(quote.id);
+  await flush();
+  const second = store.call(next.id)!;
+  assert.deepEqual([second.state, second.code, second.seconds, second.settle_hash], ['settled', 'YOU_HUNG_UP', 12, 'own-hash']);
+  assert.equal(first.ended_at, second.answered_at, 'no second is between the parts, or in both');
+  assert.deepEqual([pools.get(1)!.paid, own.settled], [PRICE * 30n, BigInt(next.ratePerSecond) * 12n]);
+  assert.deepEqual([dialled, hungUp], [[quote.id], [quote.id]], 'the phone company saw one call');
+  assert.deepEqual(told.filter(({ type }) => type === 'carried_on'), [{ type: 'carried_on', call: next.id }]);
+  assert.deepEqual({ ...store.totalsSince(0) }, { calls: 1, seconds: 42, realCalls: 0 });
+});
+
+test('nobody\'s own money is used unless they agreed: the call ends with the free part', async () => {
+  const { quote, agree, talk } = await beginShort();
+  await talk(0, 5);
+  await agree();
+  desk.stayFree(quote.id);
+  await talk(5, 31);
+  assert.equal(store.call(quote.id)!.code, 'TIME_LIMIT');
+  assert.equal(store.carriedOn(quote.id), undefined);
+  assert.equal(own.settled, 0n);
+});
+
+test('hanging up during the free part leaves no second bill, and the deposit is free for the next call', async () => {
+  const { quote, agree, talk } = await beginShort();
+  await agree();
+  await talk(0, 20);
+  await assert.rejects(desk.quote({ deposit: OWN, line: 'echo' }, 'visitor'), refused('DEPOSIT_IN_CALL'));
+  desk.hangUp(quote.id);
+  await flush();
+  assert.deepEqual([store.call(quote.id)!.seconds, store.carriedOn(quote.id), own.settled], [20, undefined, 0n]);
+  await desk.quote({ deposit: OWN, line: 'echo' }, 'visitor');
+});
+
+test('naming somebody else\'s deposit neither holds it nor spends it', async () => {
+  const { quote, agree, talk } = await beginShort();
+  await agree(Keypair.random());
+  await desk.quote({ deposit: OWN, line: 'echo' }, 'its owner');
+  await talk(0, 31);
+  assert.equal(store.call(quote.id)!.code, 'TIME_LIMIT');
+  assert.equal(own.settled, 0n);
+});
+
+test('if the caller stops paying after the free part, the line drops and only paid seconds are billed', async () => {
+  const { agree, talk } = await beginShort();
+  const next = await agree();
+  await talk(0, 33);
+  mock.timers.tick(6_000);
+  await flush();
+  const row = store.call(next.id)!;
+  assert.deepEqual([row.code, row.seconds], ['PAYMENT_STOPPED', 8]);
+  assert.equal(hungUp.length, 1);
+});
+
+test('money being sent back before the free part ends is not waited for', async () => {
+  const { agree, talk } = await beginShort();
+  const next = await agree();
+  await talk(0, 29);
+  own.closesAt = 1;
+  await talk(29, 31);
+  assert.equal(store.call(next.id)!.code, 'DEPOSIT_CLOSING');
+});
+
+test('the phone company\'s own time limit leaves room for the second part, only if there can be one', async () => {
+  await beginShort();
+  assert.deepEqual(limits, [30 + 180]);
+  beforeAgain();
+  const { quote, agree } = await beginShort(false);
+  assert.deepEqual(limits, [30]);
+  await assert.rejects(agree(), refused('CANNOT_CARRY_ON'));
+  desk.hangUp(quote.id);
+});
+
+test('after a restart in the second part, both bills are settled and the phone company is told', async () => {
+  const { quote, agree, talk } = await beginShort();
+  const next = await agree();
+  desk.sides(quote.id, ['phone-side']);
+  await talk(0, 40);
+  const dropped: string[][] = [];
+  const fresh = new Desk({ network: TESTNET, settle: async () => ({ hash: 'late-hash', ledger: 3 }) } as unknown as Chain, store, async () => DOLLAR, { collectKey, dailyBudgetCents: 100, realCallsOff: false, realLines: 1, numberHashKey: 'test' }, collect);
+  const phone = { real: true, prepare: async () => ({ loginToken: null }), hangUp: async () => undefined, drop: async (sides: string[]) => { dropped.push(sides); } };
+  fresh.usePhones({ echo: phone, real: phone });
+  await fresh.recover();
+  assert.deepEqual([store.call(quote.id)!.state, store.call(next.id)!.state, store.call(next.id)!.seconds], ['settled', 'settled', 10]);
+  assert.deepEqual(dropped, [['phone-side']]);
+});
+
+test('a dropped connection comes back to the right part of the call', async () => {
+  const { quote, agree, talk } = await beginShort();
+  const next = await agree();
+  await talk(0, 35);
+  const { again } = told.find((message) => message.type === 'answered') as { again: string };
+  const heard: ToBrowser[] = [];
+  desk.begin(quote.id, (message) => heard.push(message), again);
+  assert.deepEqual(heard, [{ type: 'answered', talkedMs: 35_000, again }, { type: 'carried_on', call: next.id }]);
+  desk.hangUp(quote.id);
+  await flush();
+  heard.length = 0;
+  desk.begin(quote.id, (message) => heard.push(message), again);
+  await flush();
+  assert.deepEqual(heard.map(({ type }) => type), ['carried_on', 'ended', 'settled']);
+  assert.equal((heard[1] as { seconds: number }).seconds, 5);
 });

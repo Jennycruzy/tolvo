@@ -50,6 +50,10 @@ export interface Receipt {
   settleHash: string | null; price: { value: string; at: number };
   carrier: { seconds: number; billedSeconds: number | null; cost: string | null; notice?: SignedNotice | null } | null;
   network: string;
+  /** Set when a company paid for the start of the call: its own bill. This one then covers what the caller paid. */
+  first?: Receipt;
+  /** On the company's bill: how long the caller went on with their own money. */
+  after?: { seconds: number | null };
   /** Set when a company paid for the call. */
   collect: { contract: string; pool: number; pass: string; call: number; startHash: string | null } | null;
 }

@@ -1,5 +1,5 @@
 import { rpc } from '@stellar/stellar-sdk';
-import { findInHistory, judgeCarrier, type Bill, type Finding, type Moved } from '@tolvo/ledger';
+import { checkBill, findInHistory, judgeCarrier, type Bill, type Finding, type Moved } from '@tolvo/ledger';
 import { verifyTalked } from './messages.ts';
 import { readCode, readPass, readPool, type PassState, type Pool } from './pool.ts';
 
@@ -108,4 +108,14 @@ export async function checkCollectBill(bill: CollectBill, against: CollectAgains
     }
   }
   return judgeCollectBill(bill, { passphrase: against.passphrase, collectCode: against.collectCode, code, pool, pass: state, collected, clock });
+}
+
+/** Any bill, whoever paid: a caller's own, a company's, or a call the company began and the caller finished. */
+export async function checkCall(bill: Bill & { collect?: CollectPart | null }, against: CollectAgainst & { depositCode: string }): Promise<Finding[]> {
+  const one = (part: Bill & { collect?: CollectPart | null }) =>
+    (part.collect ? checkCollectBill({ ...part, collect: part.collect }, against) : checkBill(part, against));
+  if (!bill.first) return one(bill);
+  // The phone company's record is of the whole call, so it is held against both parts once, with the caller's.
+  const [first, own] = await Promise.all([one({ ...bill.first, carrier: null }), one(bill)]);
+  return [...first.map((finding) => ({ ...finding, what: `Paid by the company. ${finding.what}` })), ...own];
 }

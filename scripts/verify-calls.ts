@@ -6,8 +6,8 @@
  *   npm run verify:calls       only this
  */
 import { readFileSync } from 'node:fs';
-import { checkCollectBill, type CollectBill } from '@tolvo/collect';
-import { checkBill, type Finding } from '@tolvo/ledger';
+import { checkCall } from '@tolvo/collect';
+import type { Finding } from '@tolvo/ledger';
 import { MAINNET, TESTNET } from '../apps/server/src/network.ts';
 import { readCalls, tally, type RealCall } from './calls.ts';
 
@@ -15,12 +15,9 @@ const AT_ONCE = 5;
 const calls = readCalls();
 const found: Finding[][] = [];
 
-async function check({ network, bill }: RealCall): Promise<Finding[]> {
+function check({ network, bill }: RealCall): Promise<Finding[]> {
   const on = network === 'mainnet' ? MAINNET : TESTNET;
-  const against = { passphrase: on.passphrase, node: on.rpcUrl, history: on.historyUrl };
-  return bill.collect
-    ? checkCollectBill(bill as CollectBill, { ...against, collectCode: on.collect!.code })
-    : checkBill(bill, { ...against, depositCode: on.depositCode });
+  return checkCall(bill, { passphrase: on.passphrase, node: on.rpcUrl, history: on.historyUrl, depositCode: on.depositCode, collectCode: on.collect!.code });
 }
 
 /** A public service that is busy gets a second and a third chance before a check counts as unanswered. */

@@ -7,10 +7,10 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { rpc, xdr } from '@stellar/stellar-sdk';
-import { checkCollectBill, readCode, readPass, readPool } from '@tolvo/collect';
-import { checkBill, readDeposit } from '@tolvo/ledger';
+import { checkCall, checkCollectBill, readCode, readPass, readPool } from '@tolvo/collect';
+import { readDeposit } from '@tolvo/ledger';
 import { ARC, MAINNET, TESTNET } from '../apps/server/src/network.ts';
-import { evidenceFile, readCollect, readEvidence } from './evidence.ts';
+import { evidenceFile, readCarried, readCollect, readEvidence } from './evidence.ts';
 
 const NETWORK = process.argv[2] === 'mainnet' ? MAINNET : TESTNET;
 const EVIDENCE_FILE = evidenceFile(NETWORK.name);
@@ -65,7 +65,7 @@ for (const [index, run] of evidence.runs.entries()) {
     line(found?.successful === true, `${names[name as keyof typeof names]}: ${hash}`, found ? `ledger ${found.ledger}` : 'not found');
   }
 
-  const findings = await checkBill(run.bill, { passphrase: NETWORK.passphrase, depositCode: NETWORK.depositCode, node: NETWORK.rpcUrl, history });
+  const findings = await checkCall(run.bill, { passphrase: NETWORK.passphrase, depositCode: NETWORK.depositCode, collectCode: NETWORK.collect?.code ?? '', node: NETWORK.rpcUrl, history });
   for (const finding of findings) line(finding.result === 'unknown' ? null : finding.result === 'yes', `bill: ${finding.what}`, finding.detail);
 
   const deposit = await readDeposit(node, NETWORK.passphrase, run.deposit);
@@ -111,6 +111,15 @@ if (NETWORK.collect) {
       line(pool !== null && pool.stoppedAt !== null && pool.free + pool.held === 0n, 'the line is stopped and all money it did not use is back with the company', pool ? `${pool.free + pool.held} units left` : 'not found');
     }
   }
+  console.log('');
+}
+
+// Calls with two payers: the start from a company's money in our contract, the rest from the caller's own deposit.
+for (const { at, bill } of NETWORK.collect ? readCarried(NETWORK.name) : []) {
+  console.log(`One call, two payers${bill.carrier ? ', calling a real phone' : ''}, ${at.slice(0, 16).replace('T', ' ')} UTC`);
+  line(bill.first?.endedAt === bill.startedAt, 'the caller\'s part begins the moment the company\'s part ends', `${bill.first?.seconds} s, then ${bill.seconds} s`);
+  const findings = await checkCall(bill, { passphrase: NETWORK.passphrase, depositCode: NETWORK.depositCode, collectCode: NETWORK.collect!.code, node: NETWORK.rpcUrl, history });
+  for (const finding of findings) line(finding.result === 'unknown' ? null : finding.result === 'yes', `bill: ${finding.what}`, finding.detail);
   console.log('');
 }
 

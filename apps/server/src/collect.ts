@@ -170,11 +170,11 @@ export class Collect {
   }
 
   /** Signs a pass for one of our own pools. The caller keeps the pass's key and sends us only its public half. */
-  invite(line: string, pass: string): { pool: number; seconds: number; expires: number; signature: string } {
+  invite(line: string, pass: string, seconds?: number): { pool: number; seconds: number; expires: number; signature: string } {
     const own = this.#store.ownPool(line);
     const found = findLine(line);
     if (!own || !found) throw new Refusal('POOL_UNKNOWN');
-    const terms: PassTerms = { pass, seconds: found.maxSeconds, expires: Math.floor(this.#now() / 1000) + PASS_LIVES_SECONDS };
+    const terms: PassTerms = { pass, seconds: Math.min(found.maxSeconds, Math.max(SHORTEST_CALL, seconds ?? found.maxSeconds)), expires: Math.floor(this.#now() / 1000) + PASS_LIVES_SECONDS };
     return { pool: own.pool, seconds: terms.seconds, expires: terms.expires, signature: Buffer.from(signPass(this.ref(own.pool), terms, this.#keyFor(line))).toString('hex') };
   }
 

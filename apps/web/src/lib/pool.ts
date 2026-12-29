@@ -12,7 +12,7 @@ const LEAST_PASS_SECONDS = 180;
 const PASS_LIVES = 86_400;
 
 /** A line this visitor put money behind. The key signs passes and never leaves this browser. */
-export interface OwnPool { pool: number; key: Keypair; line: string; currency: string; opened: string; /** The last digits of a number the company added itself. */ ending?: string }
+export interface OwnPool { pool: number; key: Keypair; line: string; currency: string; opened: string; /** The last digits of a number the company added itself. */ ending?: string; /** Seconds one pass is good for. Without it, a whole call. */ each?: number }
 
 export function rememberedPool(): OwnPool | null {
   try {
@@ -27,7 +27,7 @@ export const forgetPool = () => localStorage.removeItem(STORED);
 
 const SENT = 'tolvo:pool-sent';
 const NEVER_COMING_MS = 10 * 60_000;
-type Sent = Pick<OwnPool, 'line' | 'currency' | 'ending'> & { secret: string; at: number };
+type Sent = Pick<OwnPool, 'line' | 'currency' | 'ending' | 'each'> & { secret: string; at: number };
 
 function remember({ key, ...own }: OwnPool): OwnPool {
   localStorage.setItem(STORED, JSON.stringify({ ...own, secret: key.secret() }));
@@ -48,10 +48,10 @@ export async function findSentPool(ask = (key: string) => api<{ pool: number | n
 }
 
 /** Puts money behind a line, in our own contract. */
-export async function openPool(account: CallerAccount, config: SiteConfig, line: string, cents: number, currency: Currency, ending?: string): Promise<OwnPool> {
+export async function openPool(account: CallerAccount, config: SiteConfig, line: string, cents: number, currency: Currency, { ending, each }: Pick<OwnPool, 'ending' | 'each'> = {}): Promise<OwnPool> {
   const { contract, pricePerSecond } = config.collect!;
   const key = Keypair.random();
-  const rest = { line, currency: currency.code, ending };
+  const rest = { line, currency: currency.code, ending, each };
   try {
     const { hash, returned } = await account.send(new Contract(contract).call(
       'open',
@@ -87,15 +87,15 @@ export const poolOnLedger = (config: SiteConfig, pool: number): Promise<Pool | n
 /** A new pass for one caller. It costs nothing and touches no network. */
 export function newPass(config: SiteConfig, own: OwnPool): Invitation {
   const ref = { networkPassphrase: config.passphrase, contract: config.collect!.contract, pool: own.pool };
-  return invite(ref, own.key, { seconds: Math.max(LEAST_PASS_SECONDS, config.longestCall), expires: Math.floor(Date.now() / 1000) + PASS_LIVES });
+  return invite(ref, own.key, { seconds: own.each ?? Math.max(LEAST_PASS_SECONDS, config.longestCall), expires: Math.floor(Date.now() / 1000) + PASS_LIVES });
 }
 
 export const linkFor = (invitation: Invitation) => `${location.origin}/app/free#${toLink(invitation)}`;
 
-/** A pass for a line Tolvo put test money behind. The key is made here; only its public half is sent. */
-export async function askForPass(line: string): Promise<Invitation> {
+/** A pass for a line Tolvo put money behind, for a whole call or only its first seconds. The key is made here; only its public half is sent. */
+export async function askForPass(line: string, only?: number): Promise<Invitation> {
   const key = Keypair.random();
-  const { signature, ...rest } = await api<{ pool: number; seconds: number; expires: number; signature: string }>('/passes', { line, pass: key.publicKey() });
+  const { signature, ...rest } = await api<{ pool: number; seconds: number; expires: number; signature: string }>('/passes', { line, pass: key.publicKey(), seconds: only });
   return { ...rest, key, signature: hexToBytes(signature) };
 }
 

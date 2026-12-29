@@ -90,6 +90,8 @@ async function company(): Promise<void> {
     await page.getByRole('button', { name: 'Add $2 to this line' }).waitFor({ timeout: 30_000 });
     await shot(page, 'c5-company-start');
     await fits(page);
+    await page.getByLabel('First 30 s').check();
+    await page.getByText('can carry on in the same call and pay for the rest', { exact: false }).waitFor();
     await page.waitForTimeout(1_500);
     await page.getByRole('button', { name: 'Add $2 to this line' }).click();
     await page.getByRole('heading', { name: 'You are the company' }).waitFor({ timeout: 90_000 });
@@ -100,7 +102,7 @@ async function company(): Promise<void> {
     step(`company: ${await own.locator('.amount').innerText()} behind the line`);
     await own.getByRole('button', { name: 'Copy a link for a caller' }).click();
     const link = (await own.locator('.link-text a').getAttribute('href'))!;
-    assert.match(link, /\/app\/free#/);
+    assert.match(link, /\/app\/free#\d+\.30\./, 'the pass is for the first 30 seconds, as chosen');
     await page.getByRole('button', { name: 'Ring as the caller' }).click();
     await talking(page);
     step('company: the caller is talking');
@@ -129,6 +131,7 @@ async function company(): Promise<void> {
     const other = await openSite(link.slice(new URL(link).origin.length), width);
     await other.page.getByText('This line has been stopped').waitFor({ timeout: 30_000 });
     assert.equal(await other.page.getByRole('button', { name: /free$/ }).isDisabled(), true);
+    await other.page.getByText('The first 30 seconds are free', { exact: false }).waitFor();
     await other.page.goto(`${SITE}/app/free#nonsense`);
     await other.page.reload();
     await other.page.getByRole('heading', { name: 'This link has no free call in it' }).waitFor();

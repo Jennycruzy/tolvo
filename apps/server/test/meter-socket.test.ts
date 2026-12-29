@@ -15,6 +15,8 @@ async function site() {
     begin: (id) => { if (id !== 'known') throw new Refusal('QUOTE_GONE'); },
     paid: async (_id, seconds) => { paid.push(seconds); },
     hangUp: () => undefined,
+    carryOn: async () => { throw new Refusal('DEPOSIT_LOW'); },
+    stayFree: () => undefined,
   });
   await new Promise<void>((ready) => { server.listen(0, '127.0.0.1', ready); });
   const { port } = server.address() as AddressInfo;

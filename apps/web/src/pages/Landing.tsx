@@ -52,6 +52,7 @@ export function Landing() {
           <div>
             <p>Bank of America tells customers abroad to <a href="https://www.bankofamerica.com/customer-service/contact-us/international/" target="_blank" rel="noreferrer">call collect through their country's operator</a>, so the bank pays for the call. You have to find an operator who still does that.</p>
             <p>With Tolvo a company adds its phone number, puts in some money and shares a link. Anyone with the link can call for free. The company can stop whenever it wants and gets the unused money back.</p>
+            <p>It can also pay for only the start, say the first ten minutes on hold. Then your own money carries on in the same call, and the line never drops.</p>
             <p>It takes about a minute: type your number, we ring it with a code, and it's your line. <Link href="/app/company">Add your own number</Link>, or try it with one of ours.</p>
           </div>
           <CompanyMoney />
@@ -81,7 +82,7 @@ export function Landing() {
             <li>It can't reach emergency services. Use a normal phone.</li>
             <li>It doesn't receive calls or send texts.</li>
             <li>It won't ring a number that asked not to be rung. <Link href="/app/never-call">Ask us never to call your number.</Link></li>
-            <li>This site gives you free test money, and rings two US government time lines, ten company lines and a simulated echo line, a few times an hour. <a href="/real">With your own USDC or XLM</a> you can dial any line in the directory and talk for ten minutes.</li>
+            <li>This site gives you free test money, and rings two US government time lines, ten company lines and a simulated echo line, a few times an hour. <a href="/real">With your own USDC or XLM</a> you can dial any line in the directory and talk for up to 45 minutes.</li>
             <li>Deposits are capped at $5, because the contracts are unaudited.</li>
           </ul>
         </section>

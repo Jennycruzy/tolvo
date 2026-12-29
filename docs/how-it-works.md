@@ -198,6 +198,28 @@ seconds therefore expect the same number, and the second one fails with nothing 
 A pool's record is paid up for thirty days whenever it is used. If it ever runs out, Stellar archives it and
 restores it unchanged for the next transaction that needs it.
 
+## One call, two payers
+
+A company can choose to pay for only the start of each call: the first 30 seconds, one minute or ten minutes. That is simply how many seconds the
+pass is signed for. A caller with a deposit of their own can carry on after that, in the same call. Nothing new was needed on Stellar: our
+collect-calls contract pays for the first part and the caller's own deposit contract for the second.
+
+1. During the free part the caller presses **Carry on with my own money after**, or agreed to it before the call. Nothing of theirs is
+   used without that.
+2. The server reads the deposit and answers with a price. The browser agrees by signing the first five seconds on its own deposit, while
+   the company still pays. Only that signature reserves the deposit, so naming somebody else's does nothing.
+3. When the last free second is used up, the first bill closes at that moment and the second opens at the same moment. The phone company is
+   told nothing: to it, this is one call.
+4. Each part is collected in its own transaction, from its own payer.
+
+If the caller changes their mind, has too little in the deposit or stops paying, the line drops when the paid seconds end, as in any other
+call. If they hang up during the free part, their deposit was never touched.
+
+The caller's bill holds both parts, and the check covers both contracts and both signatures. The phone company's seconds are compared with the two
+parts added together, so a second billed twice or left out would show. The company's own copy says how long the caller went on, and
+nothing about whose money that was. The code is `carryOn` and `#goOn` in [`desk.ts`](../apps/server/src/desk.ts) and `checkCall` in
+[`check.ts`](../packages/collect/src/check.ts); the tests are at the end of [`collect.test.ts`](../apps/server/test/collect.test.ts).
+
 ## The phone company
 
 [`apps/server/src/phone/phone.ts`](../apps/server/src/phone/phone.ts) is a small interface with two versions: the

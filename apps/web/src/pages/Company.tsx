@@ -12,6 +12,8 @@ import { Drums, Payphone, Window } from '../parts/Payphone.tsx';
 
 const OWN = 'own';
 const COINS = [100, 200, 500];
+const FREE_PARTS = [30, 60, 600];
+const freePart = (seconds: number) => (seconds === 0 ? 'All of it' : seconds < 60 ? `First ${seconds} s` : `First ${seconds / 60} min`);
 
 /** The company's side: put in money for a line, watch callers use it, and stop it at any time. */
 export function Company() {
@@ -28,6 +30,8 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
   const { config, account, ready } = useSession();
   const [cents, setCents] = useState(200);
   const [picked, setPicked] = useState<string | null>(null);
+  /** Seconds of each call the company pays for. Zero is the whole call. */
+  const [each, setEach] = useState(0);
   const [step, setStep] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const lines = config?.collect?.companyLines.map((id) => config.lines.find((line) => line.id === id)!) ?? [];
@@ -56,7 +60,7 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
         setProved(own);
       }
       setStep('Adding the money. Approve it once more on your device.');
-      opened(await openPool(account!, config!, own?.line ?? line!, cents, currency, own?.ending));
+      opened(await openPool(account!, config!, own?.line ?? line!, cents, currency, { ending: own?.ending, each: each || undefined }));
     } catch (error) {
       if (error instanceof ApiError && error.code === 'CODE_GONE') { setClaim(null); setCode(''); }
       setProblem(friendly(error));
@@ -93,6 +97,16 @@ function Open({ opened }: { opened: (own: OwnPool) => void }) {
             </label>
           )}
         </fieldset>
+        <fieldset className="coins" disabled={step !== null}>
+          <legend>How much of each call you pay for</legend>
+          {[...FREE_PARTS.filter((seconds) => seconds < (config?.longestCall ?? 0)), 0].map((seconds) => (
+            <label key={seconds} className="coin">
+              <input type="radio" name="each" checked={each === seconds} onChange={() => setEach(seconds)} />
+              <span>{freePart(seconds)}</span>
+            </label>
+          ))}
+        </fieldset>
+        {each > 0 && <p>After that, a caller with their own deposit can carry on in the same call and pay for the rest.</p>}
         {line === OWN && !proved && (claim ? (
           <label className="field">
             <span>The code we read out on the phone ending {claim.ending}</span>
@@ -176,7 +190,7 @@ function Running({ own, again }: { own: OwnPool; again: () => void }) {
       <section className="panel" aria-label="The company">
         <h2>You are the company</h2>
         <p className="amount">{money(pool ? pool.free + pool.held : undefined)}</p>
-        <p>{stopped ? 'You stopped the line. Nobody can use your money for calls now.' : `For calls to ${own.ending ? `your phone ending ${own.ending}` : line?.name ?? 'one we list'}. Anyone with your link can call it free.`}</p>
+        <p>{stopped ? 'You stopped the line. Nobody can use your money for calls now.' : `For calls to ${own.ending ? `your phone ending ${own.ending}` : line?.name ?? 'one we list'}. ${own.each ? `You pay for the ${freePart(own.each).toLowerCase()} of each call.` : 'Anyone with your link can call it free.'}`}</p>
         <dl className="facts">
           <div><dt>Free to use</dt><dd>{money(pool?.free)}</dd></div>
           <div><dt>Set aside for calls going on</dt><dd>{money(pool?.held)}</dd></div>

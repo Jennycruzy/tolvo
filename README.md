@@ -30,6 +30,8 @@ adds its number, puts in some USDC and shares a link, and anyone who opens the l
 - **A company can pay instead.** It adds its own number by hearing a code on it, puts in some money and shares a link. Anyone with
   the link can call for free, without an account.
   That runs on [our own Stellar contract](contracts/collect/src/lib.rs), live on the main network.
+- **One call can have two payers.** A company pays for the start, for example while you wait on hold, and then your own money carries on in the
+  same call. The line never drops, no second is charged twice, and one bill shows who paid for what. [How](docs/how-it-works.md#one-call-two-payers)
 - **Your money is safe if we shut down.** It is held by a contract on Stellar. We can only collect the seconds you approved, you can take the
   rest back without us, and you can check every bill in your own browser.
 
@@ -53,6 +55,9 @@ the bill links both main network transactions. Its check compares our seconds wi
 
 **To pay for a call yourself:** in Chrome, press **Start with $2** on the [free site](https://usetolvo.space/app). Your fingerprint makes the account and the test
 money is free. Start a call, press **Stop paying**, and the call ends about four seconds later.
+
+**To see one call with two payers:** with that deposit open, press **Call the US time line, first 30 s free**. Tolvo's money pays for 30 seconds, then yours takes
+over without a break. The bill has two Stellar transactions, one from each payer, and your browser checks both.
 
 ## How Tolvo uses Stellar
 
@@ -105,7 +110,7 @@ Used unchanged: the one-way channel contract, OpenZeppelin's account code with S
 feed, Circle's USDC and its transfer contracts (CCTP), and Telnyx's phone network.
 
 Built here: the [collect-calls contract](contracts/collect/src/lib.rs), the meter that ties a live phone line to signed seconds and drops it when they run out, the gate that
-leaves a call unconnected until it is paid for, exact-second billing, the bill check that runs in the caller's
+leaves a call unconnected until it is paid for, exact-second billing, the handover from a company's money to the caller's in the middle of a call, the bill check that runs in the caller's
 browser, the service that pays only the fees it should, the refund that needs nothing from us, and the phone itself.
 
 ## How to run
@@ -150,7 +155,7 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs, all 55 real calls and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers under Measured
-npm test                                  # 209 tests
+npm test                                  # 222 tests
 (cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
 npm run soak                              # work the deployed contract hard on the test network, about two minutes
 node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
@@ -209,7 +214,7 @@ Never use it for emergency calls.
 | `npm run verify` | about 30 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 15 bills are re-checked. Then come all [55 real phone calls](evidence/calls.json): each bill on Stellar, our seconds beside the phone company's, and its signature on 33 of its charges. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | under a minute | 209 tests of the money rules, the call rules, the fees we pay and the bill check. |
+| `npm test` | under a minute | 222 tests of the money rules, the call rules, the fees we pay and the bill check. |
 | [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
 
 ## Check it yourself
@@ -418,7 +423,7 @@ Ringing is free. The clock starts when the far phone answers. A call nobody answ
 | Our service disappears | You ask the contract for the rest and take it after the wait. Seven of the eight recorded runs end this way (the other stops at the bill), and in the five Chrome runs among them `npm run verify` confirms that our service's account took no part. | `npm run verify` |
 | The service is used to pester someone | A private number someone types is rung at most four times a day by everyone together, never twice within two minutes, and its owner can put it on a [never-call list](https://usetolvo.space/app/never-call). Published lines (the directory and the time lines) are there to be rung by many people, so these two limits and the list do not cover them. The company lines the site rings have their own cap of 20 calls a day each, and the hourly and daily caps cover every real call. Emergency, premium and satellite numbers are never dialled. | `one number is rung at most four times a day, by everyone together` · `never dials emergency services, in any shape` |
 
-The [full list](docs/safety.md) has 22 of these, each with the test that holds it.
+The [full list](docs/safety.md) has 24 of these, each with the test that holds it.
 
 ### The limits, in one place
 

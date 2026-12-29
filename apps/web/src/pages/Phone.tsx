@@ -5,6 +5,7 @@ import { useSession } from '../lib/session.tsx';
 import { PaidFrom } from '../parts/PaidFrom.tsx';
 import { amount, beside, countryName, perMinute } from '../lib/format.ts';
 import { friendly } from '../lib/friendly.ts';
+import { askForPass } from '../lib/pool.ts';
 import { FreeLines, useFreeCall } from '../parts/FreeLines.tsx';
 import { LiveCall } from '../parts/LiveCall.tsx';
 import { Drums, Keypad, Payphone, Window } from '../parts/Payphone.tsx';
@@ -18,6 +19,7 @@ export function Phone() {
       <Dial />
       <aside className="side">
         <PaidFrom />
+        <FreeStart />
         <Companies />
         <h2>Your calls</h2>
         {held?.calls.length ? (
@@ -35,6 +37,32 @@ export function Phone() {
         ) : <p>Your bills will be listed here after your first call.</p>}
       </aside>
     </div>
+  );
+}
+
+/** Seconds of a call we pay for before the caller's own deposit takes over. */
+const FREE_START = 30;
+
+/** One call, two payers: the first seconds are on us, and the caller's own money carries on without the line dropping. */
+function FreeStart() {
+  const { ringFree } = useSession();
+  const { best } = useFreeCall();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!best) return null;
+  const call = async () => {
+    setBusy(true);
+    setProblem(null);
+    await askForPass(best.id, FREE_START).then((pass) => ringFree(pass, true)).catch((error: unknown) => setProblem(friendly(error)));
+    setBusy(false);
+  };
+  return (
+    <>
+      <h2>First {FREE_START} seconds free</h2>
+      <p>A company can pay for the start of your call, for example while you wait on hold. Then your own deposit takes over and the line never drops. Try it: we pay for the first {FREE_START} seconds.</p>
+      <button type="button" className="plain" disabled={busy} onClick={() => void call()}>{busy ? 'One moment' : `Call the ${best.real ? 'US time line' : 'echo line'}, first ${FREE_START} s free`}</button>
+      {problem && <p role="status">{problem}</p>}
+    </>
   );
 }
 

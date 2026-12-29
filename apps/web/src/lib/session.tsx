@@ -29,8 +29,8 @@ export interface Session {
   signIn(): Promise<void>;
   refresh(): Promise<void>;
   ring(ask: { line?: string; number?: string }): Promise<void>;
-  /** Rings with a pass. Somebody else pays, so no account or deposit is needed. */
-  ringFree(invitation: Invitation): Promise<void>;
+  /** Rings with a pass. Somebody else pays, so no account or deposit is needed. With `carryOn`, the caller's own deposit takes over when the pass is used up. */
+  ringFree(invitation: Invitation, carryOn?: boolean): Promise<void>;
   putDown(): void;
   letGo(): void;
 }
@@ -149,13 +149,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const quote = await api<Quote>('/quotes', { deposit: deposit.address, ...ask });
       setCall(new Call(config, deposit.key, quote, sound.current!, setCallView));
     },
-    async ringFree({ pool, key, seconds, expires, signature }) {
+    async ringFree({ pool, key, seconds, expires, signature }, carryOn = false) {
       if (!config?.collect) throw new ApiError('OFFLINE', "We can't reach our service. Try again in a minute.");
       const pass = key.publicKey();
-      const quote = await api<Quote>('/free-quotes', { pool, pass, seconds, expires, signature: bytesToHex(signature) });
+      const quote = await api<Quote>('/free-quotes', { pool, pass, seconds, expires, signature: bytesToHex(signature), mayCarryOn: deposit !== null });
       const ref = { networkPassphrase: config.passphrase, contract: config.collect.contract, pool };
       const number = quote.collect!.call;
-      setCall(new Call(config, (second) => signTalked(ref, number, second, key), quote, sound.current!, setCallView));
+      setCall(new Call(config, (second) => signTalked(ref, number, second, key), quote, sound.current!, setCallView, deposit && { deposit: deposit.address, key: deposit.key, agreed: carryOn }));
     },
     putDown() {
       setCall(null);

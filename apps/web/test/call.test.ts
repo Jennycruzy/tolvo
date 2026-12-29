@@ -65,3 +65,54 @@ test('hanging up while the connection is away is told as soon as it is back', ()
   Socket.all[1]!.open();
   assert.deepEqual(Socket.all[1]!.sent, [{ type: 'hang_up' }]);
 });
+
+const later = { ...quote, id: 'own-part', ratePerSecond: '3334', maxSeconds: 60 } as Quote;
+const short = (agreed: boolean) => {
+  Socket.all = [];
+  call = new Call({ passphrase: 'x' } as SiteConfig, () => new Uint8Array(64), { ...quote, maxSeconds: 10 }, {} as HTMLAudioElement, (next) => { view = next; }, { deposit: quote.deposit, key: Keypair.random(), agreed });
+  const socket = Socket.all[0]!;
+  socket.open();
+  socket.say({ type: 'answered', talkedMs: 0, again: 'secret' });
+  return socket;
+};
+const paidOn = (socket: Socket, bill: string) => socket.sent.filter((one) => one.type === 'paid' && one.bill === bill).flatMap(({ seconds }) => (seconds as { second: number }[]).map(({ second }) => second));
+
+test('after the free part the caller\'s own seconds follow without a gap, but only once they said so', () => {
+  const socket = short(false);
+  tick(4_000);
+  assert.equal(socket.sent.some(({ type }) => type === 'carry_on'), false);
+  call.carryOn();
+  assert.deepEqual(socket.sent.at(-1), { type: 'carry_on', deposit: quote.deposit });
+  socket.say({ type: 'carry_on', quote: later });
+  assert.deepEqual(paidOn(socket, 'own-part'), [1, 2, 3, 4, 5]);
+  tick(6_000);
+  assert.deepEqual([view.own, call.billId], ['ready', 'abc']);
+  socket.say({ type: 'carried_on', call: 'own-part' });
+  tick(3_000);
+  assert.deepEqual([view.own, call.billId], ['paying', 'own-part']);
+  assert.deepEqual(paidOn(socket, 'own-part'), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(paidOn(socket, 'abc').length, 10, 'nothing past the free part is asked of the company');
+  assert.equal(view.paidThrough, 18);
+  call.stopPaying();
+  tick(3_000);
+  assert.equal(paidOn(socket, 'own-part').length, 8);
+});
+
+test('agreed to before the call, it is asked for by itself, and a no leaves the free call alone', () => {
+  const socket = short(true);
+  assert.equal(socket.sent.at(-1)!.type, 'carry_on');
+  socket.say({ type: 'cannot_carry_on', message: 'Your deposit is too small for a call. Add more first.' });
+  assert.deepEqual([view.phase, view.own, view.note], ['talking', 'no', 'Your deposit is too small for a call. Add more first.']);
+  tick(2_000);
+  assert.deepEqual(paidOn(socket, 'own-part'), []);
+});
+
+test('changing your mind stops your own money from being offered', () => {
+  const socket = short(true);
+  socket.say({ type: 'carry_on', quote: later });
+  call.stayFree();
+  assert.equal(socket.sent.at(-1)!.type, 'stay_free');
+  const signed = paidOn(socket, 'own-part').length;
+  tick(3_000);
+  assert.deepEqual([paidOn(socket, 'own-part').length, view.own], [signed, 'no']);
+});

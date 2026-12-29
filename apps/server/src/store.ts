@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS blocked (mark TEXT PRIMARY KEY, at INTEGER NOT NULL) 
 /** Columns added after the first release. Each is added once to a database made before it. */
 const ADDED: [table: string, column: string, type: string][] = [
   ['calls', 'number_mark', 'TEXT'], ['calls', 'pass', 'TEXT'], ['calls', 'pass_call', 'INTEGER'], ['calls', 'start_hash', 'TEXT'],
-  ['calls', 'carrier_notice', 'TEXT'], ['calls', 'hold', 'TEXT'], ['calls', 'carrier_sides', 'TEXT'],
+  ['calls', 'carrier_notice', 'TEXT'], ['calls', 'hold', 'TEXT'], ['calls', 'carrier_sides', 'TEXT'], ['calls', 'carries', 'TEXT'],
   ['accounts', 'credential', 'TEXT'], ['accounts', 'hash', 'TEXT'], ['accounts', 'ledger', 'INTEGER'],
 ];
 
@@ -73,6 +73,8 @@ export interface CallRow {
   hold: Hold | null;
   /** The phone company's own names for the two sides of the call, as JSON, so a restart can still hang up. */
   carrier_sides: string | null;
+  /** The caller's own part of a call names the part the company paid for. */
+  carries: string | null;
 }
 
 export interface DepositRow {
@@ -123,6 +125,11 @@ export class Store {
 
   call(id: string): CallRow | undefined {
     return this.db.prepare('SELECT * FROM calls WHERE id = ?').get(id) as CallRow | undefined;
+  }
+
+  /** The part the caller paid for themselves, of a call that began on a company's money. */
+  carriedOn(first: string): CallRow | undefined {
+    return this.db.prepare('SELECT * FROM calls WHERE carries = ?').get(first) as CallRow | undefined;
   }
 
   updateCall(id: string, change: Partial<CallRow>): void {
@@ -216,7 +223,7 @@ export class Store {
   }
 
   callsToLine(line: string, since: number): number {
-    const row = this.db.prepare("SELECT count(*) AS n FROM calls WHERE line = ? AND quoted_at >= ? AND state <> 'quoted'").get(line, since);
+    const row = this.db.prepare("SELECT count(*) AS n FROM calls WHERE line = ? AND quoted_at >= ? AND state <> 'quoted' AND carries IS NULL").get(line, since);
     return (row as { n: number }).n;
   }
 
@@ -273,13 +280,13 @@ export class Store {
   /** Finished calls and seconds billed since a moment. A real call counts only if the far phone answered. */
   totalsSince(since: number): { calls: number; seconds: number; realCalls: number } {
     return this.db
-      .prepare("SELECT count(*) AS calls, coalesce(sum(seconds), 0) AS seconds, coalesce(sum(real = 1 AND answered_at IS NOT NULL), 0) AS realCalls FROM calls WHERE state IN ('ended', 'settled') AND ended_at >= ?")
+      .prepare("SELECT coalesce(sum(carries IS NULL), 0) AS calls, coalesce(sum(seconds), 0) AS seconds, coalesce(sum(real = 1 AND carries IS NULL AND answered_at IS NOT NULL), 0) AS realCalls FROM calls WHERE state IN ('ended', 'settled') AND ended_at >= ?")
       .get(since) as { calls: number; seconds: number; realCalls: number };
   }
 
   realCallsBy(visitor: string, since: number): number {
     const row = this.db
-      .prepare("SELECT count(*) AS n FROM calls WHERE real = 1 AND visitor = ? AND quoted_at >= ? AND state <> 'quoted'")
+      .prepare("SELECT count(*) AS n FROM calls WHERE real = 1 AND visitor = ? AND quoted_at >= ? AND state <> 'quoted' AND carries IS NULL")
       .get(visitor, since) as { n: number };
     return row.n;
   }
@@ -316,7 +323,7 @@ export class Store {
   /** Real calls by everyone together, answered or not. Calls that read out a code count too. */
   realCallsSince(since: number): number {
     const row = this.db
-      .prepare(`SELECT (SELECT count(*) FROM calls WHERE real = 1 AND quoted_at >= ?1 AND state <> 'quoted')
+      .prepare(`SELECT (SELECT count(*) FROM calls WHERE real = 1 AND quoted_at >= ?1 AND state <> 'quoted' AND carries IS NULL)
         + (SELECT count(*) FROM code_calls WHERE at >= ?1) AS n`)
       .get(since) as { n: number };
     return row.n;

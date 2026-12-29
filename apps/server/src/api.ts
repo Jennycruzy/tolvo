@@ -60,7 +60,11 @@ export class Pace {
 }
 
 /** What anyone may see about a finished call. The dialled number is never stored, so it cannot be here. */
-function receipt(row: CallRow, chain: Chain, store: Store) {
+function receipt(row: CallRow, chain: Chain, store: Store): object {
+  // A call in two parts has one record at the phone company, kept with the first.
+  const first = row.carries ? store.call(row.carries)! : null;
+  const { carrier_seconds, carrier_billed, carrier_cost, carrier_notice } = first ?? row;
+  const own = row.code === 'CARRIED_ON' ? store.carriedOn(row.id) : undefined;
   return {
     id: row.id, line: row.line, country: row.country, real: row.real === 1, state: row.state, code: row.code,
     currency: currencyOf(chain.network, store.deposit(row.deposit)?.token ?? '') ?? 'XLM',
@@ -68,11 +72,14 @@ function receipt(row: CallRow, chain: Chain, store: Store) {
     ratePerSecond: row.rate, settledBefore: row.settled_before, total: row.total, charge: row.charge,
     signature: row.signature, settleHash: row.settle_hash, price: { value: row.price_value, at: row.price_at },
     // The phone company's seconds arrive at hang-up; what it billed and charged can follow a little later.
-    carrier: row.carrier_seconds === null ? null
+    carrier: carrier_seconds === null ? null
       : {
-        seconds: row.carrier_seconds, billedSeconds: row.carrier_billed, cost: row.carrier_cost,
-        notice: row.carrier_notice === null ? null : (JSON.parse(row.carrier_notice) as SignedNotice),
+        seconds: carrier_seconds, billedSeconds: carrier_billed, cost: carrier_cost,
+        notice: carrier_notice === null ? null : (JSON.parse(carrier_notice) as SignedNotice),
       },
+    // The caller sees both parts. Whoever paid for the first learns how long the second was, and nothing about the caller.
+    ...(first && { first: receipt(first, chain, store) }),
+    ...(own && { after: { seconds: own.seconds } }),
     network: chain.network.name,
     collect: row.pass === null ? null
       : { contract: row.deposit.split(':')[0]!, pool: Number(row.deposit.split(':')[1]), pass: row.pass, call: row.pass_call!, startHash: row.start_hash },
@@ -304,9 +311,9 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
   // A free pass for a line we put test money behind. The caller's browser keeps the pass's own key.
   app.post('/api/passes', async (c) => {
     pace.check(visitor(c), 'passes', 10);
-    const { line, pass } = await read<{ line?: string; pass?: string }>(c);
-    if (!collect || typeof line !== 'string' || !StrKey.isValidEd25519PublicKey(pass ?? '')) throw new Refusal('BAD_REQUEST');
-    return c.json(collect.invite(line, pass!));
+    const { line, pass, seconds } = await read<{ line?: string; pass?: string; seconds?: number }>(c);
+    if (!collect || typeof line !== 'string' || (seconds !== undefined && !Number.isInteger(seconds)) || !StrKey.isValidEd25519PublicKey(pass ?? '')) throw new Refusal('BAD_REQUEST');
+    return c.json(collect.invite(line, pass!, seconds));
   });
 
   // A company adds its own number. We ring it once and read out a code.
@@ -335,14 +342,14 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
   app.post('/api/free-quotes', async (c) => {
     const who = visitor(c);
     pace.check(who, 'quotes', 20);
-    const ask = await read<{ pool?: number; pass?: string; seconds?: number; expires?: number; signature?: string }>(c);
+    const ask = await read<{ pool?: number; pass?: string; seconds?: number; expires?: number; signature?: string; mayCarryOn?: boolean }>(c);
     const whole = (value: unknown, most: number): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= most;
     if (!whole(ask.pool, 0xffff_ffff) || !whole(ask.seconds, 0xffff_ffff) || !whole(ask.expires, Number.MAX_SAFE_INTEGER)
       || !StrKey.isValidEd25519PublicKey(ask.pass ?? '') || !/^[0-9a-f]{128}$/.test(ask.signature ?? '')) {
       throw new Refusal('BAD_REQUEST');
     }
     const { pool, seconds, expires } = ask;
-    return c.json(await desk.quoteFree({ pool, seconds, expires, pass: ask.pass!, signature: Buffer.from(ask.signature!, 'hex') }, who));
+    return c.json(await desk.quoteFree({ pool, seconds, expires, pass: ask.pass!, signature: Buffer.from(ask.signature!, 'hex') }, who, ask.mayCarryOn === true));
   });
 
   app.post('/api/quotes', async (c) => {

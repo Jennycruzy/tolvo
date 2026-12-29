@@ -12,6 +12,7 @@ export const SAID: Record<string, string> = {
   CALL_FAILED: 'Could not connect',
   PHONE_COMPANY_DOWN: 'Phone network problem',
   SERVICE_RESTARTED: 'Our service restarted',
+  CARRIED_ON: 'Free part over, the caller carried on',
   LINE_STOPPED: 'The company stopped the line',
   HOLD_FAILED: 'The money could not be set aside',
   SERVICE_GONE: 'Service switched off',
@@ -24,18 +25,20 @@ export function Bill({ bill, config }: { bill: Receipt; config: SiteConfig | nul
   const rows: [string, string][] = [
     ['Line', bill.real ? `Real phone, ${countryName(bill.country)}` : 'Echo line, simulated'],
     ['Date', new Date(bill.startedAt ?? bill.endedAt ?? Date.now()).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })],
-    ['Answered', time(bill.startedAt)],
+    ['Answered', time(bill.first?.startedAt ?? bill.startedAt)],
     ['Ended', time(bill.endedAt)],
     ['Why it ended', SAID[bill.code ?? ''] ?? 'Still open'],
-    ['Seconds talked', String(bill.seconds ?? 0)],
+    ...(bill.first ? [['Free seconds first', `${bill.first.seconds ?? 0}, paid by the owner of the line`] as [string, string]] : []),
+    [bill.first ? 'Seconds you paid for' : bill.after ? 'Seconds paid here' : 'Seconds talked', String(bill.seconds ?? 0)],
+    ...(bill.after ? [['Then paid by the caller', `${bill.after.seconds ?? 0} seconds`] as [string, string]] : []),
     ['Price per second', `${formatAmount(BigInt(bill.ratePerSecond))} ${bill.currency}`],
   ];
   if (bill.carrier) {
-    rows.push(["Phone company's seconds", String(bill.carrier.seconds)]);
+    rows.push([bill.first || bill.after ? "Phone company's seconds, both parts" : "Phone company's seconds", String(bill.carrier.seconds)]);
     if (bill.carrier.billedSeconds !== null) rows.push(['Seconds it billed us', String(bill.carrier.billedSeconds)]);
     if (bill.carrier.cost !== null) rows.push(['What the call cost us', `$${bill.carrier.cost}`]);
   }
-  if (bill.collect) rows.push(['Who paid', 'The owner of this line'], ['The caller paid', 'Nothing']);
+  if (bill.collect) rows.push(['Who paid', 'The owner of this line'], ['The caller paid', bill.after ? 'Nothing for this part' : 'Nothing']);
   const charge = BigInt(bill.charge ?? '0');
   return (
     <article className="bill">
@@ -53,6 +56,7 @@ export function Bill({ bill, config }: { bill: Receipt; config: SiteConfig | nul
         {bill.settleHash
           ? <><br />Collected in <a href={`${config?.explorer}/tx/${bill.settleHash}`} target="_blank" rel="noreferrer">{short(bill.settleHash)}</a></>
           : <><br />{charge === 0n ? 'Nothing to collect.' : 'Being recorded on Stellar.'}</>}
+        {bill.first?.settleHash && <><br />The free part was collected from the owner of the line in <a href={`${config?.explorer}/tx/${bill.first.settleHash}`} target="_blank" rel="noreferrer">{short(bill.first.settleHash)}</a></>}
       </p>
     </article>
   );

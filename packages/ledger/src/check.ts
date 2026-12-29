@@ -19,6 +19,10 @@ export interface Bill {
   settleHash: string | null;
   /** What the phone company recorded. `notice` is its signed charge; bills made before we kept it have none. */
   carrier: { seconds: number; billedSeconds: number | null; cost: string | null; notice?: SignedNotice | null } | null;
+  /** Set when a company paid for the start of this call: its own bill. This one then covers only the seconds after it. */
+  first?: Bill;
+  /** On the company's bill: how long the caller went on with their own money. */
+  after?: { seconds: number | null };
 }
 
 /** Public facts a bill is checked against. None of them comes from the bill. */

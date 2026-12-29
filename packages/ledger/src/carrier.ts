@@ -42,22 +42,26 @@ export function readNotice(notice: SignedNotice, key = PHONE_COMPANY_KEY): { cal
 /** What the phone company's side says about a bill. */
 export function judgeCarrier(bill: Bill, key = PHONE_COMPANY_KEY): Finding[] {
   if (!bill.carrier) return [];
-  const seconds = bill.seconds ?? 0;
+  // The phone company sees one call, whoever paid for its parts, and knows it by the first.
+  const [ours, before, after] = [bill.seconds ?? 0, bill.first?.seconds ?? 0, bill.after?.seconds ?? 0];
+  const seconds = before + ours + after;
+  const parts = bill.first ? ` (${before} paid by the company and ${ours} by you)` : bill.after ? ` (${ours} on this bill and ${after} paid by the caller)` : '';
+  const id = bill.first?.id ?? bill.id;
   const { notice } = bill.carrier;
   const findings: Finding[] = [{
     what: "Our seconds match the phone company's",
     result: Math.abs(bill.carrier.seconds - seconds) <= 1 ? 'yes' : 'no',
-    detail: `Ours ${seconds}, theirs ${bill.carrier.seconds}, from our copy of their record.`,
+    detail: `Ours ${seconds}${parts}, theirs ${bill.carrier.seconds}, from our copy of their record.`,
   }];
   if (!notice) return findings;
   const said = readNotice(notice, key);
   const covers = said !== null && seconds <= said.billedSeconds + 1 && seconds > said.billedSeconds - MINUTE - 1;
   findings.push({
     what: 'The phone company signed its own charge for this call',
-    result: said !== null && said.callId === bill.id && covers ? 'yes' : 'no',
+    result: said !== null && said.callId === id && covers ? 'yes' : 'no',
     detail: said === null ? 'The signature is not theirs, or the message was changed.'
-      : said.callId !== bill.id ? 'The signed charge is for another call.'
-      : `It names this bill and charges us $${said.cost} for the phone's side: ${said.billedSeconds} seconds, by the started minute. ${covers ? `Our ${seconds} seconds fit.` : `Our ${seconds} seconds do not fit.`}`,
+      : said.callId !== id ? 'The signed charge is for another call.'
+      : `It names ${bill.first ? "the first part of this call" : "this bill"} and charges us $${said.cost} for the phone's side: ${said.billedSeconds} seconds, by the started minute. ${covers ? `Our ${seconds} seconds fit.` : `Our ${seconds} seconds do not fit.`}`,
   });
   return findings;
 }

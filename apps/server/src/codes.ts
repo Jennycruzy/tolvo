@@ -5,6 +5,8 @@ export const SENTENCES = {
   PAYMENT_STOPPED: 'The payments stopped, so the call ended.',
   DEPOSIT_EMPTY: 'Your deposit ran out. Add more to keep talking.',
   LINE_STOPPED: 'The company stopped paying for this line, so the call ended.',
+  CARRIED_ON: 'The free part ended, and the call carried on.',
+  CANNOT_CARRY_ON: "This call can't carry on with your own money.",
   PASS_USED_UP: 'This free pass has no time left on it.',
   PASS_EXPIRED: 'This free pass has expired. Ask for a new link.',
   PASS_REFUSED: "That free pass isn't one this company signed.",

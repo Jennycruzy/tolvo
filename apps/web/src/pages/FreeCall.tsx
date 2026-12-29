@@ -10,7 +10,7 @@ import { Drums, Payphone, Window } from '../parts/Payphone.tsx';
 
 /** Where a company's link leads. The pass is in the part after the #, which is never sent to us. */
 export function FreeCall() {
-  const { config, call, ringFree } = useSession();
+  const { config, call, deposit, ringFree } = useSession();
   const invitation = useMemo(() => fromLink(location.hash), []);
   const [pool, setPool] = useState<Pool | null | undefined>();
   const [busy, setBusy] = useState(false);
@@ -45,6 +45,7 @@ export function FreeCall() {
         <h1>You've been given a free call</h1>
         <p>Someone is paying for you to call this line. Press the button to call. You don't need an account and you pay nothing.</p>
         {line ? <p>{line.about}</p> : pool?.line.startsWith('own-') && <p>It is a real phone. Whoever added it proved the number is theirs by hearing a code on it.</p>}
+        {invitation.seconds <= 600 && <p>The first {invitation.seconds < 120 ? `${invitation.seconds} seconds` : `${Math.floor(invitation.seconds / 60)} minutes`} are free. {deposit ? 'After that you can carry on in the same call with your own deposit. The button for it shows once you are talking.' : <>To talk longer in the same call, <Link href="/app">start your own deposit</Link> first, then open this link again.</>}</p>}
         {pool && !stopped && <p>There is {amount(pool.free, config?.collect?.currency ?? '')} left for calls to this line. Only the seconds you talk are paid from it.</p>}
       </aside>
     </div>

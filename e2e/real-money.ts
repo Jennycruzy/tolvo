@@ -60,14 +60,14 @@ try {
   await shot('talking');
   await page.getByRole('button', { name: 'Stop paying' }).click();
   const stopped = Date.now();
-  await page.getByRole('heading', { name: /You paid for \d+ seconds/ }).waitFor({ timeout: 15_000 });
+  await page.getByRole('heading', { name: /[Yy]ou paid for \d+/ }).waitFor({ timeout: 15_000 });
   proof.measured.dropAfterStopSeconds = Math.round((Date.now() - stopped) / 100) / 10;
   step(`line dropped ${proof.measured.dropAfterStopSeconds} s after the payments stopped`);
   await page.getByRole('link', { name: 'Open the bill and check it' }).click();
   await page.getByRole('button', { name: 'Check this bill' }).click({ timeout: 90_000 });
   const id = new URL(page.url()).pathname.split('/').pop();
   const bill = (await page.evaluate(async (call) => (await fetch(`/api/calls/${call}`)).json(), id)) as Run['bill'] & { real?: boolean };
-  await page.locator('.findings li').nth(bill.real ? 6 : 4).waitFor({ timeout: 60_000 });
+  await page.locator('.findings li').nth((bill.real ? 6 : 4) + (bill.first ? 6 : 0)).waitFor({ timeout: 60_000 });
   const marks = await page.locator('.findings strong').allTextContents();
   step(`bill checked in the browser: ${marks.join(', ')}`);
   await shot('bill');
