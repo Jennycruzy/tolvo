@@ -16,14 +16,17 @@ export function readCalls(file = 'evidence/calls.json'): RealCall[] {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { calls: RealCall[] }).calls : [];
 }
 
+/** What we billed for a whole call, by everyone who paid for it. */
+export const ourSeconds = (bill: Bill): number => (bill.first?.seconds ?? 0) + (bill.seconds ?? 0);
+
 /** Counts how far our seconds are from the phone company's, and how many of its charges carry its own signature. */
 export function tally(calls: RealCall[], key?: string): Tally {
-  const apart = calls.map(({ bill }) => (bill.carrier && bill.seconds !== null ? Math.abs(bill.seconds - bill.carrier.seconds) : Infinity));
+  const apart = calls.map(({ bill }) => (bill.carrier && bill.seconds !== null ? Math.abs(ourSeconds(bill) - bill.carrier.seconds) : Infinity));
   return {
     calls: calls.length,
     exact: apart.filter((seconds) => seconds === 0).length,
     oneApart: apart.filter((seconds) => seconds === 1).length,
     further: apart.filter((seconds) => seconds > 1).length,
-    signed: calls.filter(({ bill }) => bill.carrier?.notice && readNotice(bill.carrier.notice, key)?.callId === bill.id).length,
+    signed: calls.filter(({ bill }) => bill.carrier?.notice && readNotice(bill.carrier.notice, key)?.callId === (bill.first?.id ?? bill.id)).length,
   };
 }

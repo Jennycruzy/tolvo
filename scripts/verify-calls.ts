@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { checkCall } from '@tolvo/collect';
 import type { Finding } from '@tolvo/ledger';
 import { MAINNET, TESTNET } from '../apps/server/src/network.ts';
-import { readCalls, tally, type RealCall } from './calls.ts';
+import { ourSeconds, readCalls, tally, type RealCall } from './calls.ts';
 
 const AT_ONCE = 5;
 const calls = readCalls();
@@ -43,7 +43,7 @@ for (const [index, { at, network, bill }] of calls.entries()) {
   const unknown = found[index]!.filter((finding) => finding.result === 'unknown');
   if (wrong.length) failed++;
   else if (unknown.length) unanswered++;
-  console.log(`${wrong.length ? 'FAIL' : unknown.length ? 'SKIP' : 'PASS'}  ${at.slice(0, 16).replace('T', ' ')}  ${network}  ours ${bill.seconds} s, the phone company's ${bill.carrier?.seconds} s${bill.carrier?.notice ? ', its charge signed' : ''}  ${bill.settleHash}`);
+  console.log(`${wrong.length ? 'FAIL' : unknown.length ? 'SKIP' : 'PASS'}  ${at.slice(0, 16).replace('T', ' ')}  ${network}  ours ${ourSeconds(bill)} s${bill.first ? ' by two payers' : ''}, the phone company's ${bill.carrier?.seconds} s${bill.carrier?.notice ? ', its charge signed' : ''}  ${bill.settleHash}`);
   for (const finding of [...wrong, ...unknown]) console.log(`      ${finding.what}: ${finding.detail}`);
 }
 

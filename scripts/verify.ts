@@ -26,6 +26,10 @@ function line(ok: boolean | null, what: string, detail = ''): void {
   console.log(`${ok === null ? 'SKIP' : ok ? 'PASS' : 'FAIL'}  ${what}${detail ? `  (${detail})` : ''}`);
 }
 
+/** The company's part of a call with two payers has two transactions of its own. */
+const ofFirst = (first: { settleHash: string | null; collect?: { startHash: string | null } | undefined } | null | undefined): string[] =>
+  first ? [first.collect?.startHash, first.settleHash].filter((hash): hash is string => Boolean(hash)) : [];
+
 interface Past { successful: boolean; ledger: number; fee_account: string; source_account: string }
 const seen = new Map<string, Past | null>();
 async function past(hash: string): Promise<Past | null> {
@@ -65,6 +69,10 @@ for (const [index, run] of evidence.runs.entries()) {
     line(found?.successful === true, `${names[name as keyof typeof names]}: ${hash}`, found ? `ledger ${found.ledger}` : 'not found');
   }
 
+  for (const [step, hash] of ofFirst(run.bill.first).entries()) {
+    const found = await past(hash);
+    line(found?.successful === true, `the company's part ${step === 0 ? 'set aside' : 'collected'}: ${hash}`, found ? `ledger ${found.ledger}` : 'not found');
+  }
   const findings = await checkCall(run.bill, { passphrase: NETWORK.passphrase, depositCode: NETWORK.depositCode, collectCode: NETWORK.collect?.code ?? '', node: NETWORK.rpcUrl, history });
   for (const finding of findings) line(finding.result === 'unknown' ? null : finding.result === 'yes', `bill: ${finding.what}`, finding.detail);
 
@@ -126,7 +134,7 @@ for (const { at, bill } of NETWORK.collect ? readCarried(NETWORK.name) : []) {
 // Whatever the README and the recorded runs show must exist. A hash or address nobody can find is treated as a failure.
 if (NETWORK === TESTNET && existsSync('README.md')) {
   const text = ['README.md', 'docs/recorded-runs.md'].filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8')).join('\n');
-  const known = new Set([...evidence.runs, ...readEvidence(evidenceFile('mainnet')).runs].flatMap((run) => [...Object.values(run.transactions), run.deposit]).concat(['testnet', 'mainnet'].flatMap(readCollect).flatMap((run) => Object.values(run.transactions))));
+  const known = new Set([...evidence.runs, ...readEvidence(evidenceFile('mainnet')).runs].flatMap((run) => [...Object.values(run.transactions), run.deposit, ...ofFirst(run.bill.first)]).concat(['testnet', 'mainnet'].flatMap(readCollect).flatMap((run) => Object.values(run.transactions))));
   const hashes = [...new Set(text.match(/\b[0-9a-f]{64}\b/g) ?? [])];
   // Main network contracts named in the README are checked in the main network's own half.
   const contracts = [...new Set(text.match(/\bC[A-Z2-7]{55}\b/g) ?? [])].filter((address) => address !== MAINNET.collect!.contract && address !== MAINNET.fingerprintVerifier);

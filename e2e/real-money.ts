@@ -45,8 +45,8 @@ try {
   const ask = await page.locator('.status', { hasText: 'Your account is ready' }).textContent({ timeout: 90_000 });
   const [, needed, account] = new RegExp(`Send it ([\\d.]+) ${currency} at (C[A-Z2-7]{55})`).exec(ask!)!;
   step(`account ${account} asks for ${needed} ${currency}`);
-  // The page rounds what it shows, so send a hair more.
-  const units = parseAmount(needed!) + 10_000n;
+  // The page rounds what it shows in XLM, so send a hair more. Dollars are exact.
+  const units = parseAmount(needed!) + (currency === 'XLM' ? 10_000n : 0n);
   await chain.send(new Contract(token).call('transfer', new Address(visitor.publicKey()).toScVal(), new Address(account!).toScVal(), nativeToScVal(units, { type: 'i128' })), visitor);
   await start.click();
   const call = page.getByRole('button', { name: ring, exact: true });

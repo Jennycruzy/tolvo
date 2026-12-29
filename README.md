@@ -22,8 +22,8 @@ each publish a number for customers abroad to call collect. The customer first h
 adds its number, puts in some USDC and shares a link, and anyone who opens the link can call for free. [More on both](#who-it-is-for).
 
 - **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC. That is one of
-  [three real calls](#three-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
-  the phone company's in all three. Over all 55 real calls on both sites, 54 matched exactly and one was a second apart:
+  [four real calls](#four-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
+  the phone company's in all four. Over all 57 real calls on both sites, 56 matched exactly and one was a second apart:
   [every call is here](evidence/calls.json), and `npm run verify` checks each one on Stellar and counts them again.
 - **The call lasts only while you pay.** Your browser approves the payment for each second as you talk. If you stop paying, the call ends
   about four seconds later.
@@ -152,7 +152,7 @@ All of them are optional. Copy [`.env.example`](.env.example) to `.env` to chang
 npm run demo                              # the whole loop without a browser
 npm run demo -- --dollars                 # the same, paid in test dollars it buys on the test market
 npm run demo -- https://your.site --record   # against a running site, and keep the run as evidence
-npm run verify                            # re-check the recorded runs, all 55 real calls and this README
+npm run verify                            # re-check the recorded runs, all 57 real calls and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers under Measured
 npm test                                  # 222 tests
@@ -208,10 +208,11 @@ Never use it for emergency calls.
 | **[Be the company](https://usetolvo.space/app/company)** in Chrome | 1 minute | Add $2 of test money to a line. Ring it as your own caller, on the same screen, then press **Stop the line** while the call is going. The caller's call ends and the rest of the money comes straight back. |
 | **[Pay for your own call](https://usetolvo.space/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
+| **One call, two payers**: open a deposit, then press **Call the US time line, first 30 s free** | 2 minutes, Chrome | Our contract pays for the first 30 seconds and your deposit for the rest, in one unbroken call. The bill has a transaction from each, and your browser checks both and compares the whole call with the phone company's seconds. |
 | **[Ring free on the main network](https://real.usetolvo.space/app)** in any browser | 1 minute, no account and no money | Press **Ring the US time line free**. Our own contract pays for the call in real XLM. The bill links both transactions and compares our seconds with the phone company's. |
 | **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to 45 minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Switch Tolvo off**, on the [Money](https://usetolvo.space/app/money) page | 90 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. |
-| `npm run verify` | about 30 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 15 bills are re-checked. Then come all [55 real phone calls](evidence/calls.json): each bill on Stellar, our seconds beside the phone company's, and its signature on 33 of its charges. Our server is never asked. |
+| `npm run verify` | about 30 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 17 bills are re-checked. Then come all [57 real phone calls](evidence/calls.json): each bill on Stellar, our seconds beside the phone company's, and its signature on 35 of its charges. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
 | `npm test` | under a minute | 222 tests of the money rules, the call rules, the fees we pay and the bill check. |
@@ -219,9 +220,9 @@ Never use it for emergency calls.
 
 ## Check it yourself
 
-### Three calls paid with real money, on Stellar's main network
+### Four calls paid with real money, on Stellar's main network
 
-We rang real phone lines through the live site and paid with real money on Stellar. In all three calls our seconds matched the phone company's
+We rang real phone lines through the live site and paid with real money on Stellar. In all four calls our seconds matched the phone company's
 exactly, and every transaction is here for you to look up.
 
 **A caller pays in dollars.** A Chrome visit to the real-money site sent in 0.251 USDC and rang the US government's time line. The browser stopped
@@ -234,6 +235,10 @@ paying and the phone line dropped 4.3 seconds later. We billed 25 seconds, the p
 
 **The line pays.** A visitor with no account and no money rang the time line. [Our own contract](https://stellar.expert/explorer/public/contract/CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T) set the
 most the call could cost aside before the phone rang, then paid for the 21 seconds talked. The phone company recorded 21.
+
+**One call, two payers.** Another visit sent in 0.25 USDC and rang the time line with the first 30 seconds free. Our contract paid 0.086649 XLM for those 30
+seconds. Then, with the call still going, the caller's own deposit paid 0.0056678 USDC for the next 17. The phone company recorded one call of 47
+seconds. The caller took back the rest without our service taking part.
 
 | | Paid in USDC, 30 seconds | Paid in XLM, 25 seconds |
 |---|---|---|
@@ -248,7 +253,16 @@ most the call could cost aside before the phone rang, then paid for the 21 secon
 | Our contract set the free call's money aside | [`aa201ab1…7b90b2`](https://stellar.expert/explorer/public/tx/aa201ab1344729a6eaa858e67a461c5ec74f3d447617a177f25bd69d697b90b2) |
 | Our contract paid for 21 seconds | [`dd17e360…a34a76`](https://stellar.expert/explorer/public/tx/dd17e360774172fcb6edb7cd313bd993a798084d52c044f655b313a3a8a34a76) |
 
-These are our recorded runs. `node scripts/verify.ts mainnet` checks all three again
+| One call, two payers, 47 seconds | |
+|---|---|
+| Our contract set the free part's money aside | [`2df48992…dbfe1e`](https://stellar.expert/explorer/public/tx/2df489924efc31f45888d41bc03f094beecdaaad52a66ce62b8e3eb2b6dbfe1e) |
+| Our contract paid for the first 30 seconds, in XLM | [`37425f42…86c69c`](https://stellar.expert/explorer/public/tx/37425f421963e70dbe860bbdec40ed50b3b865181ef20e9570d9e279ba86c69c) |
+| The caller's deposit opened | [`0b40181d…0189e1`](https://stellar.expert/explorer/public/tx/0b40181dff6a2f787590cff3b003f544bf57e5d9d4d6a38683a79211eb0189e1) |
+| The caller's deposit paid for the next 17 seconds, in USDC | [`b1d6414e…c7e20b`](https://stellar.expert/explorer/public/tx/b1d6414eae1dd029c9481e15e52499dc8d233141272f353a087ea8ba6fc7e20b) |
+| Caller asked for the rest, alone | [`01e4bd9e…9bd53d`](https://stellar.expert/explorer/public/tx/01e4bd9e000ea74477b8c9eef9deadf57a6ea1b08c51fdd49a98148e139bd53d) |
+| The rest returned | [`ca77d63c…d28070`](https://stellar.expert/explorer/public/tx/ca77d63cd883cef8751263e9815d370b5333f99d3dfa4315126f5343bdd28070) |
+
+These are our recorded runs. `node scripts/verify.ts mainnet` checks all four again
 on public Stellar servers, without asking ours.
 
 ### Every bill can be checked by the person who paid it
