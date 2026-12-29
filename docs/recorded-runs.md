@@ -1,7 +1,20 @@
 # Recorded runs on the test network
 
-The calls paid with real money are in the [README](../README.md#three-calls-paid-with-real-money-on-stellars-main-network). These came before them, on the free site. `npm run verify` looks up every
+The calls paid with real money are in the [README](../README.md#four-calls-paid-with-real-money-on-stellars-main-network). These are from the free site. `npm run verify` looks up every
 transaction here again on public Stellar servers.
+
+## A real phone call, paid from our own contract
+
+A Chrome visit to the free site put two test dollars into our own contract and rang the US government's time line. The most the call could cost was
+set aside before the phone rang. The browser stopped paying and the real phone line dropped 4.2 seconds later. We billed 25 seconds, the phone company
+recorded 25, and one transaction collected 0.008335 USDC. With our service switched off, the rest was back in the visitor's account 9 seconds
+after they asked for it, in one step.
+
+| Account made | Deposit opened | Set aside before ringing | Call collected | Rest returned |
+|---|---|---|---|---|
+| [`8c910566…6f90b3`](https://stellar.expert/explorer/testnet/tx/8c910566354ab43541367a2e3da52a6294c5b20e29fea785e1958f8ef46f90b3) | [`9b7d7903…2b5dcb`](https://stellar.expert/explorer/testnet/tx/9b7d79037f141971e6d9e6064ed61710b2405ebb17e1b8369ed5f2406e2b5dcb) | [`d805520d…779200`](https://stellar.expert/explorer/testnet/tx/d805520d4b8a41c762f2c97dedeb051e17c8a54fb915c97567cc8e086e779200) | [`82ed5ed2…ef315c`](https://stellar.expert/explorer/testnet/tx/82ed5ed2a70d8e1949d537cc41d50caef394ec31f3926f77555cdf2154ef315c) | [`a215ff2e…4cd317`](https://stellar.expert/explorer/testnet/tx/a215ff2e42f4018f78657dcdd3ff0b39b36bb418e81d2831dbeb2fee674cd317) |
+
+The dollar runs below were made earlier, when dollars were held in the one-way channel that XLM still uses. Those deposits still work.
 
 ## A real phone call, paid in test dollars
 

@@ -72,6 +72,11 @@ for (const [index, run] of evidence.runs.entries()) {
     const found = await past(hash);
     line(found?.successful === true, `the company's part ${step === 0 ? 'set aside' : 'collected'}: ${hash}`, found ? `ledger ${found.ledger}` : 'not found');
   }
+  const setAside = run.bill.collect?.startHash;
+  if (setAside) {
+    const found = await past(setAside);
+    line(found?.successful === true, `the most the caller could owe set aside, before it rang: ${setAside}`, found ? `ledger ${found.ledger}` : 'not found');
+  }
   const findings = await checkCall(run.bill, { passphrase: NETWORK.passphrase, depositCode: NETWORK.depositCode, collectCode: NETWORK.collect?.code ?? '', node: NETWORK.rpcUrl, history });
   for (const finding of findings) line(finding.result === 'unknown' ? null : finding.result === 'yes', `bill: ${finding.what}`, finding.detail);
 
@@ -133,7 +138,7 @@ for (const { at, bill } of NETWORK.collect ? readCarried(NETWORK.name) : []) {
 // Whatever the README and the recorded runs show must exist. A hash or address nobody can find is treated as a failure.
 if (NETWORK === TESTNET && existsSync('README.md')) {
   const text = ['README.md', 'docs/recorded-runs.md'].filter((file) => existsSync(file)).map((file) => readFileSync(file, 'utf8')).join('\n');
-  const known = new Set([...evidence.runs, ...readEvidence(evidenceFile('mainnet')).runs].flatMap((run) => [...Object.values(run.transactions), run.deposit, ...ofFirst(run.bill.first)]).concat(['testnet', 'mainnet'].flatMap(readCollect).flatMap((run) => Object.values(run.transactions))));
+  const known = new Set([...evidence.runs, ...readEvidence(evidenceFile('mainnet')).runs].flatMap((run) => [...Object.values(run.transactions), run.deposit, ...ofFirst(run.bill.first), ...(run.bill.collect?.startHash ? [run.bill.collect.startHash] : [])]).concat(['testnet', 'mainnet'].flatMap(readCollect).flatMap((run) => Object.values(run.transactions))));
   const hashes = [...new Set(text.match(/\b[0-9a-f]{64}\b/g) ?? [])];
   // Main network contracts named in the README are checked in the main network's own half.
   const contracts = [...new Set(text.match(/\bC[A-Z2-7]{55}\b/g) ?? [])].filter((address) => address !== MAINNET.collect!.contract && address !== MAINNET.fingerprintVerifier);

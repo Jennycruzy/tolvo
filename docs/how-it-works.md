@@ -4,10 +4,12 @@ This page uses the technical names. The site and the README say the same things 
 
 | Plain word | Technical name |
 |---|---|
-| Deposit | A one-way payment channel contract on Soroban |
-| Running total | A commitment: an ed25519 signature over the amount the channel may pay in total |
-| Collect | The channel's `settle` call |
-| Take the rest back | `close_start`, then `refund` after the waiting period |
+| Deposit in dollars | A pool of the caller's own in our Soroban contract, `contracts/collect` |
+| Deposit in XLM | A one-way payment channel contract on Soroban |
+| Paying for a second | An ed25519 signature: over the seconds talked in this call (dollars), or over the total the channel may pay (XLM) |
+| Set aside | `start` on our contract, before the phone rings |
+| Collect | `collect` on our contract, or the channel's `settle` |
+| Take the rest back | `stop` on our contract, in one step. For a channel, `close_start`, then `refund` after the waiting period |
 | Fingerprint account | A smart account contract whose signer is a passkey (WebAuthn) |
 | We pay the fee | Our account is the transaction source; the caller only signs authorization entries |
 
@@ -16,11 +18,43 @@ This page uses the technical names. The site and the README say the same things 
 ```
 packages/meter     Payer (signs), Meter (checks, decides the cut-off, writes the bill)
 packages/ledger    readDeposit, checkBill
+packages/collect   passes, signed seconds, readHeld (a deposit of either kind), checkCall
 apps/server        Desk (call rules), Chain (transactions), fees, prices, phone/
 apps/web           the pages; lib/account.ts, lib/deposit.ts, lib/call.ts
 ```
 
-## The deposit
+## A deposit in dollars
+
+A caller's dollars are a pool in [our own contract](../contracts/collect/src/lib.rs), the one that also lets [a company pay](#when-a-company-pays).
+The page writes its address as the contract and a number, `CBU7…XCZ6:126`.
+
+| Value given to `open` | What we pass |
+|---|---|
+| sponsor | the caller's account, the only place the money can go back to |
+| collector | our collecting address |
+| pass key | a fresh ed25519 key made in the browser for this deposit |
+| line | `caller`, which is what tells it from a company's pool, on the ledger |
+| price | $0.0003334 a second, fixed for as long as the deposit lives |
+
+That one key is both the pool's key and the only pass. Before each call it signs a pass for itself that lasts an hour, so nobody else can call on
+the deposit. Then:
+
+1. `start` moves the most this call could cost from free to held. The phone is dialled only after it succeeds.
+2. The browser signs each second, five ahead. Nothing goes to the network.
+3. `collect` pays for the exact second the call ended, if it was signed, held and has passed on the ledger's own clock. The rest is free again.
+4. `stop`, authorized by the caller's passkey alone, sends every free unit back in that same transaction. `fund` adds more to an open deposit.
+
+If a call is still held when the caller stops the deposit, no second after that moment can be paid for. Our server collects what came before and
+sends the rest on with `give_back`. If our server is gone, anyone can call `release` and `give_back` five minutes after the call's last
+possible second, and the Money page has a button for it.
+
+[`own.ts`](../packages/collect/src/own.ts) reads both kinds of deposit into the same shape, so the rest of the service does not care which one it has.
+A dollar deposit opened in a one-way channel still works exactly as below.
+
+## A deposit in XLM
+
+The price of XLM in dollars moves, so a call paid in XLM has its price set when it starts. A pool's price can never change, and a channel has no price at
+all, only a total. So XLM stays in a channel.
 
 The deposit is an instance of `stellar-experimental/one-way-channel`, code hash
 `aec4018844380c755946487a0b8d25b9665d17373f75a2e5731f1e0d8f7a3565`, deployed unchanged. The caller's account deploys
@@ -50,7 +84,7 @@ Before a call is priced, the server reads the deposit from the ledger and accept
 above, the recipient is ours, the token is one we take, the waiting period is ours, it is not closing, and it holds enough for
 the first minute. [`packages/ledger/src/deposit.ts`](../packages/ledger/src/deposit.ts) does the reading.
 
-## The signed total
+## The signed total, for a channel
 
 [`packages/meter/src/totals.ts`](../packages/meter/src/totals.ts) builds the exact bytes the contract checks: the
 XDR of a map with four entries.
@@ -98,19 +132,19 @@ A second call on the same deposit starts from the amount already collected, so o
 2. The browser opens the meter connection and sends signed totals for seconds 1 to 5.
 3. The server gives the browser a short-lived phone login. The browser starts the call. The phone company holds it and
    tells our server with a signed message.
-4. The server checks that the held call belongs to a paid quote. If it does, it tells the phone company to connect it
+4. The server checks that the held call belongs to a paid quote, and for a deposit in our own contract that its money is set aside. If so, it tells the phone company to connect it
    to the number, with a hard time limit. If it does not, it hangs up.
 5. When the far phone answers, the clock starts. Each second the browser signs one more total.
 6. The call ends when someone hangs up, the paid seconds run out, the deposit runs out, the time limit is reached, or
    the deposit starts closing.
-7. The server sends one `settle` transaction for the exact second and writes the bill.
+7. The server sends one transaction for the exact second, `collect` or `settle`, and writes the bill.
 
 For the echo line, steps 3 and 4 happen inside the browser and no phone network is used: the page plays a pip each
 second and the caller's own voice back after half a second. Everything else is the same code.
 
 ## Dollars
 
-USDC on Stellar is an ordinary Stellar asset with a token contract in front of it, so the deposit contract holds it
+USDC on Stellar is an ordinary Stellar asset with a token contract in front of it, so a contract holds it
 the same way it holds XLM. Two things differ:
 
 - An ordinary account must open a balance for USDC before it can hold any. Our collecting account does this on
@@ -137,7 +171,8 @@ The caller signs authorization entries. Our server wraps them in a transaction i
 - `close_start` and `refund` on such a deposit,
 - sending a caller's own money on from their account to any Stellar address,
 - putting money behind a line, at our price, for our address, within the same $5,
-- `stop` and `withdraw` on a line the server knows.
+- `fund` on a caller's own deposit, within the same $5,
+- `stop` and `withdraw` on a line or a deposit the server knows.
 
 Each request is simulated first and has a fee ceiling.
 
@@ -149,7 +184,7 @@ A browser that has forgotten everything needs only the passkey: the Money page l
 
 A smart account is a contract, so it cannot be the source of a transaction or pay a fee. To leave with our server
 gone, the page makes a throwaway account, asks the test network's faucet to fund it, and uses it as the source of
-`close_start` and later `refund`, each authorized by the caller's passkey. On the main network any funded account can
+`stop` for dollars, or `close_start` and later `refund` for XLM, each authorized by the caller's passkey. On the main network any funded account can
 play that part. The **Switch Tolvo off** button first makes our server refuse that deposit for good, so what
 follows is the real thing, and the recorded run shows that our fee account is in neither transaction.
 
@@ -201,19 +236,21 @@ restores it unchanged for the next transaction that needs it.
 ## One call, two payers
 
 A company can choose to pay for only the start of each call: the first 30 seconds, one minute or ten minutes. That is simply how many seconds the
-pass is signed for. A caller with a deposit of their own can carry on after that, in the same call. Nothing new was needed on Stellar: our
-collect-calls contract pays for the first part and the caller's own deposit contract for the second.
+pass is signed for. A caller with a deposit of their own can carry on after that, in the same call. For dollars, our contract pays for both
+parts: first from the company's pool, then from the caller's own.
 
 1. During the free part the caller presses **Carry on with my own money after**, or agreed to it before the call. Nothing of theirs is
    used without that.
 2. The server reads the deposit and answers with a price. The browser agrees by signing the first five seconds on its own deposit, while
-   the company still pays. Only that signature reserves the deposit, so naming somebody else's does nothing.
+   the company still pays. Only that signature reserves the deposit, so naming somebody else's does nothing. For dollars, the most the caller's
+   part could cost is set aside there and then. With fewer than ten free seconds left there is no time for that, and the caller is told so.
 3. When the last free second is used up, the first bill closes at that moment and the second opens at the same moment. The phone company is
    told nothing: to it, this is one call.
 4. Each part is collected in its own transaction, from its own payer.
 
 If the caller changes their mind, has too little in the deposit or stops paying, the line drops when the paid seconds end, as in any other
-call. If they hang up during the free part, their deposit was never touched.
+call. If they hang up during the free part, whatever was set aside is free again
+and they are billed nothing. If it could not be set aside, the page says so and the free part runs to its end.
 
 The caller's bill holds both parts, and the check covers both contracts and both signatures. The phone company's seconds are compared with the two
 parts added together, so a second billed twice or left out would show. The company's own copy says how long the caller went on, and
