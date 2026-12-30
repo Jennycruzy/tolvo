@@ -1,6 +1,6 @@
 # Recorded runs on the test network
 
-The calls paid with real money are in the [README](../README.md#four-calls-paid-with-real-money-on-stellars-main-network). These are from the free site. `npm run verify` looks up every
+The calls paid with real money are in the [README](../README.md#five-calls-paid-with-real-money-on-stellars-main-network). These are from the free site. `npm run verify` looks up every
 transaction here again on public Stellar servers.
 
 ## A real phone call, paid from our own contract
@@ -92,13 +92,13 @@ dropped old transactions. If the test network is reset, it says so instead of fa
 
 A Chrome visit to the free site opened a deposit and rang the US time line with the first 30 seconds free. Our contract paid for 30 seconds
 ([`a5d7d3c1…18b20c`](https://stellar.expert/explorer/testnet/tx/a5d7d3c1a1b9c8d97cee109b26e209a2fbfe20b6af29574bad782896d918b20c)) and the caller's deposit for the next 13 ([`9a2c76ab…3e061e`](https://stellar.expert/explorer/testnet/tx/9a2c76ab1549236ec3288a5f2fecfd6faeeb70a5b03ac9c45093a18a673e061e)). The phone company recorded one call of 43 seconds and signed its charge.
-The same on the main network is in the [README](../README.md#four-calls-paid-with-real-money-on-stellars-main-network).
+The same on the main network is in the [README](../README.md#five-calls-paid-with-real-money-on-stellars-main-network).
 
 ## Every real phone call
 
-[`evidence/calls.json`](../evidence/calls.json) holds all 57 real phone calls that both sites had settled by 29 December 2026: the bill, the
+[`evidence/calls.json`](../evidence/calls.json) holds all 65 real phone calls that both sites had settled by the early hours of 30 December 2026 (UTC): the bill, the
 transaction that collected it, and the seconds the phone company recorded for the same call. `npm run verify:calls` looks each one up on Stellar and
-counts them: 56 match to the second and one is a second apart. The phone company's own signed charge is there for 35 of them. For a call to a company, the bill's number
+counts them: 64 match to the second and one is a second apart. The phone company's own signed charge is there for 43 of them. For a call to a company, the bill's number
 and signed charge are left out, because they would show whom somebody rang.
 
 ## Collect calls

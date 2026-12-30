@@ -22,8 +22,8 @@ each publish a number for customers abroad to call collect. The customer first h
 adds its number, puts in some USDC and shares a link, and anyone who opens the link can call for free. [More on both](#who-it-is-for).
 
 - **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC. That is one of
-  [four real calls](#four-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
-  the phone company's in all four. Over all 57 real calls on both sites, 56 matched exactly and one was a second apart:
+  [five real calls](#five-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
+  the phone company's in all five. Over all 65 real calls on both sites, 64 matched exactly and one was a second apart:
   [every call is here](evidence/calls.json), and `npm run verify` checks each one on Stellar and counts them again.
 - **The call lasts only while you pay.** Your browser approves the payment for each second as you talk. If you stop paying, the call ends
   about four seconds later.
@@ -170,7 +170,7 @@ All of them are optional. Copy [`.env.example`](.env.example) to `.env` to chang
 npm run demo                              # the whole loop without a browser
 npm run demo -- --dollars                 # the same, paid in test dollars it buys on the test market
 npm run demo -- https://your.site --record   # against a running site, and keep the run as evidence
-npm run verify                            # re-check the recorded runs, all 57 real calls and this README
+npm run verify                            # re-check the recorded runs, all 65 real calls and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers under Measured
 npm test                                  # 235 tests
@@ -232,7 +232,7 @@ Never use it for emergency calls.
 | **[Ring free on the main network](https://real.usetolvo.space/app)** in any browser | 1 minute, no account and no money | Press **Ring the US time line free**. Our own contract pays for the call in real XLM. The bill links both transactions and compares our seconds with the phone company's. |
 | **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to 45 minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Switch Tolvo off**, on the [Money](https://usetolvo.space/app/money) page | 20 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. Dollars come back in one step. A deposit in XLM has a wait of about a minute. |
-| `npm run verify` | about 30 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 17 bills are re-checked. Then come all [57 real phone calls](evidence/calls.json): each bill on Stellar, our seconds beside the phone company's, and its signature on 35 of its charges. Our server is never asked. |
+| `npm run verify` | about 30 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 19 bills are re-checked. Then come all [65 real phone calls](evidence/calls.json): each bill on Stellar, our seconds beside the phone company's, and its signature on 43 of the charges. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
 | `npm test` | under a minute | 235 tests of the money rules, the call rules, the fees we pay and the bill check. |
@@ -240,9 +240,9 @@ Never use it for emergency calls.
 
 ## Check it yourself
 
-### Four calls paid with real money, on Stellar's main network
+### Five calls paid with real money, on Stellar's main network
 
-We rang real phone lines through the live site and paid with real money on Stellar. In all four calls our seconds matched the phone company's
+We rang real phone lines through the live site and paid with real money on Stellar. In all five calls our seconds matched the phone company's
 exactly, and every transaction is here for you to look up.
 
 **A caller pays in dollars.** A Chrome visit to the real-money site sent in 0.251 USDC and rang the US government's time line. The browser stopped
@@ -259,6 +259,11 @@ most the call could cost aside before the phone rang, then paid for the 21 secon
 **One call, two payers.** Another visit sent in 0.25 USDC and rang the time line with the first 30 seconds free. Our contract paid 0.086649 XLM for those 30
 seconds. Then, with the call still going, the caller's own deposit paid 0.0056678 USDC for the next 17. The phone company recorded one call of 47
 seconds. The caller took back the rest without our service taking part.
+
+**One call, two payers, with both sides in our own contract.** On 30 December another visit sent in 0.25 USDC and made the same kind of call. This time the caller's
+dollars sat in our own contract too. It paid 0.086649 XLM for the 30 free seconds, then 0.0056678 USDC from the caller's deposit for the next 17. The
+phone company recorded one call of 47 seconds. The browser stopped paying and the line dropped 4.4 seconds later. One transaction then gave the caller back the other
+0.2443322 USDC, and they sent it to their own wallet.
 
 | | Paid in USDC, 30 seconds | Paid in XLM, 25 seconds |
 |---|---|---|
@@ -282,7 +287,17 @@ seconds. The caller took back the rest without our service taking part.
 | Caller asked for the rest, alone | [`01e4bd9e…9bd53d`](https://stellar.expert/explorer/public/tx/01e4bd9e000ea74477b8c9eef9deadf57a6ea1b08c51fdd49a98148e139bd53d) |
 | The rest returned | [`ca77d63c…d28070`](https://stellar.expert/explorer/public/tx/ca77d63cd883cef8751263e9815d370b5333f99d3dfa4315126f5343bdd28070) |
 
-These are our recorded runs. `node scripts/verify.ts mainnet` checks all four again
+| One call, two payers, all in our own contract, 47 seconds | |
+|---|---|
+| Fingerprint account made, we paid the fee | [`a71c2cdb…5bb0ba`](https://stellar.expert/explorer/public/tx/a71c2cdb5c9ca8ad3958d522d3f9b69a61ad18b50db89d9f0c2a8b78885bb0ba) |
+| The caller's dollars put in our contract | [`31aaad46…d4851a`](https://stellar.expert/explorer/public/tx/31aaad4680f3e651f1aa216c3e790c71f59c3cccc86c2b7acd394e5775d4851a) |
+| The free part's money set aside | [`41929d01…c326d7`](https://stellar.expert/explorer/public/tx/41929d018ee1e29fa710dbbf577207277cca2e19b03633708c126b5c4ec326d7) |
+| The first 30 seconds paid for, in XLM | [`d591e7aa…4a3665`](https://stellar.expert/explorer/public/tx/d591e7aa834879ce57d97882d99dbce0fb416277e96911ed75cbbeb1e54a3665) |
+| The caller's part set aside | [`83f57cf4…1c88ca`](https://stellar.expert/explorer/public/tx/83f57cf42d56d6b82c952eb2816e644edcaf4a70125863203efd2983bc1c88ca) |
+| The next 17 seconds paid for, in USDC | [`718aa565…0fe1cb`](https://stellar.expert/explorer/public/tx/718aa56558590d8892319c503480318ca18a3ed8fb2b3837841c6a43520fe1cb) |
+| Everything left returned, in one step | [`cbbf37f8…d3ee5c`](https://stellar.expert/explorer/public/tx/cbbf37f8383abe52120ac473d8fbb15a5e1e6db6fa381062cb320e538ed3ee5c) |
+
+These are our recorded runs. `node scripts/verify.ts mainnet` checks all five again
 on public Stellar servers, without asking ours.
 
 ### Every bill can be checked by the person who paid it
@@ -299,6 +314,9 @@ match the phone company's record, and whether the phone company itself signed a 
 4. Does Stellar show this amount as collected?
 5. Did the transaction go through?
 6. Did that transaction move exactly this amount, to the only address this deposit can pay?
+
+For a call paid from our own contract, the browser also asks whether Stellar's own clock allows that many seconds between setting the money
+aside and collecting it.
 
 **The phone company's signature.** Telnyx signs the charge it sends us when a call ends. That message names this bill, the
 seconds it charged for and what they cost, and it travels with the bill exactly as it arrived. Your browser checks the signature
@@ -402,11 +420,12 @@ The price has to cover the phone company and Stellar. These are the charges on o
 |---|---|
 | Phone company, for each minute started | $0.007 |
 | Phone company, for each minute talked, charged by the second | $0.002 |
-| Stellar's fee to collect a call on the main network | 0.0102 XLM, about $0.0011 |
+| Stellar's fees for a call paid in dollars, on the main network: set aside, then collect | 0.0425 XLM, about $0.0047 |
+| Stellar's fee for a call paid in XLM, on the main network | 0.0102 XLM, about $0.0011 |
 | We charge the caller | $0.02 a minute, by the second |
 
-A call covers its own costs from about 27 seconds. At these charges a forty-minute hold brings in $0.80 and costs us about $0.36.
-Making a new account and its first deposit costs us about 0.27 XLM ($0.03), once, which about three minutes of calls pay back.
+A call covers its own costs from about 39 seconds in dollars, or 27 in XLM. At these charges a forty-minute hold brings in $0.80 and costs us about $0.36.
+Making a new account and its first deposit costs us about 0.29 XLM ($0.03), once, which about three minutes of calls pay back.
 There is no minimum charge, so a caller who gets a recorded message pays only for those seconds.
 
 ### The company being called
