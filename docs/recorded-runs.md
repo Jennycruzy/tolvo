@@ -96,10 +96,22 @@ The same on the main network is in the [README](../README.md#five-calls-paid-wit
 
 ## Every real phone call
 
-[`evidence/calls.json`](../evidence/calls.json) holds all 65 real phone calls that both sites had settled by the early hours of 30 December 2026 (UTC): the bill, the
+[`evidence/calls.json`](../evidence/calls.json) holds all 74 real phone calls that both sites had settled by 14:35 on 30 December 2026 (UTC): the bill, the
 transaction that collected it, and the seconds the phone company recorded for the same call. `npm run verify:calls` looks each one up on Stellar and
-counts them: 64 match to the second and one is a second apart. The phone company's own signed charge is there for 43 of them. For a call to a company, the bill's number
+counts them: 73 match to the second and one is a second apart. The phone company's own signed charge is there for 52 of them. For a call to a company, the bill's number
 and signed charge are left out, because they would show whom somebody rang.
+
+## The first calls to Australia, New Zealand and Germany
+
+Three Chrome visits to the free site on 30 December, at $0.03 a minute, each paid for by our own contract. We made these calls ourselves, so their bills are complete:
+
+| | We billed | The phone company counted | What it cost us | Collected |
+|---|---|---|---|---|
+| Australia, CommBank | 65 s | 65 s | $0.0366 | [`a6684f3b…15b718`](https://stellar.expert/explorer/testnet/tx/a6684f3b75ad922c6f6ea0c80b32eaf68e65f8f6eeadd91d2a2ef4d24015b718) |
+| New Zealand, ANZ | 13 s | 13 s | $0.0224 | [`6379d6a5…c78e65`](https://stellar.expert/explorer/testnet/tx/6379d6a52213c2d104d704318cfe27cee9f38e540756c8c066754d42bac78e65) |
+| Germany, Deutsche Bank | 13 s | 13 s | $0.0257 | [`d6b6ea3b…68316b`](https://stellar.expert/explorer/testnet/tx/d6b6ea3b48300ee9245affc67b97970d22d3f2847843cca9d8885bf34768316b) |
+
+These are where the costs in the [README](../README.md#what-a-call-costs-us) come from. The 65-second call was charged as two started minutes.
 
 ## Collect calls
 
