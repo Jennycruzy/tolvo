@@ -53,6 +53,7 @@ export class OwnLines {
   async ask(typed: string, account: string, visitor: string, now = Date.now()): Promise<{ claim: string; ending: string }> {
     if (!this.open) throw new Refusal('REAL_CALLS_OFF');
     const { number, country } = readNumber(typed);
+    if (country !== 'US' && country !== 'CA') throw new Refusal('COUNTRY_CLOSED');
     if (isListed(number) || LINES.some((line) => line.number === number)) throw new Refusal('NOT_YOUR_LINE');
     const { mark: markOf, perDay, realCallsPerHour } = this.#settings;
     const mark = markOf(number);

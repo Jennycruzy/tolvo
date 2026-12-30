@@ -49,6 +49,7 @@ function run(fn: string, args: unknown[]): unknown {
   const pool = pools.get(Number(args[0]))!;
   if (fn === 'fund') { pool.free += args[2] as bigint; return null; }
   if (fn === 'give_back') { pool.free = 0n; return null; }
+  if (fn === 'stop') { pool.stopped = seconds(); pool.free = 0n; return null; }
   const key = Buffer.from(args[1] as Uint8Array).toString('hex');
   const pass = passes.get(key) ?? { calls: 0, used: 0, started: null, aside: 0 };
   passes.set(key, pass);
@@ -296,6 +297,31 @@ test('our own lines get test money once, and more only when it runs low', async 
   assert.equal(made.pool, 1);
   assert.equal(made.seconds, ECHO.maxSeconds);
   assert.throws(() => collect.invite('jetblue', pass), refused('POOL_UNKNOWN'));
+});
+
+test('a pool opened at our first price keeps it, and one below that is refused', async () => {
+  const good = { ...pools.get(1)! };
+  assert.equal(good.price, 3_334n, 'two cents a minute, the first price');
+  assert.equal((await desk.quoteFree(shown(newPass()), 'v')).ratePerSecond, '3334');
+  pools.set(1, { ...good, price: 2_900n });
+  await assert.rejects(desk.quoteFree(shown(newPass()), 'v'), refused('POOL_REFUSED'));
+});
+
+test('when our price has moved, our own line is closed and opened again at the new one, but never during a call', async () => {
+  const { ECHO } = await import('../src/lines.ts');
+  pools.clear();
+  await collect.stock([ECHO]);
+  const [first] = [...pools.keys()];
+  pools.get(first!)!.price = 3_334n;
+  pools.get(first!)!.held = 100n;
+  await collect.stock([ECHO]);
+  assert.deepEqual(sent.map(({ fn }) => fn), ['open'], 'a call is going on, so the line stays');
+  pools.get(first!)!.held = 0n;
+  await collect.stock([ECHO]);
+  assert.deepEqual(sent.map(({ fn }) => fn), ['open', 'stop', 'open']);
+  assert.equal(sent.at(-1)!.args[5], 5_000n);
+  await collect.stock([ECHO]);
+  assert.equal(sent.length, 3, 'and then left alone');
 });
 
 test('where money is real our own lines hold less of it, in XLM', async () => {

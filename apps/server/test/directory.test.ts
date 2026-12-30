@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHECKED_ON, LISTED, isListed } from '../src/directory.ts';
-import { readNumber } from '../src/numbers.ts';
+import { OUR_COST_PER_MINUTE, readNumber } from '../src/numbers.ts';
 
 test('every listed line is a number we would really dial', () => {
   for (const line of LISTED) {
     const read = readNumber(line.number);
     assert.equal(read.number, line.number, line.name);
-    assert.ok(read.country === 'US' || read.country === 'CA', `${line.name} is in ${read.country}`);
+    assert.ok(read.country in OUR_COST_PER_MINUTE, `${line.name} is in ${read.country}`);
   }
 });
 

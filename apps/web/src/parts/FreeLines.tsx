@@ -17,7 +17,10 @@ export function useFreeCall() {
   const offered = config?.lines.filter((line) => free.has(line.id)) ?? [];
   const real = offered.filter((line) => line.real).sort((a, b) => Number(a.company) - Number(b.company));
   const lines = [...real.slice(0, SHOWN - 1), ...offered.filter((line) => !line.real), ...real.slice(SHOWN - 1)];
-  const best = lines.find((line) => !(line.real && full)) ?? null;
+  // A line picked in the directory is the one the big button rings.
+  const asked = new URLSearchParams(location.search).get('line');
+  const ready = lines.filter((line) => !(line.real && full));
+  const best = ready.find((line) => line.id === asked) ?? ready[0] ?? null;
 
   const call = async (line: string) => {
     setBusy(line);

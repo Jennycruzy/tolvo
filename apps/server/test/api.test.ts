@@ -49,7 +49,7 @@ beforeEach(async () => {
   await desk.acceptDeposit(ADDRESS);
 });
 
-const COMPANIES = ['wells-fargo', 'bank-of-america', 'jetblue', 'air-canada', 'western-union', 'xoom', 'worldremit', 'college-board', 'rbc', 'scotiabank'];
+const COMPANIES = ['wells-fargo', 'bank-of-america', 'jetblue', 'air-canada', 'western-union', 'xoom', 'worldremit', 'college-board', 'rbc', 'commbank', 'anz-nz', 'deutsche-bank', 'scotiabank'];
 let visitors = 0;
 const from = () => ({ 'x-real-ip': `10.0.0.${++visitors}` });
 const get = (path: string, headers = from()) => app.request(path, { headers });
@@ -148,9 +148,10 @@ test('the directory gives each line its number, its official page and our price'
   assert.match(directory.checkedOn, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(directory.lines.length >= 50);
   for (const line of directory.lines) {
-    assert.match(line.number, /^\+1\d{10}$/);
+    assert.match(line.number, /^\+(1|61|64|49)\d{8,11}$/);
+    assert.equal(line.spaced.replace(/\D/g, ''), line.number.slice(1));
     assert.match(line.source, /^https:\/\//);
-    assert.equal(line.dollarsPerMinute, '20000');
+    assert.equal(line.dollarsPerMinute, '30000');
   }
 });
 

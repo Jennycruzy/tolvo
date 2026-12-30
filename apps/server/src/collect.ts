@@ -5,8 +5,9 @@ import { perSecond } from '@tolvo/meter';
 import { againIfBeaten, type Chain, type Sent } from './chain.ts';
 import { Refusal } from './codes.ts';
 import type { ShownPass } from './desk.ts';
-import { ECHO, LINES, findLine, type Line } from './lines.ts';
+import { LINES, findLine, type Line } from './lines.ts';
 import type { OwnLines } from './own-lines.ts';
+import { FIRST_PRICE_PER_MINUTE, PRICE_PER_MINUTE } from './numbers.ts';
 import { microDollarsToUnits, type Price } from './prices.ts';
 import type { CallRow, Store } from './store.ts';
 
@@ -81,7 +82,7 @@ export class Collect {
 
   /** What a second costs in a token right now. */
   async pricePerSecond(token: string): Promise<bigint> {
-    return perSecond(microDollarsToUnits(ECHO.pricePerMinute, await this.#settings.price(token)));
+    return perSecond(microDollarsToUnits(PRICE_PER_MINUTE, await this.#settings.price(token)));
   }
 
   /** Reads a pool from the ledger and takes it only if calls on it would really pay us. `own`: it has to be a caller's own deposit. */
@@ -94,8 +95,8 @@ export class Collect {
     if (found.collector !== this.#settings.collectKey.publicKey() || !this.#settings.accepts(found.token) || !(own ? found.line === OWN_CALLS : ours ? findLine(found.line) : this.mayFund(found.line, found.sponsor))) {
       throw new Refusal('POOL_REFUSED');
     }
-    // The price was fixed when the pool opened. A tenth either way is the market moving, not a trick.
-    if (found.pricePerSecond * 10n < (await this.pricePerSecond(found.token)) * 9n) throw new Refusal('POOL_REFUSED');
+    // The price was fixed when the pool opened, and one opened at our first price keeps it. A tenth below that is the market moving, not a trick.
+    if (found.pricePerSecond * 10n * PRICE_PER_MINUTE < (await this.pricePerSecond(found.token)) * 9n * FIRST_PRICE_PER_MINUTE) throw new Refusal('POOL_REFUSED');
     this.#store.addDeposit({
       address: poolAddress(this.contract, pool), caller: found.sponsor, token: found.token, payer_key: found.passKey, opened_at: this.#now(),
     });
@@ -193,12 +194,16 @@ export class Collect {
         const own = this.#store.ownPool(line.id);
         const pool = own?.pass_key === key.publicKey() ? await this.read(own.pool) : null;
         const sponsor = new Address(sponsorKey.publicKey()).toScVal();
-        if (own && pool && pool.stoppedAt === null) {
+        const price = await this.pricePerSecond(token);
+        // A pool's price never changes. When ours has moved by more than a tenth, close it and open another; a call on it goes first.
+        const stale = pool !== null && (pool.pricePerSecond * 10n < price * 9n || pool.pricePerSecond * 9n > price * 10n);
+        if (own && pool && pool.stoppedAt === null && stale && pool.held === 0n) {
+          await this.#send('stop', [u32(own.pool)], sponsorKey);
+        } else if (own && pool && pool.stoppedAt === null) {
           if (pool.free + pool.held >= microDollarsToUnits(most * 3n / 10n, worth)) continue;
           await this.#send('fund', [u32(own.pool), sponsor, i128(full - pool.free)], sponsorKey);
           continue;
         }
-        const price = await this.pricePerSecond(token);
         const sent = await againIfBeaten(() => this.#send('open', [
           sponsor, new Address(token).toScVal(), new Address(collectKey.publicKey()).toScVal(), passBytes(key.publicKey()),
           nativeToScVal(line.id, { type: 'string' }), i128(price), i128(full),

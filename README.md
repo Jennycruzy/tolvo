@@ -6,22 +6,22 @@
 
 **[Watch the video, 2 min 40 s](https://youtu.be/5GEopZwSGB8)** · [Try it in 30 seconds](#try-it-in-30-seconds) · **[See everything in five minutes](https://usetolvo.space/app/tour)** · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money, with a free call](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
 
-Ringing a US bank, airline or tax office from abroad is hard. Toll-free numbers often don't connect, a normal call can cost dollars a minute,
+Ringing a bank, airline or tax office in another country is hard. Toll-free numbers often don't connect, a normal call can cost dollars a minute,
 chat apps can't ring a company's phone line, and Skype, which could, closed in 2025. Calling credit is usually sold by card, which is no help to
 someone paid in digital dollars, or whose bank has just frozen that card.
 
 **Tolvo takes the digital dollars you already hold.** Open a web page, tap once with your fingerprint, put in a dollar or two (USDC or XLM), and
-dial. No app, no card, no email, no password. Forty minutes on hold costs $0.80.
+dial. No app, no card, no email, no password. Forty minutes on hold costs $1.20.
 
-**Who it is for:** people who live outside the US, are paid in digital dollars, and have to ring a US or Canadian bank, tax office, airline or exam
-board. The UN counts [304 million people](https://www.un.org/en/global-issues/migration) living outside their home country.
+**Who it is for:** people paid in digital dollars who have to ring a bank, tax office, airline or exam board in another country. Tolvo rings
+**the US, Canada, Australia, New Zealand and Germany**, at one price. The UN counts [304 million people](https://www.un.org/en/global-issues/migration) living outside their home country.
 
 **And the companies they ring.** Big US banks already offer to pay for these calls: [Bank of America](https://www.bankofamerica.com/customer-service/contact-us/international/),
 [Capital One](https://www.capitalone.com/support-center/credit-cards/call-us-outside-US/) and [U.S. Bank](https://www.usbank.com/customer-service/knowledge-base/KB0072919.html)
 each publish a number for customers abroad to call collect. The customer first has to find a phone operator who will place the call. With Tolvo a company
 adds its number, puts in some USDC and shares a link, and anyone who opens the link can call for free. [More on both](#who-it-is-for).
 
-- **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC. That is one of
+- **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC, at the two cents a minute we charged then. It is three now. That is one of
   [five real calls](#five-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
   the phone company's in all five. Over all 65 real calls on both sites, 64 matched exactly and one was a second apart:
   [every call is here](evidence/calls.json), and `npm run verify` checks each one on Stellar and counts them again.
@@ -114,7 +114,7 @@ a caller's dollars, or one company's money for many callers, and Stellar's own c
 | **Our own contract, holding a caller's dollars.** The price is fixed when the deposit opens. Before the phone rings, the most this call can cost is set aside. Afterwards the contract pays only for seconds the caller signed and that Stellar's clock has seen pass. The caller can take the rest out at any moment, with no waiting time and no help from us. | [`contracts/collect`](contracts/collect/src/lib.rs), opened in [`apps/web/src/lib/deposit.ts`](apps/web/src/lib/deposit.ts), read in [`packages/collect/src/own.ts`](packages/collect/src/own.ts) | We would hold your money, and you would have to trust us to give it back. |
 | **The same contract, paid by a company.** One pool pays for many callers, each with a pass that has its own limits. | [`packages/collect`](packages/collect/src), [`apps/server/src/collect.ts`](apps/server/src/collect.ts) | A company would have to prepay us and trust our bill, and could stop paying only by asking us. |
 | **Deposits in XLM.** A one-way payment channel: it pays one fixed address, only up to a total signed by the caller's key, and gives the rest back after a wait of about a minute. The dollar price of XLM moves, so its price per second is set for each call, which a channel allows and a pool with a fixed price does not. We use the public code from `stellar-experimental/one-way-channel` unchanged, and refuse any deposit running other code. | Read in [`packages/ledger/src/deposit.ts`](packages/ledger/src/deposit.ts), collected in [`apps/server/src/chain.ts`](apps/server/src/chain.ts) | Someone who holds only XLM would have to change it into dollars before calling. |
-| **Dollars on Stellar.** A deposit can be held in USDC, Circle's dollar token on Stellar. A dollar deposit pays $0.0003334 a second with no exchange rate anywhere. A fresh copy of the service buys its own test dollars on the test network's market. | [`apps/server/src/dollars.ts`](apps/server/src/dollars.ts), [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | Someone paid in dollars would have to buy another coin first, and carry its price swings while on hold. |
+| **Dollars on Stellar.** A deposit can be held in USDC, Circle's dollar token on Stellar. A dollar deposit pays $0.0005 a second with no exchange rate anywhere. A fresh copy of the service buys its own test dollars on the test network's market. | [`apps/server/src/dollars.ts`](apps/server/src/dollars.ts), [`apps/server/src/prices.ts`](apps/server/src/prices.ts) | Someone paid in dollars would have to buy another coin first, and carry its price swings while on hold. |
 | **Signed running totals.** Each second the browser signs the very bytes the contract checks. Signing takes about a millisecond and costs nothing. | [`packages/meter`](packages/meter/src), [`packages/collect`](packages/collect/src) | Paying by the second would mean a transaction every second. A ten-minute call would need 600. This needs one to collect it, and one before it rings where our own contract holds the money. |
 | **Fingerprint accounts.** The account is a contract on Stellar whose key is a passkey, made with Smart Account Kit and OpenZeppelin's account code. | [`apps/web/src/lib/account.ts`](apps/web/src/lib/account.ts) | A wallet install and a recovery phrase before the first call. |
 | **Fees paid for the caller.** Our server pays the network fee for exactly ten kinds of request about an account, its deposit, its money and a company's line, and refuses everything else. | [`apps/server/src/fees.ts`](apps/server/src/fees.ts) | A new caller would have to buy XLM before they could deposit. |
@@ -173,7 +173,7 @@ npm run demo -- https://your.site --record   # against a running site, and keep 
 npm run verify                            # re-check the recorded runs, all 65 real calls and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers under Measured
-npm test                                  # 236 tests
+npm test                                  # 240 tests
 (cd contracts/collect && cargo test)      # 26 tests of our own contract (needs Rust)
 npm run soak                              # work the deployed contract hard on the test network, about two minutes
 node e2e/home.ts http://localhost:8890    # the home page, with scripts off and on
@@ -210,11 +210,11 @@ main network's rules, and `e2e/real-money.ts` is the whole visit in Chrome.
 | Money behind the lines | Ours: test money on the free site, real XLM on the real-money one. The companies listed are not partners. A company can add its own number, or try it with the echo line or a US time line. Nobody can put money behind a listed company's line. |
 | Accounts, deposits, signed totals, collection, refunds | Real. The free site runs on Stellar's test network and the real-money site on its main network. Every one has a transaction you can look up. |
 | The echo line | Simulated, and labelled so on every screen. You hear a pip each second and your own voice back, all inside the browser, and no phone network is used. It works with no microphone. The payments for it are real test network payments. |
-| The phone network | Real. Calls go through Telnyx. The free site rings ten company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://usetolvo.space/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
+| The phone network | Real. Calls go through Telnyx. The free site rings thirteen company lines from the directory (Wells Fargo, Bank of America, RBC, Scotiabank, Western Union, Xoom, WorldRemit, College Board, JetBlue and Air Canada, then CommBank in Australia, ANZ in New Zealand and Deutsche Bank in Germany), each up to 90 seconds a call and 20 calls a day, and two public lines: the US government's time service in Colorado and in Hawaii, whose numbers are on [its own page](https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-station-wwv/telephone-time-day-service). The [status page](https://usetolvo.space/app/status) says whether they are switched on right now, how many are left this hour, how much of today's budget is left and when the last call was. |
 | Dollars paid on Arc | Real test USDC, moved by Circle's own contracts on both test networks. The test wallet is a throwaway key made in your browser, and we give it the test dollars. |
 | The phone company's record on a bill | Its charge for the call is signed by Telnyx and checked in your browser. The exact second it recorded is our copy. Calls made before 27 December carry only the copy. |
 
-Tolvo makes outgoing calls to the US and Canada. The free site rings twelve real lines and the echo line. The real-money site rings all 57 lines
+Tolvo makes outgoing calls to the US, Canada, Australia, New Zealand and Germany. The free site rings fifteen real lines and the echo line. The real-money site rings all 74 lines
 in the directory. Each site sets its own number of real calls an hour. Dialling any other number is a setting (`TYPED_CALLS=on`), and it is on in your
 own copy once you add a Telnyx key. Dollars from Arc work on the test networks. Deposits are capped at $5, because the contracts are unaudited.
 Never use it for emergency calls.
@@ -226,16 +226,16 @@ Never use it for emergency calls.
 | **[See everything](https://usetolvo.space/app/tour)** in Chrome | 5 minutes, free | The seven steps [above](#see-everything-in-five-minutes), ticked off as they happen. |
 | **[Call a company free](https://usetolvo.space/app)** in any browser | 30 seconds, no account | Press **Call free** beside a line. The most the call can cost is set aside on Stellar, then the phone rings. Hang up, open the bill and check it. |
 | **[Be the company](https://usetolvo.space/app/company)** in Chrome | 1 minute | Add $2 of test money to a line. Ring it as your own caller, on the same screen, then press **Stop the line** while the call is going. The caller's call ends and the rest of the money comes straight back. |
-| **[Pay for your own call](https://usetolvo.space/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of ten companies, Bank of America, Western Union or JetBlue for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
+| **[Pay for your own call](https://usetolvo.space/app)** in Chrome | 2 minutes, nothing to install | Tap **Start with $2**: your fingerprint (or device PIN) makes an account and opens a deposit on Stellar's test network, in dollars (USDC) or XLM. Test money is given to you. Then, under **Ring a real company**, press **Call** beside one of thirteen companies, Bank of America, CommBank in Australia or Deutsche Bank for example, and a real phone line answers. (**Call the US time line** rings the US government's clock.) Press **Stop paying**, hear the line die, then **Open the bill and check it**. No microphone is needed. The echo line beside it does the same with no phone network. |
 | **Pay from another chain**: on the start screen pick **Dollars on another chain (Arc)** | 40 seconds, no wallet needed | A test wallet in your browser pays USDC on Arc, and Circle's transfer brings it to your Stellar account, usually in about ten seconds. The page links both transactions. If you have a browser wallet with test USDC on Arc, you can pay from that. |
 | **One call, two payers**: open a deposit, then press **Call the US time line, first 30 s free** | 2 minutes, Chrome | Our contract pays for the first 30 seconds and your deposit for the rest, in one unbroken call. The bill has a transaction from each, and your browser checks both and compares the whole call with the phone company's seconds. |
 | **[Ring free on the main network](https://real.usetolvo.space/app)** in any browser | 1 minute, no account and no money | Press **Ring the US time line free**. Our own contract pays for the call in real XLM. The bill links both transactions and compares our seconds with the phone company's. |
-| **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 57 lines in the directory, talk for up to 45 minutes, and send what is left back to your wallet. The US time line there is free to ring. |
+| **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 74 lines in the directory, talk for up to 45 minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Switch Tolvo off**, on the [Money](https://usetolvo.space/app/money) page | 20 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. Dollars come back in one step. A deposit in XLM has a wait of about a minute. |
 | `npm run verify` | about 30 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 19 bills are re-checked. Then come all [65 real phone calls](evidence/calls.json): each bill on Stellar, our seconds beside the phone company's, and its signature on 43 of the charges. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
-| `npm test` | under a minute | 236 tests of the money rules, the call rules, the fees we pay and the bill check. |
+| `npm test` | under a minute | 240 tests of the money rules, the call rules, the fees we pay and the bill check. |
 | [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
 
 ## Check it yourself
@@ -385,8 +385,8 @@ The [recorded runs](docs/recorded-runs.md#collect-calls) show it on Stellar, cal
 
 ### The person calling
 
-Someone outside the US, paid in digital dollars, who has to ring a US or Canadian company. A freelancer with a question for the tax office.
-A traveller whose flight was cancelled. A student whose exam booking went wrong. A customer whose bank locked the account and will only sort it
+Someone paid in digital dollars who has to ring a company in another country. A freelancer with a question for the US tax office.
+A nurse who has left Australia and still has a bank account there. A student applying to a German university. A traveller whose flight was cancelled. A customer whose bank locked the account and will only sort it
 out by phone.
 
 That call is harder than it should be:
@@ -397,11 +397,11 @@ That call is harder than it should be:
 - Calling credit is bought in advance, usually by card. Someone paid in digital dollars may not have one, and a frozen account takes it away.
 
 With Tolvo they keep a small deposit in the dollars they are already paid in, dial, wait on hold, talk, hang up, and
-see what it cost. US and Canadian numbers
-cost $0.02 a minute, charged by the second, so forty minutes on hold costs $0.80. For comparison, EE in the UK
+see what it cost. Every number
+costs $0.03 a minute, charged by the second, so forty minutes on hold costs $1.20. For comparison, EE in the UK
 [lists £4.64 a minute](https://ee.co.uk/help/mobile/roaming/call-abroad/countries/usa) as its standard pay monthly rate for calling the USA, before any add-on.
 
-The [directory](https://usetolvo.space/app/directory) lists 57 lines people abroad really have to ring:
+The [directory](https://usetolvo.space/app/directory) lists 74 lines people abroad really have to ring, 57 of them in the US and Canada, nine in Australia, four in New Zealand and four in Germany:
 banks and card companies, money transfer services, tax and immigration offices, airlines, exam boards. Each number
 was read from the organisation's own page, and each entry links to that page. An entry with no official page is not
 listed. We have no connection with any of them.
@@ -414,19 +414,36 @@ your browser signed, the bill can be checked without us, and what is left comes 
 
 ### What a call costs us
 
-The price has to cover the phone company and Stellar. These are the charges on our own bills:
+One price covers every country: **$0.03 a minute, billed by the second.** It has to pay the phone company and Stellar. These are the charges on our own
+bills. The phone company's charge comes with each call and is printed on that call's bill, and the fees are on Stellar:
 
 | | |
 |---|---|
-| Phone company, for each minute started | $0.007 |
-| Phone company, for each minute talked, charged by the second | $0.002 |
-| Stellar's fees for a call paid in dollars, on the main network: set aside, then collect | 0.0425 XLM, about $0.0047 |
-| Stellar's fee for a call paid in XLM, on the main network | 0.0102 XLM, about $0.0011 |
-| We charge the caller | $0.02 a minute, by the second |
+| Phone company, US and Canada | $0.0070 for each minute started |
+| Phone company, Australia | $0.0172 for each minute started |
+| Phone company, New Zealand | $0.0220 for each minute started |
+| Phone company, Germany | $0.0251 for each minute started |
+| Phone company, the browser's side of any call | $0.002 a minute, by the second |
+| Stellar's fees for a call paid in dollars, on the main network: [set aside](https://stellar.expert/explorer/public/tx/83f57cf42d56d6b82c952eb2816e644edcaf4a70125863203efd2983bc1c88ca), then [collect](https://stellar.expert/explorer/public/tx/718aa56558590d8892319c503480318ca18a3ed8fb2b3837841c6a43520fe1cb) | 0.0425 XLM, about $0.0047 |
+| Stellar's fee for a call paid in XLM, on the main network: [collect](https://stellar.expert/explorer/public/tx/aacae025333a998c6a5e6a5ceb0c6b52e0f9f9292f9a11b5c7171a9782fc9271) | 0.0102 XLM, about $0.0011 |
 
-A call covers its own costs from about 39 seconds in dollars, or 27 in XLM. At these charges a forty-minute hold brings in $0.80 and costs us about $0.36.
-Making a new account and its first deposit costs us about 0.29 XLM ($0.03), once, which about three minutes of calls pay back.
-There is no minimum charge, so a caller who gets a recorded message pays only for those seconds.
+What that means for a call paid in dollars:
+
+| | Forty minutes brings in | Forty minutes costs us | Covers its costs once it is longer than |
+|---|---|---|---|
+| US and Canada | $1.20 | $0.36 | 26 seconds |
+| Australia | $1.20 | $0.77 | about a minute and a half |
+| New Zealand | $1.20 | $0.96 | about four minutes |
+| Germany | $1.20 | $1.09 | about ten minutes |
+
+Tolvo is made for time on hold, which is where it earns. A shorter call costs us three cents at the very most. There is still no minimum charge, so a
+caller who gets a recorded message pays only for those seconds. A new account and its first deposit cost us about 0.29 XLM ($0.03), once.
+
+**A country opens only when a real test call connects and a minute there costs us less than a caller pays.** The list and each country's cost are in
+[`numbers.ts`](apps/server/src/numbers.ts), and a test fails if one of them stops paying its way. The daily budget counts each country at its own cost.
+
+**Until 30 December the price was $0.02 a minute.** The recorded runs and the video's paid call are from before that. A deposit keeps the price it was
+opened at for as long as it lives, because our contract has no way to change one: `a pool opened at our first price keeps it, and one below that is refused`.
 
 ### The company being called
 
@@ -462,7 +479,7 @@ Stellar's main network. We have no connection with the banks named here.
 1. **One tap makes your account.** Your fingerprint, face or device PIN is the key. We pay the network fees.
 2. **You put in a small deposit, in dollars (USDC) or XLM.** It sits in a contract on Stellar that can pay only us, and
    only for seconds your browser has signed.
-3. **You see the price per second before you call.** In dollars it is two cents a minute, flat. In XLM it is fixed for
+3. **You see the price per second before you call.** In dollars it is three cents a minute, flat, in every country we ring. In XLM it is fixed for
    that call from a price feed on Stellar.
 4. **You talk, and your browser signs a new running total each second,** staying five seconds ahead. Nothing is sent
    to Stellar while you talk. The call screen shows it: "Transactions while you talk: 0".
@@ -505,8 +522,8 @@ The [status page](https://usetolvo.space/app/status) shows the numbers in force 
 In your own copy with `TYPED_CALLS=on`, a private number is rung at most four times a day, never twice within two minutes, and never at all once
 it is on the never-call list.
 
-What you do trust us with: we hold signatures for up to five seconds past the end of your call, worth under a fifth of
-a cent at the US rate. If we ever collected them, your bill check would say so.
+What you do trust us with: we hold signatures for up to five seconds past the end of your call, worth a quarter of
+a cent. If we ever collected them, your bill check would say so.
 
 ### Phone rules
 

@@ -1,5 +1,6 @@
 import { Refusal } from './codes.ts';
 import { isListed } from './directory.ts';
+import { OUR_COST_PER_MINUTE } from './numbers.ts';
 import type { Store } from './store.ts';
 
 const DAY_MS = 86_400_000;
@@ -15,8 +16,8 @@ const TYPED_SHARE = 0.6;
 const REAL_CALLS_PER_VISITOR_HOUR = 4;
 /** Numbers one visitor may dial themselves in a day, unless told otherwise. */
 const DIALLED_PER_VISITOR_DAY = 3;
-/** What a minute costs us, in micro-dollars. Used only for the daily budget. */
-const OUR_COST_PER_MINUTE = 9_000;
+/** For a private line on one server, whose country we don't know: the dearest we ring. */
+const DEAREST_MINUTE = Math.max(...Object.values(OUR_COST_PER_MINUTE));
 
 export interface LimitSettings {
   dailyBudgetCents: number;
@@ -122,6 +123,7 @@ export class Limits {
   }
 
   #spentCents(now: number, typedOnly = false): number {
-    return (this.#store.realSecondsSince(now - DAY_MS, typedOnly) * OUR_COST_PER_MINUTE) / 60 / 10_000;
+    const minutes = this.#store.realMinutesSince(now - DAY_MS, typedOnly);
+    return minutes.reduce((sum, { country, started }) => sum + started * (OUR_COST_PER_MINUTE[country] ?? DEAREST_MINUTE), 0) / 10_000;
   }
 }

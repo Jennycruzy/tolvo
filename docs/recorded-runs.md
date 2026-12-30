@@ -1,7 +1,7 @@
 # Recorded runs on the test network
 
 The calls paid with real money are in the [README](../README.md#five-calls-paid-with-real-money-on-stellars-main-network). These are from the free site. `npm run verify` looks up every
-transaction here again on public Stellar servers.
+transaction here again on public Stellar servers. They were made at $0.02 a minute, our price until 30 December 2026.
 
 ## A real phone call, paid from our own contract
 

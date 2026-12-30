@@ -32,7 +32,7 @@ const profile = {
   traffic_type: 'conversational',
   service_plan: 'global',
   // A second wall behind the server's own checks.
-  whitelisted_destinations: (process.env.COUNTRIES ?? 'US,CA').split(','),
+  whitelisted_destinations: (process.env.COUNTRIES ?? 'US,CA,AU,NZ,DE').split(','),
   max_destination_rate: Number(process.env.MAX_RATE ?? 0.05),
   daily_spend_limit: '2.00',
   daily_spend_limit_enabled: true,

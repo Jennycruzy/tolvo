@@ -213,11 +213,10 @@ export class Store {
   }
 
   /** Seconds of real phone time since a moment. A call still going counts as its longest possible length. */
-  realSecondsSince(since: number, typedOnly = false): number {
-    const row = this.db
-      .prepare(`SELECT coalesce(sum(coalesce(seconds, max_seconds)), 0) AS s FROM calls WHERE real = 1 AND answered_at >= ?${typedOnly ? " AND line = 'typed'" : ''}`)
-      .get(since) as { s: number };
-    return row.s;
+  realMinutesSince(since: number, typedOnly = false): { country: string; started: number }[] {
+    return this.db
+      .prepare(`SELECT country, sum((coalesce(seconds, max_seconds) + 59) / 60) AS started FROM calls WHERE real = 1 AND answered_at >= ?${typedOnly ? " AND line = 'typed'" : ''} GROUP BY country`)
+      .all(since) as { country: string; started: number }[];
   }
 
   /** How often, and how recently, one typed number has been rung. */

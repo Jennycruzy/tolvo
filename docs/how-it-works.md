@@ -34,7 +34,7 @@ The page writes its address as the contract and a number, `CBU7…XCZ6:126`.
 | collector | our collecting address |
 | pass key | a fresh ed25519 key made in the browser for this deposit |
 | line | `caller`, which is what tells it from a company's pool, on the ledger |
-| price | $0.0003334 a second, fixed for as long as the deposit lives |
+| price | $0.0005 a second, fixed for as long as the deposit lives. Deposits opened before 30 December 2026 pay $0.0003334 |
 
 That one key is both the pool's key and the only pass. Before each call it signs a pass for itself that lasts an hour, so nobody else can call on
 the deposit. Then:
@@ -105,8 +105,8 @@ which the tests check one by one.
 Amounts are whole integers in the token's seven-decimal unit, which USDC and XLM share. Nothing near money is a
 floating-point number.
 
-- Rate per second = price per minute ÷ 60, rounded up. In USDC, $0.02 a minute is 200,000 units, so a second costs
-  3,334 units. In XLM the dollar price is first converted at the feed's price.
+- Rate per second = price per minute ÷ 60, rounded up. In USDC, $0.03 a minute is 300,000 units, so a second costs
+  5,000 units. In XLM the dollar price is first converted at the feed's price.
 - Total for second `n` = amount collected before this call + rate × `n`.
 
 The browser side ([`Payer`](../packages/meter/src/payer.ts)) signs one total per second and stays five seconds ahead
@@ -275,6 +275,23 @@ middle of one ends it too. Telnyx also has the call's time limit from the start 
 
 If the browser's connection drops during a call, it opens another and sends its last signed seconds again. The call goes on if
 its paid seconds have not run out. Only the browser that made the call can do this: it holds a key we gave it when the phone was answered.
+
+## Countries and the price
+
+We ring five countries at one price: the US, Canada, Australia, New Zealand and Germany. [`numbers.ts`](../apps/server/src/numbers.ts) holds the price and
+what a started minute costs us in each. It is the only place either is written, and three things read it:
+
+- a number in any other country is refused with `COUNTRY_CLOSED` before a price is given,
+- the daily budget counts every call at its own country's cost, by the started minute, as the phone company does,
+- a test fails if a country costs as much as we charge.
+
+The phone company has a list of allowed countries as well, which `scripts/telnyx-setup.ts` sets from `COUNTRIES`. So a new country needs both, and
+one real call to show that it connects. A company can still add only a US or Canadian number of its own, because reading out the code has been tested only there.
+
+**When the price changes.** A pool on Stellar keeps the price it was opened at. A caller's deposit or a company's line opened at our first price is honoured
+at that price. Our own free lines are different: when their price is more than a tenth away from today's, `stock` in
+[`collect.ts`](../apps/server/src/collect.ts) stops the pool, which returns its money in the same transaction, and opens a new one. It waits if a call is going on.
+This also covers a move in the price of XLM on the real-money site.
 
 ## Limits that protect other people
 

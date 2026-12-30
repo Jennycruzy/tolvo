@@ -267,7 +267,8 @@ export class Desk implements PhoneEvents {
       real,
       currency: currencyOf(this.#chain.network, known.token) ?? 'XLM',
       ratePerSecond: row.rate,
-      dollarsPerMinute: target.pricePerMinute.toString(),
+      // A dollar deposit in our contract keeps the price it was opened at, which may be an older one than the line's.
+      dollarsPerMinute: (pass && known.token === this.#chain.network.tokens.USDC ? (rate * 60n) / 10n : target.pricePerMinute).toString(),
       settledBefore: row.settled_before,
       deposited: row.deposited,
       maxSeconds: row.max_seconds,

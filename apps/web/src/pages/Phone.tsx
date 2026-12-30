@@ -60,7 +60,7 @@ function FreeStart() {
     <>
       <h2>First {FREE_START} seconds free</h2>
       <p>A company can pay for the start of your call, for example while you wait on hold. Then your own deposit takes over and the line never drops. Try it: we pay for the first {FREE_START} seconds.</p>
-      <button type="button" className="plain" disabled={busy} onClick={() => void call()}>{busy ? 'One moment' : `Call the ${best.real ? 'US time line' : 'echo line'}, first ${FREE_START} s free`}</button>
+      <button type="button" className="plain" disabled={busy} onClick={() => void call()}>{busy ? 'One moment' : `Call ${best.company ? best.name : best.real ? 'the US time line' : 'the echo line'}, first ${FREE_START} s free`}</button>
       {problem && <p role="status">{problem}</p>}
     </>
   );
@@ -131,9 +131,9 @@ function FirstVisit() {
         {free.best && (
           <>
             <button type="button" className="big" disabled={free.busy !== null || step !== null} onClick={() => void free.call(free.best!.id)}>
-              {free.busy ? 'One moment' : free.best.real ? 'Ring the US time line free' : 'Ring the echo line free'}
+              {free.busy ? 'One moment' : free.best.company ? `Ring ${free.best.name} free` : free.best.real ? 'Ring the US time line free' : 'Ring the echo line free'}
             </button>
-            <p className="status" role="status">{free.problem ?? (free.best.real ? "A real phone answers: the US government's clock." : `${free.full ? "This hour's real calls are used up. " : ''}The echo line is simulated, and the payments for it are the same.`)}</p>
+            <p className="status" role="status">{free.problem ?? (free.best.company ? `${free.best.about} A recorded menu answers. Please hang up before a person picks up unless you need one.` : free.best.real ? "A real phone answers: the US government's clock." : `${free.full ? "This hour's real calls are used up. " : ''}The echo line is simulated, and the payments for it are the same.`)}</p>
             <p className="or">or pay for your own calls</p>
           </>
         )}
@@ -281,7 +281,7 @@ function Dial() {
         </div>
       )}
       <p className="status" role="status">
-        {problem ?? (typed ? !config || config.typedCalls === 'off' ? "Numbers you type can't be called right now. Clear the number to call a public line or the echo line." : 'US and Canada, $0.02 a minute. ' + (config.longestCall >= 120 ? `A call can last ${Math.floor(config.longestCall / 60)} minutes.` : `Test calls last up to ${config.longestCall} seconds.`) : main ? `${(chosen ?? main).about} ${perMinute((chosen ?? main).dollarsPerMinute)}.` : '')}
+        {problem ?? (typed ? !config || config.typedCalls === 'off' ? "Numbers you type can't be called right now. Clear the number to call a public line or the echo line." : 'US, Canada, Australia, New Zealand and Germany, $0.03 a minute. ' + (config.longestCall >= 120 ? `A call can last ${Math.floor(config.longestCall / 60)} minutes.` : `Test calls last up to ${config.longestCall} seconds.`) : main ? `${(chosen ?? main).about} ${perMinute((chosen ?? main).dollarsPerMinute)}.` : '')}
       </p>
     </Payphone>
   );

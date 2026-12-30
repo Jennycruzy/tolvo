@@ -60,13 +60,13 @@ export interface Receipt {
 
 export interface ListedLine {
   name: string; group: 'banks' | 'payments' | 'government' | 'airlines' | 'study' | 'other'; lineFor: string;
-  number: string; country: string; tollFree: boolean; abroad: boolean; hours: string | null; source: string;
+  number: string; spaced: string; country: string; tollFree: boolean; abroad: boolean; hours: string | null; source: string;
   dollarsPerMinute: string;
   /** Set when this line can be rung from the site right now. */
   line: string | null;
 }
 
-export interface Directory { checkedOn: string; lines: ListedLine[] }
+export interface Directory { checkedOn: string; checkedLast: string; lines: ListedLine[] }
 
 export interface Status {
   at: number; network: string; ledger: number | null; priceAt: number | null;

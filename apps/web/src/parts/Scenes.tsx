@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { stillness, useScene } from '../lib/scene.ts';
 import { Drums, PayLine, Payphone, Window } from './Payphone.tsx';
 
-/** Two cents a minute, for the pictures on the home page only. */
-const PER_SECOND = 0.02 / 60;
+/** Three cents a minute, for the pictures on the home page only. */
+const PER_MINUTE = 0.03;
+const PER_SECOND = PER_MINUTE / 60;
 const AHEAD = 5;
 const STOPS_ITSELF_AT = 9;
 const REST = 4;
@@ -124,7 +125,7 @@ export function CompanyMoney() {
   const over = scene.step > end || stopped !== null;
   const step = Math.min(scene.step, end);
   const minutes = CALLERS.map((from) => Math.max(0, step - from) * MINUTES);
-  const left = FUND - minutes.reduce((sum, one) => sum + one, 0) * 0.02;
+  const left = FUND - minutes.reduce((sum, one) => sum + one, 0) * PER_MINUTE;
   return (
     <div className="pool" ref={scene.ref} role="group" aria-label="Example of a company's line">
       <div className="pool-top"><span>{over ? 'Back with the company' : 'Money for callers'}</span><strong>${left.toFixed(2)}</strong></div>

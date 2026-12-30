@@ -3,6 +3,7 @@ import { api, type Directory as DirectoryData, type ListedLine } from '../lib/ap
 import { go } from '../lib/router.tsx';
 import { useSession } from '../lib/session.tsx';
 import { friendly } from '../lib/friendly.ts';
+import { countryName } from '../lib/format.ts';
 
 const GROUPS: [ListedLine['group'], string][] = [
   ['banks', 'Banks and cards'],
@@ -14,20 +15,18 @@ const GROUPS: [ListedLine['group'], string][] = [
 ];
 const HOLD_MINUTES = 40;
 
-/** "+17132623300" as "+1 713 262 3300". Every listed number is in the US and Canada plan. */
-const spaced = (number: string) => number.replace(/^(\+1)(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3 $4');
 const dollars = (microDollars: number) => `$${(microDollars / 1e6).toFixed(2)}`;
 const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
 const site = (page: string) => new URL(page).hostname.replace(/^www\./, '');
 
 function Entry({ line, open }: { line: ListedLine; open: boolean }) {
-  const notes = [line.abroad ? 'For callers abroad' : null, line.tollFree ? 'Toll-free inside the US and Canada' : null, line.hours].filter(Boolean);
+  const notes = [countryName(line.country), line.abroad ? 'For callers abroad' : null, line.tollFree ? 'Toll-free inside the US and Canada' : null, line.hours].filter(Boolean);
   return (
     <li className="entry">
       <p className="entry-line">
         <strong>{line.name}</strong>
         <span className="dots" aria-hidden="true" />
-        <span className="entry-number">{spaced(line.number)}</span>
+        <span className="entry-number">{line.spaced}</span>
       </p>
       <p>{line.lineFor}</p>
       <p className="entry-notes">
@@ -57,7 +56,7 @@ export function Directory() {
   const found = useMemo(() => {
     const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
     return (book?.lines ?? []).filter((line) => {
-      const text = `${line.name} ${line.lineFor} ${line.number} ${spaced(line.number)}`.toLowerCase();
+      const text = `${line.name} ${line.lineFor} ${line.number} ${line.spaced} ${countryName(line.country)}`.toLowerCase();
       return words.every((word) => text.includes(word));
     });
   }, [book, wanted]);
@@ -71,18 +70,18 @@ export function Directory() {
       <header className="book-head">
         <h1>Lines you may have to phone from abroad</h1>
         <p>
-          {book.lines.length} company and office lines in the US and Canada. Each number was read on the organisation's own page on {day(book.checkedOn)}, and each entry links to that page. We have no connection with any of them.
+          {book.lines.length} company and office lines in the US, Canada, Australia, New Zealand and Germany. Each number was read on the organisation's own page between {day(book.checkedOn)} and {day(book.checkedLast)}, and each entry links to that page. We have no connection with any of them.
         </p>
         <p className="lead">{HOLD_MINUTES} minutes on hold costs {dollars(rate * HOLD_MINUTES)}.</p>
         {config?.typedCalls === 'off' && <p className="note">{book.lines.some((line) => line.line) ? 'You can ring the lines with a Call button from here.' : 'These lines are here to read.'}{config.otherSite && <> <a href="/real">With your own money</a> you can dial every one of them.</>}</p>}
         <label className="field">
           <span>Find a line</span>
-          <input type="search" value={wanted} placeholder="Bank, airline, tax, passport" onChange={(event) => setWanted(event.target.value)} />
+          <input type="search" value={wanted} placeholder="Bank, airline, tax, Australia" onChange={(event) => setWanted(event.target.value)} />
         </label>
       </header>
       <p className="status" role="status">{wanted && `${found.length} of ${book.lines.length} lines`}</p>
       {found.length === 0 ? (
-        <p>No line matches that.{config?.typedCalls === 'on' && ' You can still type any US or Canadian number on the phone.'}</p>
+        <p>No line matches that.{config?.typedCalls === 'on' && ' You can still type any number in these five countries on the phone.'}</p>
       ) : (
         <div className="book-pages">
           {GROUPS.map(([group, title]) => {

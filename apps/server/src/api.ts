@@ -18,7 +18,7 @@ import type { TestDollars } from './dollars.ts';
 import { ARC, currencyOf, type Currency } from './network.ts';
 import { takeFeeRequests } from './fee-requests.ts';
 import { NotSponsored } from './fees.ts';
-import { CHECKED_ON, LISTED, isListed } from './directory.ts';
+import { CHECKED_LAST, CHECKED_ON, LISTED, isListed } from './directory.ts';
 import { LINES } from './lines.ts';
 import { readNumber } from './numbers.ts';
 import type { OwnLines } from './own-lines.ts';
@@ -367,9 +367,10 @@ export function buildApi({ config, chain, store, desk, prices, telnyx, dollars, 
 
   const directory = {
     checkedOn: CHECKED_ON,
+    checkedLast: CHECKED_LAST,
     lines: LISTED.map((line) => {
-      const { country, pricePerMinute } = readNumber(line.number);
-      return { ...line, country, dollarsPerMinute: pricePerMinute.toString(), line: LINES.find((one) => !one.hidden && one.number === line.number)?.id ?? null };
+      const { country, pricePerMinute, spaced } = readNumber(line.number);
+      return { ...line, country, spaced, dollarsPerMinute: pricePerMinute.toString(), line: LINES.find((one) => !one.hidden && one.number === line.number)?.id ?? null };
     }),
   };
   app.get('/api/directory', (c) => {

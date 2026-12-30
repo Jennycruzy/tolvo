@@ -365,7 +365,7 @@ test('a listed company line is not held to the limits that protect private numbe
   await desk.quote({ deposit: ADDRESS, number: company }, 'gus');
 });
 
-test('a deposit in dollars is priced in dollars: two cents a minute, with no price feed in between', async () => {
+test('a deposit in dollars is priced in dollars: three cents a minute, with no price feed in between', async () => {
   const DOLLARS = 'CADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQP5KR';
   const inDollars = { ...deposit, address: DOLLARS, token: TESTNET.tokens.USDC, settled: 0n, balance: 20_000_000n };
   const xlm = chain.readDeposit;
@@ -376,8 +376,8 @@ test('a deposit in dollars is priced in dollars: two cents a minute, with no pri
   await desk.acceptDeposit(DOLLARS);
   const quote = await desk.quote({ deposit: DOLLARS, line: 'echo' }, 'visitor');
   assert.equal(quote.currency, 'USDC');
-  // $0.02 a minute is 200,000 units; a sixtieth of that, rounded up, is 3,334.
-  assert.equal(quote.ratePerSecond, '3334');
+  // $0.03 a minute is 300,000 units; a sixtieth of that is 5,000.
+  assert.equal(quote.ratePerSecond, '5000');
   assert.equal((await desk.quote({ deposit: ADDRESS, line: 'echo' }, 'other')).currency, 'XLM');
 });
 
@@ -478,6 +478,7 @@ test('the deposit is looked at again before the phone rings, and once more when 
 
 test('a call can last the full 45 minutes, and ends itself there', async () => {
   longestCallSeconds = 2_700;
+  deposit.balance = 200_000_000n;
   desk = newDesk();
   const { quote, pay } = await start({ number: '+1 303 499 7111' });
   assert.equal(quote.maxSeconds, 2_700);

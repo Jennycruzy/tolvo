@@ -1,11 +1,13 @@
 /**
- * Company and office lines that people outside the US and Canada often have to phone.
+ * Company and office lines in the US, Canada, Australia, New Zealand and Germany that people abroad often have to phone.
  *
- * Every number was read on the organisation's own website, or an official government page, on the date
+ * Every number was read on the organisation's own website, or an official government page, on the dates
  * below. We have no connection with any of them. An entry whose official page stops showing the number
  * is removed, not guessed at.
  */
 export const CHECKED_ON = '2026-12-25';
+/** The lines in Australia, New Zealand and Germany were added and read on this day. */
+export const CHECKED_LAST = '2026-12-30';
 
 export type Group = 'banks' | 'payments' | 'government' | 'airlines' | 'study' | 'other';
 
@@ -84,6 +86,23 @@ export const LISTED: ListedLine[] = [
   { name: 'NCLEX (Pearson VUE)', group: 'study', lineFor: 'NCLEX nursing exam scheduling', number: '+18664962539', tollFree: true, abroad: false, hours: 'Monday to Friday, 7 a.m. to 7 p.m. Central', source: 'https://www.pearsonvue.com/us/en/nclex/contact.html' },
   { name: 'Verizon', group: 'other', lineFor: 'International services while travelling outside the US', number: '+19085594899', tollFree: false, abroad: true, hours: null, source: 'https://www.verizon.com/plans/international/international-travel/' },
   { name: 'AT&T', group: 'other', lineFor: 'Lost or stolen phone while abroad', number: '+13149256925', tollFree: false, abroad: true, hours: null, source: 'https://www.att.com/international/cell-phone-stolen-abroad/' },
+  { name: 'CommBank', group: 'banks', lineFor: 'Personal banking in Australia, from overseas', number: '+61299993283', tollFree: false, abroad: true, hours: '24 hours a day', source: 'https://www.commbank.com.au/support/contact-us.html' },
+  { name: 'Westpac', group: 'banks', lineFor: 'Banking in Australia, from overseas', number: '+61291557700', tollFree: false, abroad: true, hours: null, source: 'https://www.westpac.com.au/contact-us/' },
+  { name: 'ANZ Australia', group: 'banks', lineFor: 'General enquiries, from overseas', number: '+61396839999', tollFree: false, abroad: true, hours: null, source: 'https://www.anz.com.au/support/contact-us/' },
+  { name: 'St.George Bank', group: 'banks', lineFor: 'Personal banking in Australia, from overseas', number: '+61291557870', tollFree: false, abroad: true, hours: 'Monday to Friday 8 a.m. to 8 p.m.; Saturday 9 a.m. to 6 p.m.', source: 'https://www.stgeorge.com.au/contact-us' },
+  { name: 'ING Australia', group: 'banks', lineFor: 'General enquiries, for customers overseas', number: '+61272421974', tollFree: false, abroad: true, hours: 'Monday to Friday 8 a.m. to 8 p.m.; weekends 9 a.m. to 5 p.m. Sydney time', source: 'https://www.ing.com.au/contact-us.html' },
+  { name: 'Bendigo Bank', group: 'banks', lineFor: 'General enquiries, from overseas', number: '+61354450666', tollFree: false, abroad: true, hours: 'Monday to Friday 8 a.m. to 9 p.m.; weekends 9 a.m. to 8 p.m. Melbourne time', source: 'https://www.bendigobank.com.au/contact-us/' },
+  { name: 'Australian Department of Home Affairs', group: 'government', lineFor: 'Visas and citizenship, from outside Australia', number: '+61261960196', tollFree: false, abroad: true, hours: null, source: 'https://immi.homeaffairs.gov.au/help-support/contact-us/telephone' },
+  { name: 'Virgin Australia', group: 'airlines', lineFor: 'Bookings, from countries with no local number', number: '+61732952296', tollFree: false, abroad: true, hours: null, source: 'https://www.virginaustralia.com/au/en/help/contact-us/' },
+  { name: 'VETASSESS', group: 'study', lineFor: 'Skills assessment for Australian visas, from overseas', number: '+61396554801', tollFree: false, abroad: true, hours: 'Monday to Friday, 9 a.m. to 5 p.m. Melbourne time', source: 'https://www.vetassess.com.au/contact-us' },
+  { name: 'ANZ New Zealand', group: 'banks', lineFor: 'Accounts, cards and loans, from overseas', number: '+6444703142', tollFree: false, abroad: true, hours: 'Monday to Friday 8 a.m. to 8 p.m.; weekends 8 a.m. to 6 p.m.', source: 'https://www.anz.co.nz/contact-us/' },
+  { name: 'ANZ New Zealand', group: 'banks', lineFor: 'Opening an account before moving to New Zealand', number: '+6496345940', tollFree: false, abroad: true, hours: 'Every day, 8 a.m. to 5:30 p.m.', source: 'https://www.anz.co.nz/contact-us/' },
+  { name: 'Work and Income New Zealand', group: 'government', lineFor: 'Benefits and NZ Superannuation, from overseas', number: '+6449781180', tollFree: false, abroad: true, hours: 'Monday to Friday 7 a.m. to 6 p.m.; Saturday 8 a.m. to 1 p.m.', source: 'https://www.workandincome.govt.nz/about-work-and-income/contact-us/phone-numbers.html' },
+  { name: 'NZQA', group: 'study', lineFor: 'New Zealand qualifications, from overseas', number: '+6444633000', tollFree: false, abroad: true, hours: 'Weekdays 8 a.m. to 5 p.m.; Wednesday from 9 a.m.', source: 'https://www2.nzqa.govt.nz/about-us/contact-us/' },
+  { name: 'Deutsche Bank', group: 'banks', lineFor: 'Online banking and blocking a debit card, in German', number: '+496991010000', tollFree: false, abroad: false, hours: '24 hours a day', source: 'https://www.deutsche-bank.de/pk/service-und-kontakt/services.html' },
+  { name: 'Sperr-Notruf', group: 'banks', lineFor: 'Blocking a lost German bank card or SIM, from abroad', number: '+493040504050', tollFree: false, abroad: true, hours: null, source: 'https://www.sperr-notruf.de/' },
+  { name: 'German Federal Foreign Office', group: 'government', lineFor: 'Visa and travel questions', number: '+493050002000', tollFree: false, abroad: false, hours: 'Monday to Friday, 8 a.m. to noon and 1 to 3 p.m. Berlin time', source: 'https://www.auswaertiges-amt.de/en/visa-service/buergerservice' },
+  { name: 'uni-assist', group: 'study', lineFor: 'Applications to German universities', number: '+4930201646001', tollFree: false, abroad: false, hours: 'Monday to Friday, 10 a.m. to 1 p.m. Berlin time', source: 'https://www.uni-assist.de/en/contact/' },
 ];
 
 const NUMBERS = new Set(LISTED.map((line) => line.number));

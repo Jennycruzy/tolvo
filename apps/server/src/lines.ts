@@ -1,5 +1,5 @@
 import { LISTED } from './directory.ts';
-import { readNumber } from './numbers.ts';
+import { PRICE_PER_MINUTE, readNumber } from './numbers.ts';
 
 export interface Line {
   id: string;
@@ -22,7 +22,7 @@ export const ECHO: Line = {
   about: 'Simulated. You hear a pip each second and your own voice back. No phone network is used.',
   country: 'None',
   number: null,
-  pricePerMinute: 20_000n,
+  pricePerMinute: PRICE_PER_MINUTE,
   maxSeconds: 180,
 };
 
@@ -38,7 +38,7 @@ const PUBLIC: Line[] = [
     about: "A real phone line. The US government's clock ticks each second and a voice says the time each minute.",
     country: 'US',
     number: '+13034997111',
-    pricePerMinute: 20_000n,
+    pricePerMinute: PRICE_PER_MINUTE,
     maxSeconds: 120,
   },
   {
@@ -47,7 +47,7 @@ const PUBLIC: Line[] = [
     about: 'A real phone line. The same clock, read out from Hawaii.',
     country: 'US',
     number: '+18083354363',
-    pricePerMinute: 20_000n,
+    pricePerMinute: PRICE_PER_MINUTE,
     maxSeconds: 120,
   },
 ];
@@ -58,7 +58,7 @@ const COMPANY_SECONDS = 90;
 /** A line from our directory that a recorded voice answers. Each was rung once and listened to before it was added. */
 function company(id: string, name: string, number: string, about: string): Line {
   if (!LISTED.some((line) => line.name === name && line.number === number)) throw new Error(`${name} is not in the directory`);
-  return { id, name, about, country: readNumber(number).country, number, pricePerMinute: 20_000n, maxSeconds: COMPANY_SECONDS, company: true };
+  return { id, name, about, country: readNumber(number).country, number, pricePerMinute: PRICE_PER_MINUTE, maxSeconds: COMPANY_SECONDS, company: true };
 }
 
 const COMPANIES: Line[] = [
@@ -71,6 +71,9 @@ const COMPANIES: Line[] = [
   company('worldremit', 'WorldRemit', '+12065800383', 'Money transfers.'),
   company('college-board', 'College Board', '+12127138000', 'SAT, AP and CSS Profile, international callers.'),
   company('rbc', 'RBC Royal Bank', '+15068642275', 'Telephone banking, from outside North America.'),
+  company('commbank', 'CommBank', '+61299993283', 'Everyday banking in Australia, from overseas.'),
+  company('anz-nz', 'ANZ New Zealand', '+6444703142', 'Accounts and cards in New Zealand, from overseas.'),
+  company('deutsche-bank', 'Deutsche Bank', '+496991010000', 'Online banking in Germany. The menu is in German.'),
   company('scotiabank', 'Scotiabank', '+14167017200', 'Account access, from outside Canada and the US.'),
 ];
 
@@ -86,7 +89,7 @@ function extra(): Line[] {
       about: 'A real phone.',
       country: 'Private',
       number,
-      pricePerMinute: 20_000n,
+      pricePerMinute: PRICE_PER_MINUTE,
       maxSeconds: 180,
       hidden: true,
     }));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Refusal } from '../src/codes.ts';
-import { readNumber } from '../src/numbers.ts';
+import { FIRST_PRICE_PER_MINUTE, OUR_COST_PER_MINUTE, PRICE_PER_MINUTE, readNumber } from '../src/numbers.ts';
 
 const refusal = (typed: string) => {
   try {
@@ -16,6 +16,18 @@ test('reads US and Canadian numbers however they are typed', () => {
   assert.equal(readNumber('+1 (303) 499-7111').number, '+13034997111');
   assert.equal(readNumber('+1 303.499.7111').country, 'US');
   assert.equal(readNumber('+1 613 745 1576').country, 'CA');
+});
+
+test('reads Australian, New Zealand and German numbers, and rings no toll or mobile-premium numbers there', () => {
+  assert.equal(readNumber('+61 2 9999 3283').country, 'AU');
+  assert.equal(readNumber('+64 4 470 3142').country, 'NZ');
+  assert.equal(readNumber('+49 69 910 10000').country, 'DE');
+  for (const typed of ['+61 1900 123 456', '+64 900 12345', '+49 900 1234567']) assert.notEqual(refusal(typed), null, typed);
+});
+
+test('a country is open only while a minute there costs us less than we charge', () => {
+  for (const [country, cost] of Object.entries(OUR_COST_PER_MINUTE)) assert.ok(cost < Number(PRICE_PER_MINUTE), country);
+  assert.ok(FIRST_PRICE_PER_MINUTE < PRICE_PER_MINUTE);
 });
 
 test('never dials emergency services, in any shape', () => {
