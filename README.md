@@ -4,7 +4,12 @@
 
 ![A call on the echo line. Stop paying is pressed, the seconds already paid for run out, and the call ends](docs/img/line-dies.gif)
 
-**[Watch the video, 2 min 40 s](https://youtu.be/5GEopZwSGB8)** · [Try it in 30 seconds](#try-it-in-30-seconds) · **[See everything in five minutes](https://usetolvo.space/app/tour)** · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money, with a free call](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
+**[Watch the video, 2 min 40 s](https://youtu.be/5GEopZwSGB8)** · [Try it in 30 seconds](#try-it-in-30-seconds) · **[See everything in five minutes](https://usetolvo.space/app/tour)** · **[For the judges](#for-the-judges)** · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money, with a free call](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
+
+**You can use it today, with real money.** [real.usetolvo.space](https://real.usetolvo.space/app) runs on Stellar's main network and can ring any of 74 bank,
+tax, airline and exam lines. Thirty seconds on a real phone line cost [0.010002 USDC](https://stellar.expert/explorer/public/tx/eed7b17ebbe8cfa6647b17594248436692eed3f0b5f8693400917c00516807b2), at the two cents a
+minute we charged then (it is three now). We compare our seconds with the phone company's. Over all 74 real calls on both sites, 73 matched exactly
+and one was a second apart. [Every call is here](evidence/calls.json), and `npm run verify` checks each one on Stellar.
 
 Ringing a bank, airline or tax office in another country is hard. Toll-free numbers often don't connect, a normal call can cost dollars a minute,
 chat apps can't ring a company's phone line, and Skype, which could, closed in 2025. Calling credit is usually sold by card, which is no help to
@@ -21,10 +26,6 @@ dial. No app, no card, no email, no password. Forty minutes on hold costs $1.20.
 each publish a number for customers abroad to call collect. The customer first has to find a phone operator who will place the call. With Tolvo a company
 adds its number, puts in some USDC and shares a link, and anyone who opens the link can call for free. [More on both](#who-it-is-for).
 
-- **It works with real money.** Thirty seconds on a real phone line cost one cent of real USDC, at the two cents a minute we charged then. It is three now. That is one of
-  [five real calls](#five-calls-paid-with-real-money-on-stellars-main-network) paid for on Stellar's main network, and our seconds matched
-  the phone company's in all five. Over all 74 real calls on both sites, 73 matched exactly and one was a second apart:
-  [every call is here](evidence/calls.json), and `npm run verify` checks each one on Stellar and counts them again.
 - **The call lasts only while you pay.** Your browser approves the payment for each second as you talk. If you stop paying, the call ends
   about four seconds later.
 - **A company can pay instead.** It adds its own number by hearing a code on it, puts in some money and shares a link. Anyone with
@@ -75,6 +76,15 @@ buttons to press. A step gets its tick when it has really happened in your brows
 | 7 | Switch Tolvo off and take your money | Your dollars are back in about ten seconds, with our service refusing to help |
 
 `REAL=1 node e2e/tour.ts https://usetolvo.space` does all seven in real Chrome, real phone calls included, in about two and a half minutes.
+
+## For the judges
+
+| Judged on | Where to see it |
+|---|---|
+| **Working product** (30) | [Ring a real phone free](#try-it-in-30-seconds), with no account. [Seven steps in five minutes](https://usetolvo.space/app/tour). [Five calls paid with real money](#five-calls-paid-with-real-money-on-stellars-main-network). `npm install && npm start` runs your own copy, and [what is real and what is simulated](#what-is-real-and-what-is-simulated) is listed |
+| **Innovation** (25) | A live phone call paid by the second that ends when you stop paying, and [one call that changes payer while you talk](docs/how-it-works.md#one-call-two-payers). [What each part of Stellar does here](#how-tolvo-uses-stellar) |
+| **Market fit** (25) | [The person calling and the company being called](#who-it-is-for), [74 lines people abroad have to ring](https://usetolvo.space/app/directory), and [what a call brings in and costs us](#what-a-call-costs-us), country by country |
+| **Code quality** (20) | [Seven files to read, in order](#reading-the-code). 240 app tests and 26 contract tests [run on every push](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo). [Each way it could go wrong, with the test that covers it](#who-can-lose-what) |
 
 ## How Tolvo uses Stellar
 
