@@ -8,16 +8,23 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { rpc, xdr } from '@stellar/stellar-sdk';
 import { checkCall, checkCollectBill, readCode, readHeld, readPass, readPool } from '@tolvo/collect';
+import { patientFetch } from '@tolvo/ledger';
 import { ARC, MAINNET, TESTNET } from '../apps/server/src/network.ts';
 import { evidenceFile, readCarried, readCollect, readEvidence } from './evidence.ts';
+
+let failed = 0;
+let passed = 0;
+globalThis.fetch = patientFetch(globalThis.fetch);
+process.on('uncaughtException', (error) => {
+  console.log(`\nStopped early: a public service did not answer (${error.message}). ${failed ? `${failed} checks had failed.` : 'Nothing had failed.'} Run it again in a minute.`);
+  process.exit(1);
+});
 
 const NETWORK = process.argv[2] === 'mainnet' ? MAINNET : TESTNET;
 const EVIDENCE_FILE = evidenceFile(NETWORK.name);
 
 const node = new rpc.Server(NETWORK.rpcUrl);
 const history = NETWORK.historyUrl;
-let failed = 0;
-let passed = 0;
 
 function line(ok: boolean | null, what: string, detail = ''): void {
   if (ok === false) failed++;

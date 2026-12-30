@@ -7,9 +7,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { checkCall } from '@tolvo/collect';
-import type { Finding } from '@tolvo/ledger';
+import { patientFetch, type Finding } from '@tolvo/ledger';
 import { MAINNET, TESTNET } from '../apps/server/src/network.ts';
 import { ourSeconds, readCalls, tally, type RealCall } from './calls.ts';
+
+globalThis.fetch = patientFetch(globalThis.fetch);
 
 const AT_ONCE = 5;
 const calls = readCalls();
@@ -20,14 +22,14 @@ function check({ network, bill }: RealCall): Promise<Finding[]> {
   return checkCall(bill, { passphrase: on.passphrase, node: on.rpcUrl, history: on.historyUrl, depositCode: on.depositCode, collectCode: on.collect!.code });
 }
 
-/** A public service that is busy gets a second and a third chance before a check counts as unanswered. */
+/** A public service that is busy gets a second and a third chance before a check counts as unanswered. An answer that never comes is never a pass. */
 async function patiently(call: RealCall): Promise<Finding[]> {
   for (const wait of [2_000, 6_000]) {
     const findings = await check(call).catch(() => null);
     if (findings?.every((finding) => finding.result !== 'unknown')) return findings;
     await new Promise((resolve) => setTimeout(resolve, wait));
   }
-  return check(call);
+  return check(call).catch((error: unknown) => [{ what: 'Is this call on Stellar?', result: 'unknown', detail: `nobody answered: ${error instanceof Error ? error.message : 'the node refused'}` }]);
 }
 
 console.log(`Every real phone call on both sites: ${calls.length}, each looked up on Stellar\n`);
