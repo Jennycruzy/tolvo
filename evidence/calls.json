@@ -2305,6 +2305,164 @@
      "startHash": "b4c66eac1b030be7908ea30d794d0d2a571f7811ed7c606d61c8cb073f5d9104"
     }
    }
+  },
+  {
+   "at": "2026-12-31T09:56:40.819Z",
+   "network": "testnet",
+   "bill": {
+    "id": "3e75ab0a1bf898db0be6b471",
+    "currency": "USDC",
+    "deposit": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6:141",
+    "state": "settled",
+    "seconds": 24,
+    "ratePerSecond": "5000",
+    "settledBefore": "0",
+    "total": "120000",
+    "charge": "120000",
+    "signature": "6451f28c5637ebcf57d0059a237c9ec335ba4e134e9b279f89455d96a3411729f02098712d2a3deec4a370efd42a55561fcec6ad2b2fe62fdff5dd74c4d7880f",
+    "settleHash": "d06b14b6c4500a6e7b67b4b1b399d417c99c02171a2dfdff904aa48fcb3fd0ee",
+    "carrier": {
+     "seconds": 24,
+     "billedSeconds": 60,
+     "cost": "0.0078",
+     "notice": {
+      "body": "{\n  \"data\": {\n    \"event_type\": \"call.cost\",\n    \"id\": \"ace0b4f6-649b-4177-a42d-d405cf6e7aea\",\n    \"occurred_at\": \"2026-12-31T09:57:04.825161Z\",\n    \"payload\": {\n      \"billed_duration_secs\": 60,\n      \"billing_group_id\": null,\n      \"call_control_id\": \"v3:6HdrL52aPC-BrezIIR9ApP61x1ulLwnT4H_c8mzu3yuk3U3eGE2HWg\",\n      \"call_leg_id\": \"773a020b-0500-11f2-96fe-72e5d79a525c\",\n      \"call_session_id\": \"76be6abb-0500-11f2-8468-7a94d61c8d9a\",\n      \"client_state\": \"cGhvbmU6M2U3NWFiMGExYmY4OThkYjBiZTZiNDcx\",\n      \"connection_id\": \"3122262754233156756\",\n      \"cost_parts\": [\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"sip-trunking\",\n          \"cost\": \"0.0050\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.005\"\n        },\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"call-control\",\n          \"cost\": \"0.0020\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.00200\"\n        }\n      ],\n      \"flow_destination\": \"non_telnyx_pstn_number\",\n      \"status\": \"success\",\n      \"total_cost\": \"0.0070\"\n    },\n    \"record_type\": \"event\"\n  },\n  \"meta\": {\n    \"attempt\": 1,\n    \"delivered_to\": \"https://tolvo.38.49.219.205.sslip.io/api/telnyx\"\n  }\n}",
+      "timestamp": "1798711024",
+      "signature": "tpWJa8Bydd0lL9rs0FgoE+5wo5QcTNOV5KlF7zcAhYa39AOEsXlHPficNugIEavPTuQhQGec7YVSDgk1qSg0Dg=="
+     }
+    },
+    "collect": {
+     "contract": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6",
+     "pool": 141,
+     "pass": "GAHSXZ7FJKTRVZWGGS5JJXSLPEOHSRI2K7KR6TAJAUUMXBPBFXZRE3KB",
+     "call": 1,
+     "startHash": "f2f472d621f10647d204df506ca76fd62f60784a932f0d86b51ad47ab93a7545"
+    }
+   }
+  },
+  {
+   "at": "2026-12-31T09:59:33.948Z",
+   "network": "mainnet",
+   "bill": {
+    "id": "b4458971bb0373d28a0dc6a2",
+    "currency": "XLM",
+    "deposit": "CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T:3",
+    "state": "settled",
+    "seconds": 20,
+    "ratePerSecond": "45583",
+    "settledBefore": "0",
+    "total": "911660",
+    "charge": "911660",
+    "signature": "4b7c4c2b0283ac92614cbe82c8a9bb289c81cde93649dcf2d82f4c57313340ec184d39a9575d41f564dd1592bda66ab6e27d476bc6342372133db0dafb32c701",
+    "settleHash": "9b95a9326126ee7b06dd8f41e7044271bc637c69d43eb1d5d499950a38e571c7",
+    "carrier": {
+     "seconds": 21,
+     "billedSeconds": 60,
+     "cost": "0.0078",
+     "notice": {
+      "body": "{\n  \"data\": {\n    \"event_type\": \"call.cost\",\n    \"id\": \"6289e4f2-0e6b-4144-bb12-df2ede0d38d9\",\n    \"occurred_at\": \"2026-12-31T09:59:54.450623Z\",\n    \"payload\": {\n      \"billed_duration_secs\": 60,\n      \"billing_group_id\": null,\n      \"call_control_id\": \"v3:0lXduPbX98MjbNd9ZaMu74rwVol8vfkplblBx_R_RPZEE1zffrHMBw\",\n      \"call_leg_id\": \"de77ddd4-0500-11f2-8d4e-5a517699ec7b\",\n      \"call_session_id\": \"de1b992e-0500-11f2-be76-96f694e231a8\",\n      \"client_state\": \"cGhvbmU6YjQ0NTg5NzFiYjAzNzNkMjhhMGRjNmEy\",\n      \"connection_id\": \"3124370664044102752\",\n      \"cost_parts\": [\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"sip-trunking\",\n          \"cost\": \"0.0050\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.005\"\n        },\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"call-control\",\n          \"cost\": \"0.0020\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.00200\"\n        }\n      ],\n      \"flow_destination\": \"non_telnyx_pstn_number\",\n      \"status\": \"success\",\n      \"total_cost\": \"0.0070\"\n    },\n    \"record_type\": \"event\"\n  },\n  \"meta\": {\n    \"attempt\": 1,\n    \"delivered_to\": \"https://tolvo-real.38.49.219.205.sslip.io/api/telnyx\"\n  }\n}",
+      "timestamp": "1798711194",
+      "signature": "5suWICh+MFi/+NjeOjIbS7eh5MnC66xX3CGhFA1fJ6KtH3vE5GgkFw2Q8/k/xyuPAGT+4JL6igMyYJuUNsmVBg=="
+     }
+    },
+    "collect": {
+     "contract": "CCSC2VKHHQBW3MJPNJM4UXI4BHJKRYWJYACF7VXFV7XEOFR3AIWC243T",
+     "pool": 3,
+     "pass": "GDPHFJ3OL67F6NAOCDWXWSVFSCCLK5FGAVP4TROXAGVR6NZIUK3LDHC6",
+     "call": 1,
+     "startHash": "4d73a6d4e52ed19a4a2baa502eecfd99d60c71b8e04d2121c7109aa9a4f4b0ca"
+    }
+   }
+  },
+  {
+   "at": "2026-12-31T17:53:20.350Z",
+   "network": "testnet",
+   "bill": {
+    "id": "90116514dfc458f02f8fa84c",
+    "currency": "USDC",
+    "deposit": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6:141",
+    "state": "settled",
+    "seconds": 7,
+    "ratePerSecond": "5000",
+    "settledBefore": "0",
+    "total": "35000",
+    "charge": "35000",
+    "signature": "d50840b752fddf556355c3dbcd74137db46f044ace89dfde817ce6d2d4cf2d82cc17fd5c4ae856a49ce3ac1984a2ee70a10e6a8397ef087b34e4fec4e7b4d007",
+    "settleHash": "d192331f1cd67a211beda792ff78c629881e8e39a6811e4ea0d1eac0574f3d34",
+    "carrier": {
+     "seconds": 7,
+     "billedSeconds": 60,
+     "cost": "0.0072",
+     "notice": {
+      "body": "{\n  \"data\": {\n    \"event_type\": \"call.cost\",\n    \"id\": \"bba4e4e4-18b7-48eb-9ae6-d9ec54722b74\",\n    \"occurred_at\": \"2026-12-31T17:53:26.957658Z\",\n    \"payload\": {\n      \"billed_duration_secs\": 60,\n      \"billing_group_id\": null,\n      \"call_control_id\": \"v3:N6fbJW8R-X7p5K10BCM6us9hkxu2ZPSj_uOUGhFcfZy8v9TNkMocew\",\n      \"call_leg_id\": \"0e0176b4-0543-11f2-945d-02420a0ddc1f\",\n      \"call_session_id\": \"0d803c51-0543-11f2-a7c0-02420a0ddb1f\",\n      \"client_state\": \"cGhvbmU6OTAxMTY1MTRkZmM0NThmMDJmOGZhODRj\",\n      \"connection_id\": \"3122262754233156756\",\n      \"cost_parts\": [\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"sip-trunking\",\n          \"cost\": \"0.0050\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.005\"\n        },\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"call-control\",\n          \"cost\": \"0.0020\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.00200\"\n        }\n      ],\n      \"flow_destination\": \"non_telnyx_pstn_number\",\n      \"status\": \"success\",\n      \"total_cost\": \"0.0070\"\n    },\n    \"record_type\": \"event\"\n  },\n  \"meta\": {\n    \"attempt\": 1,\n    \"delivered_to\": \"https://tolvo.38.49.219.205.sslip.io/api/telnyx\"\n  }\n}",
+      "timestamp": "1798739606",
+      "signature": "rasldG9iIkaMtvNGhf2vepWsEsI55tfdy3lJvLrjKJu9CLwyZLTVDw/GJn4KBaP2nVp8M5Vm+EdRMB+AK5upCw=="
+     }
+    },
+    "collect": {
+     "contract": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6",
+     "pool": 141,
+     "pass": "GDV6UUMHILNQW6KD4UDWAOSW2QBLRZ4YBFDV4JMWGSEY6FR4NMVVARDU",
+     "call": 1,
+     "startHash": "90419efc95c46392a46a7f1cd539958c0a002a366092348ff31ef99c6f8c0b9b"
+    }
+   }
+  },
+  {
+   "at": "2026-12-31T17:54:19.710Z",
+   "network": "testnet",
+   "bill": {
+    "id": "ac38b60836d7195746d182e2",
+    "currency": "USDC",
+    "deposit": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6:159",
+    "state": "settled",
+    "seconds": 7,
+    "ratePerSecond": "5000",
+    "settledBefore": "0",
+    "total": "35000",
+    "charge": "35000",
+    "signature": "d3055b7493e87202bb70440daa634a0966f7f1b8fe51ec6f747c8d0772bb5632d8d9c769d7f9649772eb6daac8414befb55663b0ed604d1147112f3294e0a702",
+    "settleHash": "7ed8781d267c26fd941886f17646f3bce5eda24ffd8a7cf2c57e2e7ecb61f56f",
+    "carrier": {
+     "seconds": 37,
+     "billedSeconds": 60,
+     "cost": "0.0082",
+     "notice": {
+      "body": "{\n  \"data\": {\n    \"event_type\": \"call.cost\",\n    \"id\": \"0cac91ca-70fa-48b5-be33-5e69b3be1d74\",\n    \"occurred_at\": \"2026-12-31T17:54:56.111302Z\",\n    \"payload\": {\n      \"billed_duration_secs\": 60,\n      \"billing_group_id\": null,\n      \"call_control_id\": \"v3:Vij5i6Ks34rKtUUii-s9Gj2QyDIEk_KjEVN3xmNg7bEpWE7bcPgTew\",\n      \"call_leg_id\": \"31405e15-0543-11f2-a4ca-02420a0de11f\",\n      \"call_session_id\": \"31049c83-0543-11f2-9bd9-02420a0dda1f\",\n      \"client_state\": \"cGhvbmU6N2M3YjBmOTM1ZjA0MjEyNGQwNTQ4M2Y5\",\n      \"connection_id\": \"3122262754233156756\",\n      \"cost_parts\": [\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"sip-trunking\",\n          \"cost\": \"0.0050\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.005\"\n        },\n        {\n          \"billed_duration_secs\": 60,\n          \"call_part\": \"call-control\",\n          \"cost\": \"0.0020\",\n          \"currency\": \"USD\",\n          \"rate\": \"0.00200\"\n        }\n      ],\n      \"flow_destination\": \"non_telnyx_pstn_number\",\n      \"status\": \"success\",\n      \"total_cost\": \"0.0070\"\n    },\n    \"record_type\": \"event\"\n  },\n  \"meta\": {\n    \"attempt\": 1,\n    \"delivered_to\": \"https://tolvo.38.49.219.205.sslip.io/api/telnyx\"\n  }\n}",
+      "timestamp": "1798739696",
+      "signature": "gxRTwfNE/oSMttUCevF16Z/0Qa7DDnuCSt/REOoD15vmLqXW4RwB/PW6yQZ7vL2uw3it7inrNiniaHH+Nj/cCg=="
+     }
+    },
+    "first": {
+     "id": "7c7b0f935f042124d05483f9",
+     "currency": "USDC",
+     "deposit": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6:141",
+     "state": "settled",
+     "seconds": 30,
+     "ratePerSecond": "5000",
+     "settledBefore": "0",
+     "total": "150000",
+     "charge": "150000",
+     "signature": "40b22cfb5044cc7213170020d7c6c726d7bf87cd040b081598728a272ff17ea8008435970967a1a1425ca2b0562d27997d54fd8ab62ea2fb220429b73d97b409",
+     "settleHash": "9d635d9cdbf6b859577c6bb6f51e3c4e4e0dd698b787000e159ba98e9cb24be6",
+     "carrier": null,
+     "collect": {
+      "contract": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6",
+      "pool": 141,
+      "pass": "GAKZCE7FS4QLIU5U34MULZOA3G22Q2BA6MXCIEXZPDU7ROUPSYOWAQLW",
+      "call": 1,
+      "startHash": "f7ea1ec5f3d3e25bfa7df7348c9a59f656119a0f1796236d1c5a83500be5b74f"
+     }
+    },
+    "collect": {
+     "contract": "CBU7X4VJJKKRLDNBQXOBZX2TW5D3N5FWT4UBA5FSSZCLPCDQ2R3MXCZ6",
+     "pool": 159,
+     "pass": "GB6I4JDN7TRYS23SM3IJKOLVFQNKZDQRMDCL7HKJTDYI3UGTBJKNM4O5",
+     "call": 2,
+     "startHash": "e00d8c60d626d82d778b062d20150c6db71420b80282d2214a16accd10a426fd",
+     "own": true
+    }
+   }
   }
  ]
 }

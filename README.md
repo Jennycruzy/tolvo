@@ -4,12 +4,12 @@
 
 ![A call on the echo line. Stop paying is pressed, the seconds already paid for run out, and the call ends](docs/img/line-dies.gif)
 
-**[Watch the video, 2 min 40 s](https://youtu.be/5GEopZwSGB8)** · [Try it in 30 seconds](#try-it-in-30-seconds) · **[See everything in five minutes](https://usetolvo.space/app/tour)** · **[For the judges](#for-the-judges)** · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money, with a free call](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d)
+**[Watch the video, 2 min 50 s](https://youtu.be/_LUSUl3-a3o)** · [Try it in 30 seconds](#try-it-in-30-seconds) · **[See everything in five minutes](https://usetolvo.space/app/tour)** · **[For the judges](#for-the-judges)** · [How it uses Stellar](#how-tolvo-uses-stellar) · [How to run](#how-to-run) · [What is real](#what-is-real-and-what-is-simulated) · [Live site, free test money](https://usetolvo.space) · [Live site, real money, with a free call](https://real.usetolvo.space/app) · [How it works](docs/how-it-works.md) · [Recorded runs](docs/recorded-runs.md) · [Passing checks](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo)
 
 **You can use it today, with real money.** [real.usetolvo.space](https://real.usetolvo.space/app) runs on Stellar's main network and can ring any of 74 bank,
 tax, airline and exam lines. Thirty seconds on a real phone line cost [0.010002 USDC](https://stellar.expert/explorer/public/tx/eed7b17ebbe8cfa6647b17594248436692eed3f0b5f8693400917c00516807b2), at the two cents a
-minute we charged then (it is three now). We compare our seconds with the phone company's. Over all 74 real calls on both sites, 73 matched exactly
-and one was a second apart. [Every call is here](evidence/calls.json), and `npm run verify` checks each one on Stellar.
+minute we charged then (it is three now). We compare our seconds with the phone company's. Over all 78 real calls on both sites, 76 matched exactly
+and two were a second apart. [Every call is here](evidence/calls.json), and `npm run verify` checks each one on Stellar.
 
 Ringing a bank, airline or tax office in another country is hard. Toll-free numbers often don't connect, a normal call can cost dollars a minute,
 chat apps can't ring a company's phone line, and Skype, which could, closed in 2025. Calling credit is usually sold by card, which is no help to
@@ -184,7 +184,7 @@ All of them are optional. Copy [`.env.example`](.env.example) to `.env` to chang
 npm run demo                              # the whole loop without a browser
 npm run demo -- --dollars                 # the same, paid in test dollars it buys on the test market
 npm run demo -- https://your.site --record   # against a running site, and keep the run as evidence
-npm run verify                            # re-check the recorded runs, all 74 real calls and this README
+npm run verify                            # re-check the recorded runs, all 78 real calls and this README
 npm run check-bill -- saved-bill.json     # re-check one bill
 npm run measure                           # the numbers under Measured
 npm test                                  # 240 tests
@@ -246,11 +246,11 @@ Never use it for emergency calls.
 | **[Ring free on the main network](https://real.usetolvo.space/app)** in any browser | 1 minute, no account and no money | Press **Ring the US time line free**. Our own contract pays for the call in real XLM. The bill links both transactions and compares our seconds with the phone company's. |
 | **[Pay with real money](https://real.usetolvo.space/app)** in Chrome | 3 minutes, and a wallet that can send to an address starting with C | The same phone on Stellar's main network. Send in your own USDC or XLM, dial any of the 74 lines in the directory, talk for up to 45 minutes, and send what is left back to your wallet. The US time line there is free to ring. |
 | **Switch Tolvo off**, on the [Money](https://usetolvo.space/app/money) page | 20 seconds | One button makes our server refuse you for good. You then take the rest of your deposit back using only Stellar and your fingerprint. Dollars come back in one step. A deposit in XLM has a wait of about a minute. |
-| `npm run verify` | about 30 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 19 bills are re-checked. Then come all [74 real phone calls](evidence/calls.json): each bill on Stellar, our seconds beside the phone company's, and its signature on 52 of the charges. Our server is never asked. |
+| `npm run verify` | about 30 seconds | Every transaction here and in the [recorded runs](docs/recorded-runs.md) is looked up again in Stellar's public history, and all 19 bills are re-checked. Then come all [78 real phone calls](evidence/calls.json): each bill on Stellar, our seconds beside the phone company's, and its signature on 56 of the charges. Our server is never asked. |
 | `npm install && npm start` | 1 minute, no keys or accounts | The same app on `http://localhost:8890`, on the test network, with accounts it makes and funds itself. |
 | `npm run demo` | 2 minutes | The whole loop with no browser: open a deposit, pay for 10 seconds, stop paying, watch the drop, collect, refund. It prints each transaction. Add `-- --dollars` to pay in USDC. |
 | `npm test` | under a minute | 240 tests of the money rules, the call rules, the fees we pay and the bill check. |
-| [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo/1/workflows/5295d2eb-6585-4d41-8142-fd788b0a451d) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
+| [The same checks on CircleCI](https://app.circleci.com/pipelines/github/Jennycruzy/tolvo) | nothing to install | Every push runs the app tests and the 26 contract tests on CircleCI's machines, then rebuilds the contract and fails unless it is byte for byte the code on Stellar. Settings: [`config.yml`](.circleci/config.yml). |
 
 ## Check it yourself
 

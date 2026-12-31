@@ -96,9 +96,9 @@ The same on the main network is in the [README](../README.md#five-calls-paid-wit
 
 ## Every real phone call
 
-[`evidence/calls.json`](../evidence/calls.json) holds all 74 real phone calls that both sites had settled by 14:35 on 30 December 2026 (UTC): the bill, the
+[`evidence/calls.json`](../evidence/calls.json) holds all 78 real phone calls that both sites had settled by 18:00 on 31 December 2026 (UTC): the bill, the
 transaction that collected it, and the seconds the phone company recorded for the same call. `npm run verify:calls` looks each one up on Stellar and
-counts them: 73 match to the second and one is a second apart. The phone company's own signed charge is there for 52 of them. For a call to a company, the bill's number
+counts them: 76 match to the second and two are a second apart. The phone company's own signed charge is there for 56 of them. For a call to a company, the bill's number
 and signed charge are left out, because they would show whom somebody rang.
 
 ## The first calls to Australia, New Zealand and Germany
