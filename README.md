@@ -60,6 +60,10 @@ money is free. Start a call, press **Stop paying**, and the call ends about four
 **To see one call with two payers:** with that deposit open, press **Call the US time line, first 30 s free**. Tolvo's money pays for 30 seconds, then yours takes
 over without a break. The bill has two Stellar transactions, one from each payer, and your browser checks both.
 
+**To pay with dollars from another chain:** on the start screen, under **Paid in**, pick **Dollars on another chain (Arc)** and press **Start with $2**. No wallet
+is needed. Test USDC leaves Arc and is in your deposit on Stellar seconds later. The [five-minute tour](https://usetolvo.space/app/tour) has these and four more
+things to see, with the buttons to press.
+
 ## See everything in five minutes
 
 **[usetolvo.space/app/tour](https://usetolvo.space/app/tour)** lists the seven things worth seeing, in the order that takes the least time, each with the exact
